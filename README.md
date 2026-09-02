@@ -1,79 +1,71 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Selorg Rider App
 
-# Getting Started
+Production-quality **React Native CLI** frontend for the Selorg delivery-partner (rider) app —
+a faithful native port of the provided HTML design (`Selorg Rider.dc.html`).
 
-> **Note**: Make sure you have completed the [React Native - Environment Setup](https://reactnative.dev/docs/environment-setup) instructions till "Creating a new application" step, before proceeding.
+- 39 screens · 5 bottom sheets · custom bottom tab bar
+- Standard delivery flow + full **Bulk Delivery** batch flow
+- Rider onboarding (5 steps + review + pending/approved/rejected states)
+- Earnings, History, Floating Cash & deposits, Shifts, Support chat, Settings, legal pages
 
-## Step 1: Start the Metro Server
+## Stack
 
-First, you will need to start **Metro**, the JavaScript _bundler_ that ships _with_ React Native.
+React Native 0.75 · TypeScript · React Navigation v6 · react-native-svg ·
+react-native-screens · react-native-safe-area-context · react-native-gesture-handler.
 
-To start Metro, run the following command from the _root_ of your React Native project:
+No WebView / no HTML rendering — every screen is native.
+
+## Getting started
 
 ```bash
-# using npm
+npm install
+
+# iOS only (macOS)
+cd ios && pod install && cd ..
+
+# start Metro
 npm start
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Start your Application
-
-Let Metro Bundler run in its _own_ terminal. Open a _new_ terminal from the _root_ of your React Native project. Run the following command to start your _Android_ or _iOS_ app:
-
-### For Android
-
-```bash
-# using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### For iOS
-
-```bash
-# using npm
+# run
+npm run android      # emulator running / device attached
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-If everything is set up _correctly_, you should see your new app running in your _Android Emulator_ or _iOS Simulator_ shortly provided you have set up your emulator/simulator correctly.
+> The four native libs are pinned (not `^`) to their RN 0.75.4-compatible releases — newer
+> majors need RN 0.76+. `cd android && ./gradlew :app:assembleDebug` builds a debug APK cleanly.
 
-This is one way to run your app — you can also run it directly from within Android Studio and Xcode respectively.
+## Quality gates
 
-## Step 3: Modifying your App
+```bash
+npx tsc --noEmit     # 0 errors
+npm run lint         # 0 errors
+npm test             # App renders
+```
 
-Now that you have successfully run the app, let's modify it.
+## Where things live
 
-1. Open `App.tsx` in your text editor of choice and edit some lines.
-2. For **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Developer Menu** (<kbd>Ctrl</kbd> + <kbd>M</kbd> (on Window and Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (on macOS)) to see your changes!
+| Concern                                        | Path                                                       |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| Screens                                        | `src/screens/<feature>/`                                   |
+| Reusable components                            | `src/components/<kind>/`                                   |
+| Global state (reducer + actions)               | `src/store/RiderContext.tsx`, `reducer.ts`, `selectors.ts` |
+| Navigation                                     | `src/navigation/`                                          |
+| Design tokens                                  | `src/theme/`                                               |
+| Mock data                                      | `src/mock/`                                                |
+| API service interfaces (swap for real backend) | `src/services/api/`                                        |
+| Types                                          | `src/types/`                                               |
 
-   For **iOS**: Hit <kbd>Cmd ⌘</kbd> + <kbd>R</kbd> in your iOS Simulator to reload the app and see your changes!
+## Connecting a backend
 
-## Congratulations! :tada:
+Set `apiBaseUrl` in `src/config/environment.ts` (or wire `react-native-config`) and replace the
+`mockDelay(...)` bodies in `src/services/api/*.ts` with `fetch` calls. Screens and the store consume
+the typed service interfaces only, so no UI code changes.
 
-You've successfully run and modified your React Native App. :partying_face:
+## Design-fidelity docs
 
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [Introduction to React Native](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you can't get this to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- `UI_AUDIT.md` — every screen's element inventory
+- `INTERACTION_AUDIT.md` — every interactive element → handler → result
+- `SCREEN_MATRIX.md` — HTML screen ↔ RN route table + navigation flows
+- `COMPONENT_MAP.md` — HTML construct ↔ RN primitive mapping
+- `NO_UI_LOSS.md` — screen-by-screen "nothing dropped" verification
+- `FINAL_REPORT.md` — totals and build status

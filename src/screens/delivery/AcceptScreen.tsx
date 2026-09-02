@@ -1,0 +1,142 @@
+import React from 'react';
+import {Pressable, StatusBar, StyleSheet, View} from 'react-native';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import {AppText} from '../../components/common/AppText';
+import {GradientView} from '../../components/common/GradientView';
+import {PopIn} from '../../components/feedback/PopIn';
+import {BigCheckIcon} from '../../components/common/Icons';
+import {PickupDropTimeline} from '../../components/cards/PickupDropTimeline';
+import {MiniStat} from '../../components/cards/StatCard';
+import {PrimaryButton} from '../../components/buttons/PrimaryButton';
+import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useRider} from '../../store/RiderContext';
+import {activeOrder} from '../../store/selectors';
+import {colors} from '../../theme';
+
+export function AcceptScreen() {
+  const nav = useAppNavigation();
+  const insets = useSafeAreaInsets();
+  const {state, actions} = useRider();
+  const a = activeOrder(state);
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+      <View style={styles.flex}>
+        <GradientView
+          colors={[colors.primary, colors.primaryDark]}
+          angle={135}
+          style={[styles.header, {paddingTop: insets.top + 26}]}>
+          <Pressable
+            onPress={() => nav.navigate('Main', {screen: 'Orders'})}
+            style={styles.backChip}>
+            <AppText style={styles.backGlyph}>‹</AppText>
+          </Pressable>
+          <PopIn style={styles.checkTile}>
+            <BigCheckIcon size={38} />
+          </PopIn>
+          <AppText style={styles.title}>Order Accepted!</AppText>
+          <AppText style={styles.sub}>
+            Head to the darkstore to pick up {a.num}
+          </AppText>
+        </GradientView>
+
+        <View style={styles.body}>
+          <View style={styles.card}>
+            <View style={styles.payoutRow}>
+              <AppText style={styles.payoutLabel}>Estimated payout</AppText>
+              <AppText style={styles.payoutValue}>₹{a.payout}</AppText>
+            </View>
+            <View style={styles.divider} />
+            <PickupDropTimeline
+              pickup={a.pickup}
+              pickupSub={a.bay}
+              deliver={a.deliver}
+              minConnector={30}
+            />
+          </View>
+
+          <View style={styles.stats}>
+            <MiniStat value={a.distance} label="Distance" />
+            <MiniStat value={a.time} label="Est. time" />
+            <MiniStat value={String(a.items)} label="Items" />
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <PrimaryButton
+            label="Start Navigation to Store →"
+            onPress={() => {
+              actions.setFlow('travel');
+              nav.navigate('Travel');
+            }}
+          />
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {flex: 1, backgroundColor: colors.screen},
+  flex: {flex: 1},
+  // paddingTop applied inline (safe-area inset + 26) so the gradient runs
+  // behind the status bar rather than leaving a plain band above it.
+  header: {paddingHorizontal: 20, paddingBottom: 30},
+  backChip: {
+    position: 'absolute',
+    top: 16,
+    left: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backGlyph: {fontWeight: '700', fontSize: 20, color: colors.white},
+  checkTile: {
+    width: 70,
+    height: 70,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  title: {
+    fontWeight: '800',
+    fontSize: 24,
+    color: colors.white,
+    marginTop: 16,
+    letterSpacing: -0.4,
+  },
+  sub: {
+    fontWeight: '400',
+    fontSize: 14,
+    color: colors.onPrimarySoft,
+    marginTop: 4,
+  },
+  body: {flex: 1, padding: 16, gap: 14},
+  card: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 16,
+  },
+  payoutRow: {flexDirection: 'row', justifyContent: 'space-between'},
+  payoutLabel: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
+  payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primary},
+  divider: {height: 1, backgroundColor: colors.divider, marginVertical: 14},
+  stats: {flexDirection: 'row', gap: 11},
+  footer: {
+    padding: 16,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+});
