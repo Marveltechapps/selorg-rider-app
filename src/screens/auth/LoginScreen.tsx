@@ -1,0 +1,218 @@
+import React from 'react';
+import {
+  Animated,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {GradientView} from '../../components/common/GradientView';
+import {AppText} from '../../components/common/AppText';
+import {SegmentedControl} from '../../components/buttons/SegmentedControl';
+import {PhoneInput} from '../../components/inputs/PhoneInput';
+import {PrimaryButton} from '../../components/buttons/PrimaryButton';
+import {TextButton} from '../../components/buttons/TextButton';
+import {Banner} from '../../components/feedback/Banner';
+import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useRider} from '../../store/RiderContext';
+import {useScreenEnter} from '../../hooks/useScreenEnter';
+import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
+
+const logo = require('../../assets/images/selorg-logo.png');
+
+const METHODS = [
+  {id: 'mobile', label: 'Mobile'},
+  {id: 'whatsapp', label: 'WhatsApp'},
+  {id: 'email', label: 'Email'},
+];
+
+export function LoginScreen() {
+  const nav = useAppNavigation();
+  const {state, actions} = useRider();
+  const enter = useScreenEnter();
+
+  const isEmail = state.loginMethod === 'email';
+  const emailValid = /.+@.+\..+/.test(state.email);
+  const canSend = isEmail ? emailValid : state.phone.length === 10;
+
+  const title =
+    state.authIntent === 'signup'
+      ? 'Create your rider account'
+      : 'Sign in to ride';
+  const subtitle = isEmail
+    ? "We'll email you a one-time code"
+    : state.loginMethod === 'whatsapp'
+    ? "We'll send a one-time code on WhatsApp"
+    : "We'll send a one-time code by SMS";
+  const fieldLabel = isEmail
+    ? 'Email Address'
+    : state.loginMethod === 'whatsapp'
+    ? 'WhatsApp Number'
+    : 'Mobile Number';
+  const hint = state.loginNotFound
+    ? "We couldn't find an account for this number. Try Create Account instead."
+    : isEmail
+    ? 'Use any email for this demo.'
+    : 'We’ll send a one-time code. Try 9000000000 to see the wrong-OTP flow.';
+  const sendLabel =
+    state.loginMethod === 'whatsapp' ? 'Send code on WhatsApp' : 'Send OTP';
+
+  return (
+    <GradientView
+      colors={['#ffffff', '#F1F7F1']}
+      angle={180}
+      style={styles.fill}>
+      <SafeAreaView style={styles.fill}>
+        <KeyboardAvoidingView
+          style={styles.fill}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            <Animated.View style={enter}>
+              <TextButton
+                label="‹ Back"
+                onPress={() => nav.goBack()}
+                color={colors.textSecondary}
+                weight="600"
+                size={14}
+              />
+
+              <View style={styles.logoWrap}>
+                <View style={styles.logoTile}>
+                  <Image source={logo} style={styles.logo} resizeMode="cover" />
+                </View>
+              </View>
+
+              <View style={styles.card}>
+                <AppText style={styles.title}>{title}</AppText>
+                <AppText style={styles.subtitle}>{subtitle}</AppText>
+
+                <AppText style={styles.label}>Choose login method</AppText>
+                <SegmentedControl
+                  options={METHODS}
+                  value={state.loginMethod}
+                  onChange={id => actions.setLoginMethod(id as never)}
+                />
+
+                <AppText style={styles.label}>{fieldLabel}</AppText>
+                {isEmail ? (
+                  <View style={styles.emailRow}>
+                    <AppText style={styles.emailPrefix}>✉️</AppText>
+                    <View style={styles.divider} />
+                    <TextInput
+                      value={state.email}
+                      onChangeText={actions.setEmail}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      placeholder="you@example.com"
+                      placeholderTextColor={colors.textFaint}
+                      style={styles.emailInput}
+                    />
+                  </View>
+                ) : (
+                  <PhoneInput
+                    value={state.phone}
+                    onChangeText={actions.setPhone}
+                  />
+                )}
+
+                <Banner tone="info" icon="ⓘ" text={hint} style={styles.hint} />
+
+                <PrimaryButton
+                  label={sendLabel}
+                  onPress={() => canSend && nav.navigate('Otp')}
+                  disabled={!canSend}
+                  height={52}
+                  style={styles.send}
+                />
+                <TextButton
+                  label={
+                    state.authIntent === 'signup'
+                      ? 'Already have an account? Log in'
+                      : 'New rider? Create account'
+                  }
+                  onPress={actions.toggleAuthIntent}
+                  align="center"
+                  weight="600"
+                  size={12}
+                  style={styles.switch}
+                />
+              </View>
+            </Animated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </GradientView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: {flex: 1},
+  scroll: {
+    paddingHorizontal: 28,
+    paddingTop: 8,
+    paddingBottom: 32,
+    flexGrow: 1,
+  },
+  logoWrap: {alignItems: 'center', marginVertical: 24},
+  logoTile: {
+    width: 88,
+    height: 88,
+    borderRadius: 24,
+    overflow: 'hidden',
+    ...shadow('lg'),
+  },
+  logo: {width: '100%', height: '100%'},
+  card: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.xxl,
+    padding: 22,
+    ...shadow('lg'),
+  },
+  title: {fontWeight: '700', fontSize: 18, color: colors.inkStrong},
+  subtitle: {
+    fontWeight: '400',
+    fontSize: 13,
+    color: colors.textMuted,
+    marginTop: 4,
+  },
+  label: {
+    fontFamily: FONT_FAMILY,
+    fontWeight: '700',
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: colors.inputBorder,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    backgroundColor: colors.fieldBg,
+  },
+  emailPrefix: {fontSize: 15},
+  divider: {width: 1, height: 22, backgroundColor: colors.neutralTile},
+  emailInput: {
+    flex: 1,
+    fontFamily: FONT_FAMILY,
+    fontWeight: '600',
+    fontSize: 16,
+    color: colors.inkStrong,
+    paddingVertical: 14,
+  },
+  hint: {marginTop: 14},
+  send: {marginTop: 18},
+  switch: {marginTop: 12},
+});

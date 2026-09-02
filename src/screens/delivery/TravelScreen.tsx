@@ -1,0 +1,127 @@
+import React from 'react';
+import {Pressable, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {AppText} from '../../components/common/AppText';
+import {MapPlaceholder} from '../../components/feedback/MapPlaceholder';
+import {PrimaryButton} from '../../components/buttons/PrimaryButton';
+import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useRider} from '../../store/RiderContext';
+import {activeOrder} from '../../store/selectors';
+import {colors} from '../../theme';
+
+export function TravelScreen() {
+  const nav = useAppNavigation();
+  const {state, actions} = useRider();
+  const a = activeOrder(state);
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <View style={styles.flex}>
+        <MapPlaceholder direction="toStore" accent={colors.primary}>
+          <Pressable
+            onPress={() => nav.navigate('Main', {screen: 'Orders'})}
+            style={styles.backBtn}>
+            <AppText style={styles.backGlyph}>‹</AppText>
+          </Pressable>
+          <View style={styles.floatCard}>
+            <View style={styles.floatIcon}>
+              <AppText style={styles.floatEmoji}>🏬</AppText>
+            </View>
+            <View style={styles.floatText}>
+              <AppText style={styles.floatTitle}>{a.pickup}</AppText>
+              <AppText style={styles.floatSub}>
+                {a.distance} · ~6 min away
+              </AppText>
+            </View>
+          </View>
+        </MapPlaceholder>
+
+        <View style={styles.body}>
+          <AppText style={styles.heading}>Heading to darkstore</AppText>
+          <AppText style={styles.copy}>
+            Navigate to <AppText style={styles.bay}>{a.bay}</AppText> and tap
+            the button below once you reach the store.
+          </AppText>
+        </View>
+
+        <View style={styles.footer}>
+          <PrimaryButton
+            label="I've Arrived at Store"
+            onPress={() => {
+              actions.setFlow('bag');
+              nav.navigate('Bag');
+            }}
+          />
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {flex: 1, backgroundColor: colors.white},
+  flex: {flex: 1},
+  backBtn: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    shadowOffset: {width: 0, height: 4},
+    elevation: 4,
+  },
+  backGlyph: {fontWeight: '700', fontSize: 20, color: colors.textSecondary},
+  floatCard: {
+    position: 'absolute',
+    bottom: 14,
+    left: 14,
+    right: 14,
+    backgroundColor: colors.white,
+    borderRadius: 14,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    shadowOffset: {width: 0, height: 8},
+    elevation: 6,
+  },
+  floatIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floatEmoji: {fontSize: 20},
+  floatText: {flex: 1},
+  floatTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
+  floatSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
+  body: {flex: 1, padding: 16},
+  heading: {fontWeight: '800', fontSize: 18, color: colors.ink},
+  copy: {
+    fontWeight: '400',
+    fontSize: 13,
+    color: colors.textMuted,
+    marginTop: 4,
+    lineHeight: 20,
+  },
+  bay: {fontWeight: '700', color: colors.ink},
+  footer: {
+    padding: 16,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+});
