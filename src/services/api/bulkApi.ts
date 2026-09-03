@@ -1,6 +1,5 @@
-import {BULK_ORDERS, BULK_BATCH_ID} from '../../mock';
 import type {BulkOrder} from '../../types';
-import {mockDelay} from './client';
+import {request} from './client';
 
 export interface BulkApi {
   getBatch(): Promise<{id: string; orders: BulkOrder[]}>;
@@ -15,9 +14,36 @@ export interface BulkApi {
 }
 
 export const bulkApi: BulkApi = {
-  getBatch: () => mockDelay({id: BULK_BATCH_ID, orders: BULK_ORDERS}),
-  loadBag: () => mockDelay({ok: true}),
-  startDelivery: () => mockDelay({ok: true}),
-  markDelivered: () => mockDelay({ok: true}),
-  markFailed: () => mockDelay({ok: true}),
+  async getBatch() {
+    const result = await request<{id: string; orders: BulkOrder[]}>(
+      '/picker/bulk/batch',
+    );
+    return result.data ?? {id: '', orders: []};
+  },
+
+  async loadBag(bag) {
+    await request('/picker/bulk/bag/load', {
+      method: 'POST',
+      body: JSON.stringify({bag}),
+    });
+    return {ok: true};
+  },
+
+  async startDelivery() {
+    await request('/picker/bulk/start', {method: 'POST'});
+    return {ok: true};
+  },
+
+  async markDelivered(stopIdx) {
+    await request(`/picker/bulk/stops/${stopIdx}/deliver`, {method: 'POST'});
+    return {ok: true};
+  },
+
+  async markFailed(stopIdx, reason, note) {
+    await request(`/picker/bulk/stops/${stopIdx}/fail`, {
+      method: 'POST',
+      body: JSON.stringify({reason, note}),
+    });
+    return {ok: true};
+  },
 };
