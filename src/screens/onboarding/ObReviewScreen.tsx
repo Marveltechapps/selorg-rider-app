@@ -1,17 +1,24 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {phoneMasked} from '../../store/selectors';
-import {HUBS, VEHICLES} from '../../mock';
+import {obDocsCount, phoneMasked} from '../../store/selectors';
+import {profileApi} from '../../services/api';
+import {DOC_LIST, HUBS, VEHICLES} from '../../mock';
 import {colors, radius} from '../../theme';
 
 export function ObReviewScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const hubName =
+    HUBS.find(h => h.id === state.obHub)?.name || state.obHub || '—';
+  const docsUploaded = obDocsCount(state);
+  const docsComplete = docsUploaded === DOC_LIST.length;
 
   const rows = [
     ['Name', state.obName || '—'],
@@ -23,8 +30,51 @@ export function ObReviewScreen() {
         state.obVehicleNo || '—'
       }`,
     ],
-    ['Hub', (HUBS.find(h => h.id === state.obHub) || {}).name || '—'],
+    ['Hub', hubName],
   ];
+
+  const onSubmit = async () => {
+    setSubmitting(true);
+    setError('');
+
+    if (
+      !state.obName.trim() ||
+      !state.obEmail.trim() ||
+      !state.obVehicle ||
+      !state.obVehicleNo.trim() ||
+      !state.obHub
+    ) {
+      setError(
+        'Name, email, vehicle, and hub must be filled again before submit.',
+      );
+      setSubmitting(false);
+      return;
+    }
+
+    const profileResult = await profileApi.updateProfile({
+      name: state.obName.trim(),
+      email: state.obEmail.trim(),
+      vehicleType: state.obVehicle,
+      vehicleRegistrationNumber: state.obVehicleNo.trim(),
+      hubId: state.obHub,
+    });
+    if (!profileResult.ok) {
+      setError(profileResult.error || 'Could not save your details');
+      setSubmitting(false);
+      return;
+    }
+
+    const result = await profileApi.submitOnboarding();
+    if (result.ok) {
+      actions.submitOnboard();
+      nav.navigate('Pending');
+      setSubmitting(false);
+      return;
+    }
+
+    setError(result.error || 'Could not submit application');
+    setSubmitting(false);
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -49,19 +99,24 @@ export function ObReviewScreen() {
           ))}
           <View style={styles.row}>
             <AppText style={styles.rowLabel}>Documents</AppText>
-            <AppText style={[styles.rowValue, {color: colors.primary}]}>
-              ✓ All uploaded
+            <AppText
+              style={[
+                styles.rowValue,
+                {color: docsComplete ? colors.primary : colors.danger},
+              ]}>
+              {docsComplete
+                ? '✓ All uploaded'
+                : `${docsUploaded}/${DOC_LIST.length} uploaded`}
             </AppText>
           </View>
         </View>
+        {!!error && <AppText style={styles.error}>{error}</AppText>}
       </ScrollView>
       <View style={styles.footer}>
         <PrimaryButton
-          label="Submit Application"
-          onPress={() => {
-            actions.submitOnboard();
-            nav.navigate('Pending');
-          }}
+          label={submitting ? 'Submitting…' : 'Submit Application'}
+          onPress={() => void onSubmit()}
+          disabled={submitting || !docsComplete}
         />
       </View>
     </SafeAreaView>
@@ -103,6 +158,13 @@ const styles = StyleSheet.create({
     color: colors.ink,
     flexShrink: 1,
     textAlign: 'right',
+  },
+  error: {
+    fontWeight: '600',
+    fontSize: 13,
+    color: colors.danger,
+    marginTop: 12,
+    textAlign: 'center',
   },
   footer: {paddingHorizontal: 24, paddingBottom: 8, paddingTop: 8},
 });

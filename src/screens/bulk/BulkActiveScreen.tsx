@@ -9,13 +9,16 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {GradientView} from '../../components/common/GradientView';
-import {MapPlaceholder} from '../../components/feedback/MapPlaceholder';
+import {LiveMap} from '../../components/feedback/LiveMap';
 import {StopRail} from '../../components/feedback/StopRail';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
+import {bulkApi} from '../../services/api/bulkApi';
+import {hubLatLng} from '../../utils/mapCoords';
+import {openDialer} from '../../utils/phone';
 import {colors} from '../../theme';
 
 export function BulkActiveScreen() {
@@ -25,12 +28,21 @@ export function BulkActiveScreen() {
   const b = selectBulk(state);
   const cur = b.current;
 
-  const phaseAction = () => {
+  const phaseAction = async () => {
     if (state.bulkStopPhase === 'arrived') {
       nav.navigate('BulkVerify');
       return;
     }
-    actions.bulkPhaseAdvance();
+    const stopId = cur?.id;
+    if (!stopId) {
+      return;
+    }
+    const phase =
+      state.bulkStopPhase === 'toNav' ? 'navigating' : 'arrived';
+    const result = await bulkApi.arrive(stopId, phase);
+    if (result.ok) {
+      actions.bulkPhaseAdvance();
+    }
   };
 
   return (
@@ -63,7 +75,12 @@ export function BulkActiveScreen() {
           </View>
         </GradientView>
 
-        <MapPlaceholder height={230} direction="toStore" accent={colors.bulk} />
+        <LiveMap
+          height={230}
+          direction="toStore"
+          accent={colors.bulk}
+          destination={hubLatLng(state.epHubId || state.obHub)}
+        />
 
         {b.notDone && cur && (
           <View style={styles.body}>
@@ -93,11 +110,15 @@ export function BulkActiveScreen() {
                 <View style={styles.pill}>
                   <AppText style={styles.pillText}>⏱ {cur.eta}</AppText>
                 </View>
-                <View style={styles.pill}>
+                <Pressable
+                  onPress={() => {
+                    void openDialer(cur.phone);
+                  }}
+                  style={styles.pill}>
                   <AppText style={[styles.pillText, {color: colors.primary}]}>
                     📞 Call
                   </AppText>
-                </View>
+                </Pressable>
               </View>
               {state.bulkStopPhase === 'navigating' && (
                 <AppText style={styles.navNote}>

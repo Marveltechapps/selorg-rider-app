@@ -4,17 +4,18 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {Checkbox} from '../../components/inputs/Checkbox';
 import {Banner} from '../../components/feedback/Banner';
+import {EmptyState} from '../../components/feedback/EmptyState';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
-import {BULK_ORDERS} from '../../mock';
 import {colors} from '../../theme';
 
 export function BulkLoadingScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const b = selectBulk(state);
+  const orders = state.bulkOrders ?? [];
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -32,61 +33,74 @@ export function BulkLoadingScreen() {
       </View>
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
-        {b.missingCount > 0 && (
-          <Banner
-            tone="warning"
-            icon="⚠️"
-            text={`${b.missingCount} bags not loaded yet — scan each to continue`}
-            style={styles.banner}
+        {b.total === 0 ? (
+          <EmptyState
+            title="No active batch"
+            subtitle="Return to overview when a batch is assigned."
           />
+        ) : (
+          <>
+            {b.missingCount > 0 && (
+              <Banner
+                tone="warning"
+                icon="⚠️"
+                text={`${b.missingCount} bags not loaded yet — scan each to continue`}
+                style={styles.banner}
+              />
+            )}
+            <View style={styles.list}>
+              {orders.map(o => {
+                const loaded = !!state.bulkLoaded[o.bag];
+                return (
+                  <Pressable
+                    key={o.id || o.bag}
+                    onPress={() => actions.toggleBulkBag(o.bag)}
+                    style={[
+                      styles.row,
+                      {
+                        borderColor: loaded ? 'rgba(35,114,39,.3)' : colors.border,
+                        backgroundColor: loaded
+                          ? colors.primaryTint06
+                          : colors.white,
+                      },
+                    ]}>
+                    <Checkbox
+                      checked={loaded}
+                      onToggle={() => actions.toggleBulkBag(o.bag)}
+                      boxOnly
+                    />
+                    <View style={styles.rowText}>
+                      <AppText style={styles.name}>{o.customer}</AppText>
+                      <AppText style={styles.meta}>
+                        Bag {o.bag} · {o.num}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
         )}
-        <View style={styles.list}>
-          {BULK_ORDERS.map(o => {
-            const loaded = !!state.bulkLoaded[o.bag];
-            return (
-              <Pressable
-                key={o.bag}
-                onPress={() => actions.toggleBulkBag(o.bag)}
-                style={[
-                  styles.row,
-                  {
-                    borderColor: loaded ? 'rgba(35,114,39,.3)' : colors.border,
-                    backgroundColor: loaded
-                      ? colors.primaryTint06
-                      : colors.white,
-                  },
-                ]}>
-                <Checkbox
-                  checked={loaded}
-                  onToggle={() => actions.toggleBulkBag(o.bag)}
-                  boxOnly
-                />
-                <View style={styles.rowText}>
-                  <AppText style={styles.name}>{o.customer}</AppText>
-                  <AppText style={styles.meta}>
-                    Bag {o.bag} · {o.num}
-                  </AppText>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
       </ScrollView>
 
-      <View style={styles.footer}>
-        <PrimaryButton
-          label={
-            b.allLoaded
-              ? 'Start Bulk Delivery'
-              : `Load all bags to continue (${b.loadedCount}/${b.total})`
-          }
-          onPress={() => {
-            actions.startBulkDelivery();
-            nav.navigate('BulkActive');
-          }}
-          disabled={!b.allLoaded}
-        />
-      </View>
+      {b.total > 0 && (
+        <View style={styles.footer}>
+          <PrimaryButton
+            label={
+              b.allLoaded
+                ? 'Start Bulk Delivery'
+                : `Load all bags to continue (${b.loadedCount}/${b.total})`
+            }
+            onPress={async () => {
+              const ok = await actions.startBulkDelivery();
+              if (ok) {
+                nav.navigate('BulkActive');
+              }
+            }}
+            disabled={!b.allLoaded}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 }

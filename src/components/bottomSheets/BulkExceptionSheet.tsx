@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {StyleSheet, TextInput, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {BottomSheet} from './BottomSheet';
@@ -7,6 +7,8 @@ import {RadioRow} from '../inputs/RadioRow';
 import {PrimaryButton} from '../buttons/PrimaryButton';
 import {OutlineButton} from '../buttons/OutlineButton';
 import {useRider} from '../../store/RiderContext';
+import {bulkApi} from '../../services/api/bulkApi';
+import {configApi} from '../../services/api/configApi';
 import {BULK_EXCEPTION_REASONS} from '../../mock';
 import {navigate} from '../../navigation/navigationRef';
 import {colors, radius, FONT_FAMILY} from '../../theme';
@@ -18,6 +20,30 @@ export function BulkExceptionSheet() {
     !!state.bulkExceptionReason &&
     (state.bulkExceptionReason !== 'other' ||
       state.bulkExceptionNote.trim().length > 0);
+  const [reasons, setReasons] = useState(BULK_EXCEPTION_REASONS);
+  const [failError, setFailError] = useState('');
+
+  useEffect(() => {
+    if (!state.bulkExceptionOpen) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const result = await configApi.getCancelReasons('bulk');
+      if (cancelled || !result.ok || !result.data?.reasons?.length) {
+        return;
+      }
+      setReasons(
+        result.data.reasons.map(r => ({
+          id: r.id as (typeof BULK_EXCEPTION_REASONS)[number]['id'],
+          label: r.label,
+        })),
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.bulkExceptionOpen]);
 
   return (
     <BottomSheet
@@ -29,7 +55,7 @@ export function BulkExceptionSheet() {
         subtitle="This stop will be marked failed and skipped for now"
       />
       <View style={styles.list}>
-        {BULK_EXCEPTION_REASONS.map(r => (
+        {reasons.map(r => (
           <RadioRow
             key={r.id}
             title={r.label}
@@ -59,9 +85,26 @@ export function BulkExceptionSheet() {
         />
         <PrimaryButton
           label="Mark Failed"
-          onPress={() => {
-            const wasCurrent =
-              state.bulkExceptionTarget === bulkCurrentIdx(state);
+          onPress={async () => {
+            const target = state.bulkExceptionTarget;
+            if (target == null) {
+              return;
+            }
+            const stopId = state.bulkOrders[target]?.id;
+            if (!stopId || !state.bulkExceptionReason) {
+              return;
+            }
+            setFailError('');
+            const wasCurrent = target === bulkCurrentIdx(state);
+            const result = await bulkApi.markFailed(
+              stopId,
+              state.bulkExceptionReason,
+              state.bulkExceptionNote.trim() || undefined,
+            );
+            if (!result.ok) {
+              setFailError(result.error || 'Could not mark this stop as failed');
+              return;
+            }
             actions.confirmException();
             if (wasCurrent) {
               navigate('BulkActive');
@@ -76,14 +119,15 @@ export function BulkExceptionSheet() {
           ]}
         />
       </View>
+      {!!failError && <AppText style={styles.failError}>{failError}</AppText>}
       <AppText style={styles.spacer} />
     </BottomSheet>
   );
 }
 
 function bulkCurrentIdx(s: ReturnType<typeof useRider>['state']): number {
-  // first stop without a resolved status
-  for (let i = 0; i < 10; i += 1) {
+  const total = s.bulkOrders.length || 0;
+  for (let i = 0; i < total; i += 1) {
     if (!s.bulkStatuses[i]) {
       return i;
     }
@@ -108,5 +152,12 @@ const styles = StyleSheet.create({
   },
   actionRow: {flexDirection: 'row', gap: 10, marginTop: 18},
   half: {flex: 1, width: undefined},
+  failError: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: colors.danger,
+    marginTop: 10,
+    textAlign: 'center',
+  },
   spacer: {height: 4},
 });

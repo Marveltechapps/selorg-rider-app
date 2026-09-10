@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
@@ -6,11 +6,31 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
+import {profileApi} from '../../services/api';
 import {colors, radius} from '../../theme';
 
 export function RejectedScreen() {
   const nav = useAppNavigation();
   const {actions} = useRider();
+  const [reason, setReason] = useState(
+    'We could not verify one or more documents. Please re-upload and resubmit.',
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const result = await profileApi.getOnboardingState();
+      if (cancelled) {
+        return;
+      }
+      if (result.ok && result.data?.rejectionReason) {
+        setReason(result.data.rejectionReason);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -35,9 +55,7 @@ export function RejectedScreen() {
         </AppText>
         <View style={styles.reasonCard}>
           <AppText style={styles.reasonTitle}>Reason</AppText>
-          <AppText style={styles.reasonBody}>
-            Driving licence photo was blurry and could not be verified.
-          </AppText>
+          <AppText style={styles.reasonBody}>{reason}</AppText>
         </View>
       </View>
 

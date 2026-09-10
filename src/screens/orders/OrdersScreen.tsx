@@ -1,5 +1,6 @@
-import React from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, Alert, Pressable, StyleSheet, View} from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {OrderCard} from '../../components/cards/OrderCard';
@@ -10,10 +11,16 @@ import {useRider} from '../../store/RiderContext';
 import {
   activeOrder,
   availableOrders,
+  deliveryMode,
   FLOW_LABELS,
   selectBulk,
 } from '../../store/selectors';
-import type {FlowScreen} from '../../types';
+import {orderApi} from '../../services/api/orderApi';
+import {profileApi} from '../../services/api/profileApi';
+import {bulkApi} from '../../services/api/bulkApi';
+import {riderSocketService} from '../../services/realtime/riderSocketService';
+import {clearedOrderPatch} from '../../constants/vehicles';
+import type {BulkBatchStatus, FlowScreen} from '../../types';
 import {colors} from '../../theme';
 
 const FLOW_ROUTE: Record<
@@ -28,12 +35,154 @@ const FLOW_ROUTE: Record<
   complete: 'Complete',
 };
 
+function mapBulkStatus(status: string): BulkBatchStatus {
+  const s = status.toLowerCase();
+  if (s === 'loading') {
+    return 'loading';
+  }
+  if (s === 'ready') {
+    return 'ready';
+  }
+  if (s === 'dispatched' || s === 'in_transit') {
+    return 'dispatched';
+  }
+  if (s === 'completed') {
+    return 'completed';
+  }
+  return 'assigned';
+}
+
 export function OrdersScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const bulk = selectBulk(state);
+  const isBulk = deliveryMode(state) === 'bulk';
   const avail = availableOrders(state);
   const a = activeOrder(state);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const prevVehicleRef = useRef(state.vehicleType);
+
+  const fetchOrders = useCallback(async () => {
+    const mode = deliveryMode(stateRef.current);
+    actions.patch({ordersLoading: true, ordersError: ''});
+    try {
+      if (mode === 'bulk') {
+        // Bulk vehicles: never show normal available orders.
+        actions.patch({orders: []});
+        const batchResult = await bulkApi.getBatch(
+          stateRef.current.bulkBatchId || undefined,
+        );
+        if (batchResult.ok && batchResult.data) {
+          const batch = batchResult.data;
+          actions.patch({
+            bulkBatchId: batch.id,
+            bulkOrders: bulkApi.mapOrders(batch),
+            bulkBatchStatus: mapBulkStatus(batch.status),
+            ordersLoading: false,
+            ordersError: '',
+          });
+        } else {
+          actions.patch({
+            bulkBatchId: '',
+            bulkOrders: [],
+            ordersLoading: false,
+            ordersError: batchResult.error || 'Could not load bulk orders',
+          });
+        }
+        return;
+      }
+
+      // Standard vehicles: never show bulk batch data.
+      actions.patch({
+        bulkBatchId: '',
+        bulkOrders: [],
+        bulkBatchStatus: 'assigned',
+      });
+      let hubId = stateRef.current.epHubId || stateRef.current.obHub;
+      if (!hubId) {
+        const profileRes = await profileApi.getProfile();
+        hubId = profileRes.ok ? profileRes.data?.hub?.id ?? null : null;
+      }
+      const orders = await orderApi.listAvailable('all', hubId);
+      const prev = stateRef.current;
+      const restored =
+        orders.find(
+          o =>
+            o.assignedToMe ||
+            o.riderStage === 'accepted' ||
+            o.riderStage === 'picked_up',
+        ) ?? null;
+      const restore: {
+        activeId?: string | null;
+        flowScreen?: FlowScreen;
+      } = {};
+      if (restored) {
+        restore.activeId = restored.id;
+        if (prev.activeId === restored.id && prev.flowScreen) {
+          if (
+            restored.riderStage === 'picked_up' &&
+            (prev.flowScreen === 'accept' ||
+              prev.flowScreen === 'travel' ||
+              prev.flowScreen === 'bag')
+          ) {
+            restore.flowScreen = 'nav';
+          }
+        } else {
+          restore.flowScreen =
+            restored.riderStage === 'picked_up' ? 'nav' : 'accept';
+        }
+      } else if (prev.activeId && !orders.some(o => o.id === prev.activeId)) {
+        restore.activeId = null;
+        restore.flowScreen = null;
+      }
+      actions.patch({
+        orders,
+        ordersLoading: false,
+        ordersError: '',
+        ...(hubId ? {epHubId: hubId} : {}),
+        ...restore,
+      });
+    } catch (e) {
+      actions.patch({
+        ordersLoading: false,
+        ordersError:
+          e instanceof Error ? e.message : 'Could not load orders',
+      });
+    }
+  }, [actions]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchOrders();
+      // Fallback only — primary refresh is socket-driven (handover events).
+      const iv = setInterval(fetchOrders, 30000);
+      const refresh = () => {
+        void fetchOrders();
+      };
+      const offs = [
+        riderSocketService.on('order:ready_for_dispatch', refresh),
+        riderSocketService.on('order.handed_over', refresh),
+        riderSocketService.on('order.hhd_scanned', refresh),
+        riderSocketService.on('order.picked', refresh),
+      ];
+      return () => {
+        clearInterval(iv);
+        offs.forEach(off => off());
+      };
+    }, [fetchOrders]),
+  );
+
+  // Vehicle change: clear stale lists immediately, then reload for the new mode.
+  useEffect(() => {
+    if (prevVehicleRef.current === state.vehicleType) {
+      return;
+    }
+    prevVehicleRef.current = state.vehicleType;
+    actions.patch(clearedOrderPatch());
+    fetchOrders();
+  }, [state.vehicleType, actions, fetchOrders]);
 
   const resume = () => {
     const target =
@@ -51,75 +200,142 @@ export function OrdersScreen() {
     }
   };
 
+  const handleAccept = async (id: string) => {
+    if (acceptingId) {
+      return;
+    }
+    setAcceptingId(id);
+    actions.patch({ordersError: ''});
+    try {
+      const result = await orderApi.accept(id);
+      if (result.ok) {
+        actions.acceptOrder(id);
+        nav.navigate('Accept');
+      } else {
+        const msg =
+          result.appCode === 'ORDER_ALREADY_ASSIGNED'
+            ? 'Another rider has already accepted this order.'
+            : result.error || 'Could not accept order';
+        actions.patch({ordersError: msg});
+        Alert.alert('Could not accept', msg);
+        void fetchOrders();
+      }
+    } catch {
+      const msg = 'Could not accept order';
+      actions.patch({ordersError: msg});
+      Alert.alert('Error', msg);
+    } finally {
+      setAcceptingId(null);
+    }
+  };
+
   return (
     <Screen contentContainerStyle={styles.body}>
       <AppText style={styles.title}>Live Orders</AppText>
       <AppText style={styles.sub}>
-        New assignments and deliveries in progress
+        {isBulk
+          ? 'Bulk batch assignments for your Auto'
+          : 'New assignments and deliveries in progress'}
       </AppText>
-
-      {bulk.deliveryMode === 'bulk' && bulk.notDone && (
-        <Pressable onPress={openBulk} style={styles.bulkBanner}>
-          <View style={styles.bulkBannerTop}>
-            <AppText style={styles.bulkBannerKicker}>
-              BULK BATCH · #{bulk.batchId}
-            </AppText>
-            <AppText style={styles.bulkBannerLink}>
-              {bulk.homeCardLabel} ›
-            </AppText>
-          </View>
-          <AppText style={styles.bulkBannerLine}>
-            {bulk.completed} delivered · {bulk.remaining} remaining ·{' '}
-            {bulk.failed} failed
+      {!isBulk && !state.isOnline && (
+        <View style={styles.offlineBanner}>
+          <AppText style={styles.offlineBannerText}>
+            You are offline. Go online from Home to see available orders after
+            HSD handoff.
           </AppText>
-        </Pressable>
+        </View>
       )}
 
-      {!!state.activeId && (
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <AppText style={styles.sectionTitle}>Active Order</AppText>
-            <View style={styles.countBadge}>
-              <AppText style={styles.countBadgeText}>1</AppText>
+      {isBulk ? (
+        <>
+          {state.ordersLoading ? (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator color={colors.primary} />
             </View>
-          </View>
-          <ActiveOrderCard
-            statusLabel={FLOW_LABELS[state.flowScreen || ''] || 'In progress'}
-            num={a.num}
-            deliver={a.deliver}
-            meta={`${a.distance} · ${a.items} items · ₹${a.payout}`}
-            onPress={resume}
-          />
-        </View>
-      )}
-
-      <View style={styles.section}>
-        <View style={styles.sectionHead}>
-          <AppText style={styles.sectionTitle}>Available to Accept</AppText>
-          <View style={styles.countBadge}>
-            <AppText style={styles.countBadgeText}>{avail.length}</AppText>
-          </View>
-        </View>
-        {avail.length > 0 ? (
-          <View style={styles.list}>
-            {avail.map(o => (
-              <OrderCard
-                key={o.id}
-                order={o}
-                onAccept={() => {
-                  actions.acceptOrder(o.id);
-                  nav.navigate('Accept');
-                }}
+          ) : state.ordersError ? (
+            <EmptyState
+              title="Could not load bulk orders"
+              subtitle={state.ordersError}
+            />
+          ) : bulk.notDone && bulk.total > 0 ? (
+            <Pressable onPress={openBulk} style={styles.bulkBanner}>
+              <View style={styles.bulkBannerTop}>
+                <AppText style={styles.bulkBannerKicker}>
+                  BULK BATCH · #{bulk.batchId}
+                </AppText>
+                <AppText style={styles.bulkBannerLink}>
+                  {bulk.homeCardLabel} ›
+                </AppText>
+              </View>
+              <AppText style={styles.bulkBannerLine}>
+                {bulk.completed} delivered · {bulk.remaining} remaining ·{' '}
+                {bulk.failed} failed
+              </AppText>
+            </Pressable>
+          ) : (
+            <EmptyState
+              title="No bulk orders right now"
+              subtitle="New bulk batches will appear here."
+            />
+          )}
+        </>
+      ) : (
+        <>
+          {!!state.activeId && a && (
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <AppText style={styles.sectionTitle}>Active Order</AppText>
+                <View style={styles.countBadge}>
+                  <AppText style={styles.countBadgeText}>1</AppText>
+                </View>
+              </View>
+              <ActiveOrderCard
+                statusLabel={
+                  FLOW_LABELS[state.flowScreen || ''] || 'In progress'
+                }
+                num={a.num}
+                deliver={a.deliver}
+                meta={`${a.distance} · ${a.items} items · ₹${a.payout}`}
+                onPress={resume}
               />
-            ))}
+            </View>
+          )}
+
+          <View style={styles.section}>
+            <View style={styles.sectionHead}>
+              <AppText style={styles.sectionTitle}>Available to Accept</AppText>
+              <View style={styles.countBadge}>
+                <AppText style={styles.countBadgeText}>{avail.length}</AppText>
+              </View>
+            </View>
+            {state.ordersLoading ? (
+              <View style={styles.loadingWrap}>
+                <ActivityIndicator color={colors.primary} />
+              </View>
+            ) : state.ordersError ? (
+              <EmptyState
+                title="Could not load orders"
+                subtitle={state.ordersError}
+              />
+            ) : avail.length > 0 ? (
+              <View style={styles.list}>
+                {avail.map(o => (
+                  <OrderCard
+                    key={o.id}
+                    order={o}
+                    onAccept={() => handleAccept(o.id)}
+                  />
+                ))}
+              </View>
+            ) : (
+              <EmptyState
+                title="No new orders right now"
+                subtitle="New assignments will appear here."
+              />
+            )}
           </View>
-        ) : (
-          <EmptyState
-            title="No new orders right now"
-            subtitle="New assignments will appear here."
-          />
-        )}
-      </View>
+        </>
+      )}
     </Screen>
   );
 }
@@ -158,6 +374,18 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   section: {marginTop: 22},
+  offlineBanner: {
+    marginTop: 12,
+    backgroundColor: '#FFF7ED',
+    borderRadius: 12,
+    padding: 12,
+  },
+  offlineBannerText: {
+    color: colors.ink,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -172,5 +400,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   countBadgeText: {color: colors.primary, fontWeight: '700', fontSize: 11},
+  loadingWrap: {paddingVertical: 32, alignItems: 'center'},
   list: {gap: 12},
 });

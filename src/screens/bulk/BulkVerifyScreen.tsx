@@ -8,6 +8,8 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
+import {bulkApi} from '../../services/api/bulkApi';
+import {pickDocumentImage} from '../../services/media/pickDocumentImage';
 import {colors} from '../../theme';
 
 export function BulkVerifyScreen() {
@@ -15,14 +17,52 @@ export function BulkVerifyScreen() {
   const {state, actions} = useRider();
   const b = selectBulk(state);
   const taken = state.bulkPhotoTaken;
+  const [photoId, setPhotoId] = React.useState<string | null>(null);
+  const [capturing, setCapturing] = React.useState(false);
+  const [error, setError] = React.useState('');
 
   const stopLabel = b.current ? `Stop ${b.current.idx + 1} of ${b.total}` : '';
 
-  const confirm = () => {
-    if (!taken) {
+  const capturePhoto = async () => {
+    if (capturing || !b.current?.id) {
       return;
     }
-    // compute whether this delivery finishes the batch
+    const picked = await pickDocumentImage('Proof of delivery');
+    if (!picked) {
+      return;
+    }
+    setCapturing(true);
+    setError('');
+    try {
+      const result = await bulkApi.uploadProofPhoto(b.current.id, picked.uri, {
+        mimeType: picked.mimeType,
+        fileName: picked.fileName,
+      });
+      if (!result.ok) {
+        setError(result.error || 'Photo upload failed. Please try again.');
+        return;
+      }
+      setPhotoId(result.data?.photoId || 'uploaded');
+      if (!state.bulkPhotoTaken) {
+        actions.toggleBulkPhoto();
+      }
+    } finally {
+      setCapturing(false);
+    }
+  };
+
+  const confirm = async () => {
+    if (!taken || !b.current?.id || !photoId) {
+      return;
+    }
+    const result = await bulkApi.markDelivered(b.current.id, {
+      photo: true,
+      photoId,
+    });
+    if (!result.ok) {
+      setError(result.error || 'Could not confirm delivery.');
+      return;
+    }
     const willFinish =
       Object.keys({...state.bulkStatuses, [b.currentIdx]: 'delivered'})
         .length === b.total;
@@ -44,7 +84,8 @@ export function BulkVerifyScreen() {
 
       <View style={styles.body}>
         <Pressable
-          onPress={actions.toggleBulkPhoto}
+          onPress={() => void capturePhoto()}
+          disabled={capturing}
           style={[
             styles.box,
             {
@@ -57,7 +98,9 @@ export function BulkVerifyScreen() {
               <PopIn style={styles.capturedTile}>
                 <CheckIcon size={32} strokeWidth={3} />
               </PopIn>
-              <AppText style={styles.boxTitle}>Photo captured</AppText>
+              <AppText style={styles.boxTitle}>
+                {capturing ? 'Uploading photo…' : 'Photo captured'}
+              </AppText>
               <AppText style={styles.boxSub}>Tap to retake</AppText>
             </View>
           ) : (
@@ -74,11 +117,15 @@ export function BulkVerifyScreen() {
         </Pressable>
       </View>
 
+      {!!error && (
+        <AppText style={styles.err}>{error}</AppText>
+      )}
+
       <View style={styles.footer}>
         <PrimaryButton
           label="Confirm Delivery"
           onPress={confirm}
-          disabled={!taken}
+          disabled={!taken || !photoId || capturing}
         />
       </View>
     </SafeAreaView>
@@ -133,6 +180,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textMuted,
     marginTop: 2,
+  },
+  err: {
+    fontWeight: '600',
+    fontSize: 13,
+    color: colors.danger,
+    textAlign: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
   footer: {padding: 16, borderTopWidth: 1, borderTopColor: colors.divider},
 });

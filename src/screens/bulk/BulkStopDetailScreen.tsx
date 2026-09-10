@@ -6,6 +6,7 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {BULK_STATUS_META, selectBulk} from '../../store/selectors';
+import {openDialer} from '../../utils/phone';
 import {colors, radius} from '../../theme';
 
 export function BulkStopDetailScreen() {
@@ -55,9 +56,13 @@ export function BulkStopDetailScreen() {
         </View>
 
         <View style={styles.actions}>
-          <View style={styles.callBtn}>
+          <Pressable
+            onPress={() => {
+              void openDialer(d.phone);
+            }}
+            style={styles.callBtn}>
             <AppText style={styles.callBtnText}>📞 Call</AppText>
-          </View>
+          </Pressable>
           <Pressable
             onPress={() => actions.openException(d.idx)}
             style={styles.reportBtn}>

@@ -11,17 +11,18 @@ import {colors, radius, FONT_FAMILY} from '../../theme';
 interface OtpInputProps {
   value: string;
   onChange: (next: string) => void;
+  length?: number;
 }
 
-/** 4-box OTP entry with auto-advance and backspace-to-previous. */
-export function OtpInput({value, onChange}: OtpInputProps) {
+/** OTP entry with auto-advance and backspace-to-previous. Length comes from /picker/config. */
+export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
   const refs = useRef<Array<TextInput | null>>([]);
 
   const setDigit = (i: number, raw: string) => {
     const digit = raw.replace(/\D/g, '').slice(-1);
     const chars = value.split('');
     chars[i] = digit;
-    const next = chars.join('').slice(0, 4);
+    const next = chars.join('').slice(0, length);
     onChange(next);
     if (digit && refs.current[i + 1]) {
       refs.current[i + 1]?.focus();
@@ -39,7 +40,7 @@ export function OtpInput({value, onChange}: OtpInputProps) {
 
   return (
     <View style={styles.row}>
-      {[0, 1, 2, 3].map(i => (
+      {[...Array(length)].map((_, i) => (
         <TextInput
           key={i}
           ref={el => {
@@ -64,7 +65,8 @@ export function OtpInput({value, onChange}: OtpInputProps) {
 const styles = StyleSheet.create({
   row: {flexDirection: 'row', gap: 10},
   box: {
-    width: 56,
+    flex: 1,
+    minWidth: 40,
     height: 64,
     textAlign: 'center',
     fontFamily: FONT_FAMILY,

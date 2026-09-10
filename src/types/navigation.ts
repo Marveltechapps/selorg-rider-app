@@ -24,6 +24,7 @@ export type RootStackParamList = {
   Nav: undefined;
   Photo: undefined;
   Complete: undefined;
+  OrderChat: {orderId: string; customerName?: string};
 
   // bulk delivery flow
   BulkOverview: undefined;
@@ -33,7 +34,7 @@ export type RootStackParamList = {
   BulkStopDetail: undefined;
   BulkVerify: undefined;
   BulkComplete: undefined;
-  BulkHistoryDetail: undefined;
+  BulkHistoryDetail: {batchId: string};
 
   // onboarding
   ObWelcome: undefined;
@@ -51,6 +52,8 @@ export type RootStackParamList = {
   Docs: undefined;
   Shifts: undefined;
   FloatCash: undefined;
+  Wallet: undefined;
+  Notifications: undefined;
   Support: undefined;
   Settings: undefined;
   Privacy: undefined;

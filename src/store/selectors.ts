@@ -1,22 +1,32 @@
-import {BULK_BATCH_ID, BULK_ORDERS, ORDERS, ORDER_ITEMS, SLOTS} from '../mock';
 import type {BulkStop, BulkStopStatus, DeliveryMode, Order} from '../types';
+import {
+  deriveDeliveryMode,
+  vehicleLabel,
+} from '../constants/vehicles';
 import type {RiderState} from './state';
 
-/* ------------------------------------------------------------------ */
-/* standard delivery                                                   */
-/* ------------------------------------------------------------------ */
-
-export const activeOrder = (s: RiderState): Order =>
-  ORDERS.find(o => o.id === s.activeId) || ORDERS[0];
+export const activeOrder = (s: RiderState): Order | null => {
+  if (!s.activeId) {
+    return s.orders[0] ?? null;
+  }
+  return s.orders.find(o => o.id === s.activeId) ?? s.orders[0] ?? null;
+};
 
 export const availableOrders = (s: RiderState): Order[] =>
-  ORDERS.filter(o => o.id !== s.activeId);
+  s.orders.filter(
+    o =>
+      o.id !== s.activeId &&
+      !o.assignedToMe &&
+      o.riderStage !== 'accepted' &&
+      o.riderStage !== 'picked_up' &&
+      o.riderStage !== 'delivered',
+  );
 
 export const checkedCount = (s: RiderState): number =>
   Object.values(s.checked).filter(Boolean).length;
 
 export const allItemsChecked = (s: RiderState): boolean =>
-  checkedCount(s) === ORDER_ITEMS.length;
+  s.bagItems.length > 0 && checkedCount(s) === s.bagItems.length;
 
 export const FLOW_LABELS: Record<string, string> = {
   accept: 'Accepted · Head to store',
@@ -27,30 +37,31 @@ export const FLOW_LABELS: Record<string, string> = {
   complete: 'Delivered',
 };
 
-export const activeShiftLabel = (s: RiderState): string =>
-  s.isOnline
-    ? (SLOTS.find(x => x.id === s.activeShiftId) || SLOTS[0]).time
-    : 'Not working · tap to go online';
+export const activeShiftLabel = (s: RiderState): string => {
+  if (!s.isOnline) {
+    return 'Not working · tap to go online';
+  }
+  const slot =
+    s.shifts.find(x => x.id === s.activeShiftId) ||
+    s.shifts.find(x => x.id === s.pickedShiftId);
+  return slot?.time || 'On shift';
+};
 
 export const phoneMasked = (s: RiderState): string =>
-  s.phone ? `${s.phone.slice(0, 5)} ${s.phone.slice(5)}` : '98765 43210';
+  s.phone ? `${s.phone.slice(0, 5)} ${s.phone.slice(5)}` : '';
 
 export const otpTarget = (s: RiderState): string =>
-  s.loginMethod === 'email' ? s.email : `+91 ${phoneMasked(s)}`;
+  s.loginMethod === 'email' ? s.email : s.phone ? `+91 ${phoneMasked(s)}` : '';
 
 export const bookedCount = (s: RiderState): number =>
-  SLOTS.filter(sl =>
+  s.shifts.filter(sl =>
     s.booked[sl.id] !== undefined ? s.booked[sl.id] : sl.booked,
   ).length;
 
 export const isSlotBooked = (s: RiderState, id: string): boolean => {
-  const def = SLOTS.find(sl => sl.id === id)?.booked ?? false;
+  const def = s.shifts.find(sl => sl.id === id)?.booked ?? false;
   return s.booked[id] !== undefined ? s.booked[id] : def;
 };
-
-/* ------------------------------------------------------------------ */
-/* onboarding                                                          */
-/* ------------------------------------------------------------------ */
 
 export const obDocsCount = (s: RiderState) =>
   Object.values(s.obDocs).filter(Boolean).length;
@@ -59,47 +70,9 @@ export const obKitCount = (s: RiderState) =>
 
 export const appId = (s: RiderState): string =>
   'SL-RA-' +
-  (s.obVehicleNo ? s.obVehicleNo.replace(/[^0-9]/g, '').slice(-4) : '2048');
+  (s.obVehicleNo ? s.obVehicleNo.replace(/[^0-9]/g, '').slice(-4) : '----');
 
-/* ------------------------------------------------------------------ */
-/* float cash                                                          */
-/* ------------------------------------------------------------------ */
-
-export const BASE_FLOAT_TXNS_INLINE = [
-  {
-    label: 'COD collected · #SG-2041',
-    amt: '+₹520',
-    pos: true,
-    time: '11:42 AM',
-  },
-  {
-    label: 'Deposit to Selorg wallet',
-    amt: '−₹1,200',
-    pos: false,
-    time: '10:00 AM',
-  },
-  {
-    label: 'COD collected · #SG-2038',
-    amt: '+₹380',
-    pos: true,
-    time: '10:58 AM',
-  },
-  {
-    label: 'COD collected · #SG-2033',
-    amt: '+₹340',
-    pos: true,
-    time: '10:15 AM',
-  },
-];
-
-export const floatTxns = (s: RiderState) => [
-  ...s.extraTxns,
-  ...BASE_FLOAT_TXNS_INLINE,
-];
-
-/* ------------------------------------------------------------------ */
-/* bulk delivery — port of bulkData()                                  */
-/* ------------------------------------------------------------------ */
+export const floatTxns = (s: RiderState) => [...s.extraTxns];
 
 export interface BulkStatusMeta {
   label: string;
@@ -146,21 +119,22 @@ export interface BulkView {
 }
 
 export function selectBulk(s: RiderState): BulkView {
-  const total = BULK_ORDERS.length;
-  const stops: BulkStop[] = BULK_ORDERS.map((o, i) => ({
+  const orders = s.bulkOrders;
+  const total = orders.length;
+  const stops: BulkStop[] = orders.map((o, i) => ({
     ...o,
     idx: i,
     status: s.bulkStatuses[i] || 'pending',
   }));
   const currentIdx = stops.findIndex(st => st.status === 'pending');
-  const allDone = currentIdx === -1;
+  const allDone = total === 0 ? false : currentIdx === -1;
   const completed = stops.filter(st => st.status === 'delivered').length;
   const failed = stops.filter(st => st.status === 'failed').length;
   const remaining = total - completed - failed;
-  const current = !allDone ? stops[currentIdx] : null;
+  const current = !allDone && currentIdx >= 0 ? stops[currentIdx] : null;
 
-  const loadedCount = BULK_ORDERS.filter(o => s.bulkLoaded[o.bag]).length;
-  const allLoaded = loadedCount === total;
+  const loadedCount = orders.filter(o => s.bulkLoaded[o.bag]).length;
+  const allLoaded = total > 0 && loadedCount === total;
 
   const filteredStops = stops.filter(st => {
     if (s.bulkFilter !== 'all') {
@@ -196,12 +170,11 @@ export function selectBulk(s: RiderState): BulkView {
       arrived: 'Deliver Order',
     }[s.bulkStopPhase] || 'Start Navigation';
 
-  const deliveryMode: DeliveryMode =
-    s.vehicleType === 'auto' || s.vehicleType === 'van' ? 'bulk' : 'standard';
+  const deliveryMode: DeliveryMode = deriveDeliveryMode(s.vehicleType);
 
   return {
-    batchId: BULK_BATCH_ID,
-    vehicleLabel: (s.vehicleType || 'auto').toUpperCase(),
+    batchId: s.bulkBatchId || '—',
+    vehicleLabel: vehicleLabel(s.vehicleType),
     vehicleNo: s.epVehicle,
     total,
     completed,
@@ -215,7 +188,10 @@ export function selectBulk(s: RiderState): BulkView {
     loadedCount,
     allLoaded,
     missingCount: total - loadedCount,
-    progressPct: Math.round(((completed + failed) / total) * 100) + '%',
+    progressPct:
+      total === 0
+        ? '0%'
+        : Math.round(((completed + failed) / total) * 100) + '%',
     homeCardLabel:
       s.bulkBatchStatus === 'assigned'
         ? 'View Batch'
@@ -229,13 +205,13 @@ export function selectBulk(s: RiderState): BulkView {
       total,
       completed,
       failed,
-      distance: '14.6 km',
-      duration: '58 min',
-      earning: 420 + completed * 26,
+      distance: '—',
+      duration: '—',
+      earning: 0,
     },
     deliveryMode,
   };
 }
 
 export const deliveryMode = (s: RiderState): DeliveryMode =>
-  s.vehicleType === 'auto' || s.vehicleType === 'van' ? 'bulk' : 'standard';
+  deriveDeliveryMode(s.vehicleType);

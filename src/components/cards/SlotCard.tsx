@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {AppText} from '../common/AppText';
+import {EmojiIcon} from '../common/EmojiIcon';
 import {colors, radius} from '../../theme';
 import type {ShiftSlot} from '../../types';
 
@@ -8,10 +9,11 @@ interface SlotCardProps {
   slot: ShiftSlot;
   booked: boolean;
   onToggle: () => void;
+  busy?: boolean;
 }
 
 /** Shifts → bookable slot card. */
-export function SlotCard({slot, booked, onToggle}: SlotCardProps) {
+export function SlotCard({slot, booked, onToggle, busy}: SlotCardProps) {
   return (
     <View
       style={[
@@ -22,7 +24,7 @@ export function SlotCard({slot, booked, onToggle}: SlotCardProps) {
         },
       ]}>
       <View style={styles.top}>
-        <View>
+        <View style={styles.textCol}>
           <AppText style={styles.time}>{slot.time}</AppText>
           <View style={styles.labelPill}>
             <AppText style={styles.labelPillText}>{slot.label}</AppText>
@@ -30,20 +32,27 @@ export function SlotCard({slot, booked, onToggle}: SlotCardProps) {
         </View>
         <Pressable
           onPress={onToggle}
+          disabled={busy}
           style={[
             styles.btn,
-            {backgroundColor: booked ? colors.primaryTint12 : colors.primary},
+            {
+              backgroundColor: booked ? colors.primaryTint12 : colors.primary,
+              opacity: busy ? 0.6 : 1,
+            },
           ]}>
           <AppText
             style={[
               styles.btnText,
               {color: booked ? colors.primary : colors.white},
             ]}>
-            {booked ? '✓ Booked' : 'Book slot'}
+            {booked ? 'Booked' : 'Book slot'}
           </AppText>
         </Pressable>
       </View>
-      <AppText style={styles.pay}>💰 {slot.pay}</AppText>
+      <View style={styles.payRow}>
+        <EmojiIcon glyph="💰" size={12} />
+        <AppText style={styles.pay}>{slot.pay}</AppText>
+      </View>
     </View>
   );
 }
@@ -54,7 +63,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 12,
   },
+  textCol: {flex: 1, minWidth: 0},
   time: {fontWeight: '700', fontSize: 15, color: colors.ink},
   labelPill: {
     alignSelf: 'flex-start',
@@ -67,10 +78,16 @@ const styles = StyleSheet.create({
   labelPillText: {color: colors.primary, fontWeight: '700', fontSize: 10},
   btn: {paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.pill},
   btnText: {fontWeight: '700', fontSize: 12},
+  payRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
   pay: {
     fontWeight: '400',
     fontSize: 12,
     color: colors.textMuted,
-    marginTop: 10,
+    flexShrink: 1,
   },
 });

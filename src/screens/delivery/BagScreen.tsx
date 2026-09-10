@@ -1,5 +1,11 @@
-import React from 'react';
-import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {Checkbox} from '../../components/inputs/Checkbox';
@@ -11,15 +17,79 @@ import {
   allItemsChecked,
   checkedCount,
 } from '../../store/selectors';
-import {ORDER_ITEMS} from '../../mock';
+import {orderApi} from '../../services/api/orderApi';
 import {colors} from '../../theme';
 
 export function BagScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const items = state.bagItems;
   const done = checkedCount(state);
   const allDone = allItemsChecked(state);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    if (!state.activeId) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const bagItems = await orderApi.getBagItems(state.activeId!);
+        if (!cancelled) {
+          actions.patch({bagItems});
+        }
+      } catch {
+        if (!cancelled) {
+          setError('Could not load bag items');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.activeId, actions]);
+
+  async function handleConfirmPickup() {
+    if (!state.activeId) {
+      return;
+    }
+    setConfirming(true);
+    setError('');
+    try {
+      const result = await orderApi.confirmPickup(state.activeId);
+      if (result.ok) {
+        actions.setFlow('nav');
+        nav.navigate('Nav');
+      } else {
+        setError(result.error || 'Could not confirm pickup');
+      }
+    } catch {
+      setError('Could not confirm pickup');
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  if (!a) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <View style={[styles.flex, styles.centered]}>
+          <AppText style={styles.errorText}>No active order</AppText>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -49,52 +119,66 @@ export function BagScreen() {
             </AppText>
           </View>
           <AppText style={styles.count}>
-            {done}/{ORDER_ITEMS.length}
+            {done}/{items.length}
           </AppText>
         </View>
 
-        <View style={styles.list}>
-          {ORDER_ITEMS.map((it, i) => {
-            const checked = !!state.checked[i];
-            return (
-              <Pressable
-                key={it.name}
-                onPress={() => actions.toggleItem(i)}
-                style={[
-                  styles.row,
-                  {
-                    borderColor: checked
-                      ? 'rgba(35,114,39,.3)'
-                      : colors.neutralTile,
-                    backgroundColor: checked
-                      ? colors.primaryTint06
-                      : colors.white,
-                  },
-                ]}>
-                <Checkbox
-                  checked={checked}
-                  onToggle={() => actions.toggleItem(i)}
-                  boxOnly
-                />
-                <View style={styles.rowText}>
-                  <AppText style={styles.itemName}>{it.name}</AppText>
-                  <AppText style={styles.itemQty}>{it.qty}</AppText>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
+        {loading ? (
+          <View style={styles.centered}>
+            <ActivityIndicator color={colors.primary} />
+          </View>
+        ) : error && items.length === 0 ? (
+          <View style={styles.centered}>
+            <AppText style={styles.errorText}>{error}</AppText>
+          </View>
+        ) : (
+          <View style={styles.list}>
+            {items.map((it, i) => {
+              const checked = !!state.checked[i];
+              return (
+                <Pressable
+                  key={`${it.name}-${i}`}
+                  onPress={() => actions.toggleItem(i)}
+                  style={[
+                    styles.row,
+                    {
+                      borderColor: checked
+                        ? 'rgba(35,114,39,.3)'
+                        : colors.neutralTile,
+                      backgroundColor: checked
+                        ? colors.primaryTint06
+                        : colors.white,
+                    },
+                  ]}>
+                  <Checkbox
+                    checked={checked}
+                    onToggle={() => actions.toggleItem(i)}
+                    boxOnly
+                  />
+                  <View style={styles.rowText}>
+                    <AppText style={styles.itemName}>{it.name}</AppText>
+                    <AppText style={styles.itemQty}>{it.qty}</AppText>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        {!!error && items.length > 0 && (
+          <AppText style={styles.errorText}>{error}</AppText>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
-        <PrimaryButton
-          label={allDone ? 'Confirm Pickup' : 'Check all items to continue'}
-          onPress={() => {
-            actions.setFlow('nav');
-            nav.navigate('Nav');
-          }}
-          disabled={!allDone}
-        />
+        {confirming ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <PrimaryButton
+            label={allDone ? 'Confirm Pickup' : 'Check all items to continue'}
+            onPress={handleConfirmPickup}
+            disabled={!allDone || loading}
+          />
+        )}
       </View>
     </SafeAreaView>
   );
@@ -103,6 +187,14 @@ export function BagScreen() {
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.white},
   flex: {flex: 1},
+  centered: {paddingVertical: 32, alignItems: 'center'},
+  errorText: {
+    fontWeight: '500',
+    fontSize: 13,
+    color: colors.danger,
+    textAlign: 'center',
+    marginTop: 12,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

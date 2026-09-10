@@ -18,14 +18,19 @@ interface MapPlaceholderProps {
  * (A real map view would replace this; the design ships a stylised placeholder.)
  */
 export function MapPlaceholder({
-  height = 340,
+  height,
   accent = colors.primary,
   direction = 'toStore',
   children,
   style,
 }: MapPlaceholderProps) {
   return (
-    <View style={[styles.wrap, {height}, style]}>
+    <View
+      style={[
+        styles.wrap,
+        height != null ? {height} : styles.fill,
+        style,
+      ]}>
       {/* Size comes from `absoluteFill` + the viewBox — percentage width/height
           props resolve unreliably in react-native-svg and paint short. */}
       <Svg
@@ -105,4 +110,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.neutralTile,
   },
+  fill: {flex: 1},
 });

@@ -10,6 +10,7 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {orderApi} from '../../services/api/orderApi';
+import {pickDocumentImage} from '../../services/media/pickDocumentImage';
 import {colors} from '../../theme';
 
 export function PhotoScreen() {
@@ -19,15 +20,51 @@ export function PhotoScreen() {
   const [otp, setOtp] = useState('');
   const [otpError, setOtpError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [photoId, setPhotoId] = useState<string | null>(null);
+  const [capturing, setCapturing] = useState(false);
 
-  const canConfirm = taken && otp.length === 4;
+  const canConfirm = taken && otp.length === 4 && !!photoId;
+
+  const capturePhoto = async () => {
+    if (capturing || loading) {
+      return;
+    }
+    if (!state.activeId) {
+      return;
+    }
+    const picked = await pickDocumentImage('Proof of delivery');
+    if (!picked) {
+      return;
+    }
+    setCapturing(true);
+    setOtpError('');
+    try {
+      const result = await orderApi.uploadProofPhoto(state.activeId, picked.uri, {
+        mimeType: picked.mimeType,
+        fileName: picked.fileName,
+      });
+      if (!result.ok) {
+        setOtpError(result.error || 'Photo upload failed. Please try again.');
+        return;
+      }
+      setPhotoId(result.data?.photoId || 'uploaded');
+      if (!state.photoTaken) {
+        actions.togglePhoto();
+      }
+    } finally {
+      setCapturing(false);
+    }
+  };
 
   async function handleConfirm() {
     if (!state.activeId) return;
     setLoading(true);
     setOtpError('');
     try {
-      const result = await orderApi.confirmDelivery(state.activeId, otp, taken);
+      const result = await orderApi.confirmDelivery(state.activeId, otp, {
+        photo: true,
+        photoId: photoId || undefined,
+      });
       if (!result.ok) {
         setOtpError(result.error || 'Incorrect OTP. Please try again.');
         return;
@@ -55,7 +92,8 @@ export function PhotoScreen() {
 
       <View style={styles.body}>
         <Pressable
-          onPress={actions.togglePhoto}
+          onPress={() => void capturePhoto()}
+          disabled={capturing}
           style={[
             styles.box,
             {
@@ -68,7 +106,9 @@ export function PhotoScreen() {
               <PopIn style={styles.captured}>
                 <CheckIcon size={34} strokeWidth={3} />
               </PopIn>
-              <AppText style={styles.boxTitle}>Photo captured</AppText>
+              <AppText style={styles.boxTitle}>
+                {capturing ? 'Uploading photo…' : 'Photo captured'}
+              </AppText>
               <AppText style={styles.boxSub}>Tap to retake</AppText>
             </View>
           ) : (
@@ -183,7 +223,7 @@ const styles = StyleSheet.create({
   otpError: {
     fontWeight: '500',
     fontSize: 13,
-    color: colors.error,
+    color: colors.danger,
     marginTop: 8,
   },
   footer: {padding: 16, borderTopWidth: 1, borderTopColor: colors.divider},

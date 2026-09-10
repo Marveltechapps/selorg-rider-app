@@ -22,6 +22,16 @@ export function AcceptScreen() {
   const {state, actions} = useRider();
   const a = activeOrder(state);
 
+  if (!a) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
+        <View style={[styles.flex, styles.empty]}>
+          <AppText style={styles.emptyText}>No active order</AppText>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
@@ -83,6 +93,8 @@ export function AcceptScreen() {
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.screen},
   flex: {flex: 1},
+  empty: {alignItems: 'center', justifyContent: 'center'},
+  emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
   // paddingTop applied inline (safe-area inset + 26) so the gradient runs
   // behind the status bar rather than leaving a plain band above it.
   header: {paddingHorizontal: 20, paddingBottom: 30},

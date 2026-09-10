@@ -1,11 +1,16 @@
-export * from './orders';
-export * from './bulk';
 export * from './onboarding';
-export * from './shifts';
-export * from './earnings';
-export * from './history';
-export * from './support';
-export * from './finance';
+export {PAY_METHODS, depositBtnLabel, payMethodName} from './finance';
+export {LANGUAGES} from './support';
+export {SLOTS} from './shifts';
+export {
+  DUMMY_ORDER_ID,
+  ORDERS,
+  ORDER_ITEMS,
+  isDummyOrderId,
+  dummyOrdersForHub,
+  dummyOrderById,
+  dummyBagItems,
+} from './orders';
 
 export const CANCEL_REASONS = [
   {
@@ -70,6 +75,5 @@ export const SETTINGS_ROWS = [
     icon: 'ℹ️',
     label: 'App version',
     kind: 'value' as const,
-    value: 'v1.0.0',
   },
 ];

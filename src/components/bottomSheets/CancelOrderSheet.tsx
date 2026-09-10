@@ -1,5 +1,5 @@
-import React from 'react';
-import {StyleSheet, TextInput, View} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {ActivityIndicator, StyleSheet, TextInput, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {PopIn} from '../feedback/PopIn';
 import {CrossIcon} from '../common/Icons';
@@ -11,7 +11,10 @@ import {OutlineButton} from '../buttons/OutlineButton';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
 import {CANCEL_REASONS} from '../../mock';
+import {configApi} from '../../services/api/configApi';
+import {orderApi} from '../../services/api/orderApi';
 import {navigate} from '../../navigation/navigationRef';
+import type {CancelReasonId} from '../../types';
 import {colors, radius, FONT_FAMILY} from '../../theme';
 
 const CANCEL_LABELS: Record<string, string> = {
@@ -23,19 +26,76 @@ const CANCEL_LABELS: Record<string, string> = {
   other: 'Other reason',
 };
 
+type ReasonRow = {id: CancelReasonId; label: string; sub: string};
+
 /** Nav → "Cancel order" sheet (reason form + cancelled state). */
 export function CancelOrderSheet() {
   const {state, actions} = useRider();
   const open = state.cancelStage === 'form' || state.cancelStage === 'done';
-  const num = activeOrder(state).num;
+  const a = activeOrder(state);
+  const num = a?.num ?? '—';
   const valid =
     !!state.cancelReason &&
     (state.cancelReason !== 'other' || state.cancelNote.trim().length > 0);
+  const [reasons, setReasons] = useState<ReasonRow[]>(
+    CANCEL_REASONS as ReasonRow[],
+  );
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
+  useEffect(() => {
+    if (state.cancelStage !== 'form') {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const result = await configApi.getCancelReasons('standard');
+      if (cancelled || !result.ok || !result.data?.reasons?.length) {
+        return;
+      }
+      setReasons(
+        result.data.reasons.map(r => ({
+          id: r.id as CancelReasonId,
+          label: r.label,
+          sub: r.subtitle ?? '',
+        })),
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.cancelStage]);
 
   const reasonLabel =
     state.cancelReason === 'other'
       ? state.cancelNote || 'Other reason'
-      : CANCEL_LABELS[state.cancelReason || ''] || '—';
+      : CANCEL_LABELS[state.cancelReason || ''] ||
+        reasons.find(r => r.id === state.cancelReason)?.label ||
+        '—';
+
+  async function handleConfirm() {
+    if (!state.activeId || !state.cancelReason || !valid) {
+      return;
+    }
+    setCancelling(true);
+    setCancelError('');
+    try {
+      const result = await orderApi.cancel(
+        state.activeId,
+        state.cancelReason,
+        state.cancelNote || undefined,
+      );
+      if (result.ok) {
+        actions.confirmCancel();
+      } else {
+        setCancelError(result.error || 'Could not cancel order');
+      }
+    } catch {
+      setCancelError('Could not cancel order');
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   return (
     <BottomSheet visible={open} onClose={actions.closeCancel} scroll>
@@ -46,7 +106,7 @@ export function CancelOrderSheet() {
             subtitle="Choose a reason. Frequent cancellations may affect your rating."
           />
           <View style={styles.list}>
-            {CANCEL_REASONS.map(r => (
+            {reasons.map(r => (
               <RadioRow
                 key={r.id}
                 title={r.label}
@@ -66,6 +126,9 @@ export function CancelOrderSheet() {
               style={styles.note}
             />
           )}
+          {!!cancelError && (
+            <AppText style={styles.cancelError}>{cancelError}</AppText>
+          )}
           <View style={styles.actionRow}>
             <OutlineButton
               label="Keep order"
@@ -73,21 +136,27 @@ export function CancelOrderSheet() {
               onPress={actions.closeCancel}
               style={styles.half}
             />
-            <PrimaryButton
-              label="Cancel order"
-              onPress={actions.confirmCancel}
-              disabled={!valid}
-              height={52}
-              borderRadius={radius.lg}
-              style={[
-                styles.half,
-                {
-                  backgroundColor: valid
-                    ? colors.danger
-                    : colors.dangerDisabled,
-                },
-              ]}
-            />
+            {cancelling ? (
+              <View style={[styles.half, styles.loadingHalf]}>
+                <ActivityIndicator color={colors.danger} />
+              </View>
+            ) : (
+              <PrimaryButton
+                label="Cancel order"
+                onPress={handleConfirm}
+                disabled={!valid}
+                height={52}
+                borderRadius={radius.lg}
+                style={[
+                  styles.half,
+                  {
+                    backgroundColor: valid
+                      ? colors.danger
+                      : colors.dangerDisabled,
+                  },
+                ]}
+              />
+            )}
           </View>
         </>
       )}
@@ -136,8 +205,16 @@ const styles = StyleSheet.create({
     minHeight: 66,
     textAlignVertical: 'top',
   },
+  cancelError: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: colors.danger,
+    marginTop: 10,
+    textAlign: 'center',
+  },
   actionRow: {flexDirection: 'row', gap: 10, marginTop: 18},
   half: {flex: 1, width: undefined},
+  loadingHalf: {alignItems: 'center', justifyContent: 'center', height: 52},
   doneWrap: {alignItems: 'center', paddingTop: 14},
   doneIcon: {
     width: 76,

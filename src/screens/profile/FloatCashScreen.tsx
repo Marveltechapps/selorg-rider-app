@@ -1,5 +1,6 @@
-import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import React, {useCallback, useState} from 'react';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {ScreenHeader} from '../../components/headers/ScreenHeader';
@@ -7,13 +8,65 @@ import {GradientHeroCard} from '../../components/cards/GradientHeroCard';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {floatTxns} from '../../store/selectors';
+import {riderApi} from '../../services/api';
+import {useAppConfig} from '../../hooks/useAppConfig';
+import {mapCashTxnToFloat} from '../../services/api/mappers';
+import type {FloatTxn} from '../../types';
 import {colors, radius} from '../../theme';
 
 export function FloatCashScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
-  const txns = floatTxns(state);
+  const cfg = useAppConfig();
+  const [txns, setTxns] = useState<FloatTxn[]>([]);
+  const [limitText, setLimitText] = useState(
+    `Deposit limit: ₹${cfg.codDepositLimit.toLocaleString(
+      'en-IN',
+    )} · Deposit before end of shift`,
+  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [summary, rawTxns] = await Promise.all([
+        riderApi.getCashSummary(),
+        riderApi.getCashTransactions(),
+      ]);
+      if (summary.ok && summary.data) {
+        actions.patch({floatingCash: summary.data.cashInHand});
+        const limit = summary.data.depositLimit;
+        const due = summary.data.depositDueDisplay;
+        if (limit != null) {
+          setLimitText(
+            `Deposit limit: ₹${limit.toLocaleString('en-IN')}${
+              due ? ` · Due ${due}` : ' · Deposit before end of shift'
+            }`,
+          );
+        }
+      } else if (!summary.ok) {
+        setError(summary.error || 'Could not load cash summary');
+      }
+      const mapped = rawTxns.map(mapCashTxnToFloat);
+      setTxns(mapped);
+      actions.patch({extraTxns: mapped});
+    } catch (err) {
+      setTxns([]);
+      setError(err instanceof Error ? err.message : 'Could not load cash data');
+    } finally {
+      setLoading(false);
+    }
+  }, [actions]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const displayTxns = txns.length > 0 ? txns : state.extraTxns;
 
   return (
     <Screen background={colors.white} contentContainerStyle={styles.body}>
@@ -24,9 +77,7 @@ export function FloatCashScreen() {
         <AppText style={styles.value}>
           ₹{state.floatingCash.toLocaleString('en-IN')}
         </AppText>
-        <AppText style={styles.limit}>
-          Deposit limit: ₹2,000 · Deposit before end of shift
-        </AppText>
+        <AppText style={styles.limit}>{limitText}</AppText>
       </GradientHeroCard>
 
       <OutlineButton
@@ -38,23 +89,31 @@ export function FloatCashScreen() {
       />
 
       <AppText style={styles.section}>Recent transactions</AppText>
-      <View>
-        {txns.map((t, i) => (
-          <View key={`${t.label}-${i}`} style={styles.row}>
-            <View style={styles.rowLeft}>
-              <AppText style={styles.rowLabel}>{t.label}</AppText>
-              <AppText style={styles.rowTime}>{t.time}</AppText>
+      {loading ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : error ? (
+        <AppText style={styles.empty}>{error}</AppText>
+      ) : displayTxns.length === 0 ? (
+        <AppText style={styles.empty}>No transactions yet</AppText>
+      ) : (
+        <View>
+          {displayTxns.map((t, i) => (
+            <View key={`${t.label}-${t.time}-${i}`} style={styles.row}>
+              <View style={styles.rowLeft}>
+                <AppText style={styles.rowLabel}>{t.label}</AppText>
+                <AppText style={styles.rowTime}>{t.time}</AppText>
+              </View>
+              <AppText
+                style={[
+                  styles.rowAmt,
+                  {color: t.pos ? colors.primary : colors.danger},
+                ]}>
+                {t.amt}
+              </AppText>
             </View>
-            <AppText
-              style={[
-                styles.rowAmt,
-                {color: t.pos ? colors.primary : colors.danger},
-              ]}>
-              {t.amt}
-            </AppText>
-          </View>
-        ))}
-      </View>
+          ))}
+        </View>
+      )}
     </Screen>
   );
 }
@@ -89,6 +148,7 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 12,
   },
+  empty: {fontWeight: '500', fontSize: 13, color: colors.textMuted},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

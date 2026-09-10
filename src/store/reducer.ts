@@ -1,18 +1,18 @@
-import {BULK_ORDERS, payMethodName} from '../mock';
 import type {RiderState} from './state';
+import {initialState} from './state';
+import {toggleVehicleType} from '../constants/vehicles';
+import {getAppConfig} from '../config/appConfig';
 
 export type Action =
-  /** shallow-merge a partial state (covers all trivial field updates) */
   | {type: 'PATCH'; patch: Partial<RiderState>}
   | {type: 'SET_OTP_DIGIT'; index: number; digit: string}
-  | {type: 'VERIFY_OTP'}
   | {type: 'ACCEPT_ORDER'; orderId: string}
   | {type: 'TOGGLE_ITEM'; index: number}
   | {type: 'TOGGLE_BOOKED'; id: string}
   | {type: 'TOGGLE_SETTING'; id: 'push' | 'location' | 'sound'}
   | {type: 'TOGGLE_OB_DOC'; code: string}
   | {type: 'TOGGLE_OB_KIT'; id: string}
-  | {type: 'CONFIRM_DEPOSIT'}
+  | {type: 'CONFIRM_DEPOSIT'; ref: string; amount: number; methodName: string}
   | {type: 'SEND_CHAT'}
   | {type: 'RECEIVE_CHAT'; text: string}
   | {type: 'CONFIRM_CANCEL'}
@@ -46,17 +46,11 @@ export function reducer(state: RiderState, action: Action): RiderState {
     case 'SET_OTP_DIGIT': {
       const chars = state.otp.split('');
       chars[action.index] = action.digit;
-      return {...state, otp: chars.join('').slice(0, 4), otpError: ''};
-    }
-
-    case 'VERIFY_OTP': {
-      if (state.otp.length !== 4) {
-        return state;
-      }
-      if (state.loginMethod !== 'email' && state.phone === '9000000000') {
-        return {...state, otpError: 'Incorrect code. Please try again.'};
-      }
-      return {...state, otpError: ''};
+      return {
+        ...state,
+        otp: chars.join('').slice(0, getAppConfig().otpLength),
+        otpError: '',
+      };
     }
 
     case 'ACCEPT_ORDER':
@@ -77,11 +71,19 @@ export function reducer(state: RiderState, action: Action): RiderState {
         },
       };
 
-    case 'TOGGLE_BOOKED':
+    case 'TOGGLE_BOOKED': {
+      const currently =
+        state.booked[action.id] !== undefined
+          ? state.booked[action.id]
+          : (state.shifts.find(sl => sl.id === action.id)?.booked ?? false);
       return {
         ...state,
-        booked: {...state.booked, [action.id]: !state.booked[action.id]},
+        booked: {...state.booked, [action.id]: !currently},
+        shifts: state.shifts.map(sl =>
+          sl.id === action.id ? {...sl, booked: !currently} : sl,
+        ),
       };
+    }
 
     case 'TOGGLE_SETTING':
       return {
@@ -102,31 +104,18 @@ export function reducer(state: RiderState, action: Action): RiderState {
       };
 
     case 'CONFIRM_DEPOSIT': {
-      const amt = Number(state.depositAmt);
-      if (!amt || amt <= 0) {
-        return {...state, depositError: 'Enter an amount to deposit.'};
-      }
-      if (amt > state.floatingCash) {
-        return {
-          ...state,
-          depositError: `Amount exceeds cash in hand (₹${state.floatingCash.toLocaleString(
-            'en-IN',
-          )}).`,
-        };
-      }
-      const ref = 'DP' + Math.floor(100000 + Math.random() * 900000);
-      const mName = payMethodName(state.payMethod);
+      const amt = action.amount;
       return {
         ...state,
-        floatingCash: state.floatingCash - amt,
+        floatingCash: Math.max(0, state.floatingCash - amt),
         depositedAmt: amt,
-        depositRef: ref,
-        depositMethodName: mName,
+        depositRef: action.ref,
+        depositMethodName: action.methodName,
         depositStage: 'done',
         depositError: '',
         extraTxns: [
           {
-            label: `Deposit via ${mName} · ${ref}`,
+            label: `Deposit via ${action.methodName} · ${action.ref}`,
             amt: `−₹${amt.toLocaleString('en-IN')}`,
             pos: false,
             time: 'Just now',
@@ -166,13 +155,14 @@ export function reducer(state: RiderState, action: Action): RiderState {
 
     case 'LOGOUT':
       return {
-        ...state,
-        phone: '',
-        otp: '',
-        email: '',
-        authIntent: null,
-        isOnline: false,
-        ...clearedFlow,
+        ...initialState,
+        sessionReady: true,
+        isAuthenticated: false,
+        // Keep login form fields so AuthLanding/Login do not "reload" empty.
+        phone: state.phone,
+        email: state.email,
+        loginMethod: state.loginMethod,
+        authIntent: state.authIntent,
       };
 
     case 'ENTER_APP':
@@ -180,9 +170,10 @@ export function reducer(state: RiderState, action: Action): RiderState {
         ...state,
         onboarded: true,
         accountStatus: 'approved',
-        epName: state.obName || 'Arjun Mehta',
-        epEmail: state.obEmail || 'arjun.m@selorg.in',
-        epVehicle: state.obVehicleNo || 'KA 01 AB 1234',
+        epName: state.obName || state.epName,
+        epEmail: state.obEmail || state.epEmail,
+        epVehicle: state.obVehicleNo || state.epVehicle,
+        vehicleType: (state.obVehicle as typeof state.vehicleType) || state.vehicleType,
       };
 
     case 'TOGGLE_ONLINE_OFF':
@@ -208,9 +199,10 @@ export function reducer(state: RiderState, action: Action): RiderState {
       };
 
     case 'START_BULK_DELIVERY': {
+      const orders = state.bulkOrders;
       const allLoaded =
-        BULK_ORDERS.filter(o => state.bulkLoaded[o.bag]).length ===
-        BULK_ORDERS.length;
+        orders.length > 0 &&
+        orders.filter(o => state.bulkLoaded[o.bag]).length === orders.length;
       return allLoaded
         ? {...state, bulkBatchStatus: 'dispatched', bulkStopPhase: 'toNav'}
         : state;
@@ -223,11 +215,11 @@ export function reducer(state: RiderState, action: Action): RiderState {
       if (state.bulkStopPhase === 'navigating') {
         return {...state, bulkStopPhase: 'arrived'};
       }
-      return state; // 'arrived' -> navigation to BulkVerify handled in screen
+      return state;
 
     case 'CONFIRM_BULK_DELIVERY': {
-      const total = BULK_ORDERS.length;
-      const currentIdx = BULK_ORDERS.findIndex(
+      const total = state.bulkOrders.length;
+      const currentIdx = state.bulkOrders.findIndex(
         (_, i) => !state.bulkStatuses[i],
       );
       if (!state.bulkPhotoTaken || currentIdx === -1) {
@@ -275,11 +267,30 @@ export function reducer(state: RiderState, action: Action): RiderState {
         bulkStopPhase: 'toNav',
       };
 
-    case 'TOGGLE_VEHICLE_MODE':
+    case 'TOGGLE_VEHICLE_MODE': {
+      const next = toggleVehicleType(state.vehicleType);
       return {
         ...state,
-        vehicleType: state.vehicleType === 'motorcycle' ? 'auto' : 'motorcycle',
+        vehicleType: next,
+        orders: [],
+        ordersLoading: true,
+        ordersError: '',
+        bulkBatchId: '',
+        bulkOrders: [],
+        bulkBatchStatus: 'assigned',
+        bulkLoaded: {},
+        bulkStatuses: {},
+        bulkStopPhase: 'toNav',
+        bulkSearch: '',
+        bulkFilter: 'all',
+        bulkExceptionOpen: false,
+        bulkExceptionTarget: null,
+        bulkExceptionReason: null,
+        bulkExceptionNote: '',
+        bulkDetailIdx: null,
+        bulkPhotoTaken: false,
       };
+    }
 
     case 'RESUBMIT_DOCS':
       return {...state, accountStatus: 'none', obDocs: {}};

@@ -1,17 +1,69 @@
-import React from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {BottomSheet} from './BottomSheet';
 import {SheetHeading} from './SheetHeading';
 import {RadioDot} from '../inputs/RadioDot';
 import {PrimaryButton} from '../buttons/PrimaryButton';
 import {useRider} from '../../store/RiderContext';
-import {SLOTS} from '../../mock';
+import {riderApi} from '../../services/api/riderApi';
 import {colors, radius} from '../../theme';
 
 /** Home → "Select a shift to start" sheet. */
 export function ShiftSelectSheet() {
   const {state, actions} = useRider();
+  const [loading, setLoading] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!state.shiftSheetOpen) {
+      return;
+    }
+    setError('');
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        const shifts = await riderApi.getShifts();
+        if (!cancelled) {
+          actions.patch({shifts});
+        }
+      } catch {
+        if (!cancelled) {
+          setError('Could not load shifts');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.shiftSheetOpen, actions]);
+
+  async function handleStart() {
+    if (!state.pickedShiftId) {
+      return;
+    }
+    setStarting(true);
+    setError('');
+    try {
+      const result = await riderApi.startShift(state.pickedShiftId);
+      if (result.ok) {
+        actions.startShift();
+      } else {
+        setError(result.error || 'Could not start shift');
+      }
+    } catch {
+      setError('Could not start shift');
+    } finally {
+      setStarting(false);
+    }
+  }
+
   return (
     <BottomSheet
       visible={state.shiftSheetOpen}
@@ -20,33 +72,42 @@ export function ShiftSelectSheet() {
         title="Select a shift to start"
         subtitle="Pick the slot you're working now to go online"
       />
-      <View style={styles.list}>
-        {SLOTS.map(sl => {
-          const sel = state.pickedShiftId === sl.id;
-          return (
-            <Pressable
-              key={sl.id}
-              onPress={() => actions.pickShift(sl.id)}
-              style={[
-                styles.row,
-                {
-                  borderColor: sel ? colors.primary : colors.border,
-                  backgroundColor: sel ? colors.primaryTint06 : colors.white,
-                },
-              ]}>
-              <View style={styles.textCol}>
-                <AppText style={styles.time}>{sl.time}</AppText>
-                <AppText style={styles.pay}>{sl.pay}</AppText>
-              </View>
-              <RadioDot selected={sel} />
-            </Pressable>
-          );
-        })}
-      </View>
+      {loading ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      ) : state.shifts.length === 0 ? (
+        <AppText style={styles.empty}>No shifts available right now</AppText>
+      ) : (
+        <View style={styles.list}>
+          {state.shifts.map(sl => {
+            const sel = state.pickedShiftId === sl.id;
+            return (
+              <Pressable
+                key={sl.id}
+                onPress={() => actions.pickShift(sl.id)}
+                style={[
+                  styles.row,
+                  {
+                    borderColor: sel ? colors.primary : colors.border,
+                    backgroundColor: sel ? colors.primaryTint06 : colors.white,
+                  },
+                ]}>
+                <View style={styles.textCol}>
+                  <AppText style={styles.time}>{sl.time}</AppText>
+                  <AppText style={styles.pay}>{sl.pay}</AppText>
+                </View>
+                <RadioDot selected={sel} />
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {!!error && <AppText style={styles.error}>{error}</AppText>}
       <PrimaryButton
         label="Start Working"
-        onPress={actions.startShift}
-        disabled={!state.pickedShiftId}
+        onPress={handleStart}
+        disabled={!state.pickedShiftId || starting || loading}
         height={52}
         borderRadius={radius.lg}
         style={styles.cta}
@@ -57,6 +118,21 @@ export function ShiftSelectSheet() {
 
 const styles = StyleSheet.create({
   list: {gap: 10, marginTop: 16},
+  loadingWrap: {paddingVertical: 24, alignItems: 'center'},
+  empty: {
+    fontWeight: '500',
+    fontSize: 13,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: 16,
+  },
+  error: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: colors.danger,
+    marginTop: 12,
+    textAlign: 'center',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
