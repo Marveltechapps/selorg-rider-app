@@ -4,6 +4,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {SearchBar} from '../../components/inputs/SearchBar';
 import {FilterTabs} from '../../components/buttons/FilterTabs';
+import {EmptyState} from '../../components/feedback/EmptyState';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {BULK_STATUS_META, selectBulk} from '../../store/selectors';
@@ -61,9 +62,14 @@ export function BulkAllStopsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.list}>
-        {b.filteredStops.length === 0 && (
+        {b.total === 0 ? (
+          <EmptyState
+            title="No active batch"
+            subtitle="Stops will appear here once a batch is assigned."
+          />
+        ) : b.filteredStops.length === 0 ? (
           <AppText style={styles.empty}>No stops match</AppText>
-        )}
+        ) : null}
         {b.filteredStops.map(st => {
           const meta = statusFor(st.idx, st.status);
           const badgeBg =
@@ -80,7 +86,7 @@ export function BulkAllStopsScreen() {
               : colors.textFaint;
           return (
             <Pressable
-              key={st.idx}
+              key={st.id ?? st.idx}
               onPress={() => {
                 actions.openStopDetail(st.idx, 'BulkAllStops');
                 nav.navigate('BulkStopDetail');

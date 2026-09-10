@@ -1,23 +1,73 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
-import {MapPlaceholder} from '../../components/feedback/MapPlaceholder';
+import {LiveMap} from '../../components/feedback/LiveMap';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
+import {orderApi} from '../../services/api/orderApi';
+import {
+  applyDetailCoords,
+  pickupDestination,
+} from '../../utils/mapCoords';
 import {colors} from '../../theme';
 
 export function TravelScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const [destination, setDestination] = useState(
+    () => pickupDestination(a, state.epHubId || state.obHub),
+  );
+
+  useEffect(() => {
+    setDestination(pickupDestination(a, state.epHubId || state.obHub));
+    if (!a?.id) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const detail = await orderApi.getOrderDetail(a.id);
+      if (cancelled || !detail.ok || !detail.data) {
+        return;
+      }
+      const enriched = applyDetailCoords(a, detail.data);
+      const next = pickupDestination(enriched, state.epHubId || state.obHub);
+      if (next) {
+        setDestination(next);
+        actions.patch({
+          orders: state.orders.map(o =>
+            o.id === a.id ? {...o, ...enriched} : o,
+          ),
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally depend on order id + hub only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a?.id, state.epHubId, state.obHub]);
+
+  if (!a) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
+        <View style={[styles.flex, styles.empty]}>
+          <AppText style={styles.emptyText}>No active order</AppText>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.flex}>
-        <MapPlaceholder direction="toStore" accent={colors.primary}>
+        <LiveMap
+          direction="toStore"
+          accent={colors.primary}
+          destination={destination}>
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
             style={styles.backBtn}>
@@ -30,11 +80,11 @@ export function TravelScreen() {
             <View style={styles.floatText}>
               <AppText style={styles.floatTitle}>{a.pickup}</AppText>
               <AppText style={styles.floatSub}>
-                {a.distance} · ~6 min away
+                {a.time ? `${a.distance} · ${a.time}` : a.distance || '—'}
               </AppText>
             </View>
           </View>
-        </MapPlaceholder>
+        </LiveMap>
 
         <View style={styles.body}>
           <AppText style={styles.heading}>Heading to darkstore</AppText>
@@ -61,6 +111,8 @@ export function TravelScreen() {
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.white},
   flex: {flex: 1},
+  empty: {alignItems: 'center', justifyContent: 'center'},
+  emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
   backBtn: {
     position: 'absolute',
     top: 14,

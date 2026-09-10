@@ -1,81 +1,154 @@
-import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import React, {useCallback, useState} from 'react';
+import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {GradientHeroCard} from '../../components/cards/GradientHeroCard';
 import {Card} from '../../components/cards/Card';
-import {WEEK_EARNINGS, DAILY_BREAKDOWN} from '../../mock';
+import {riderApi, type EarningsSummary} from '../../services/api';
+import type {EarningsDay} from '../../types';
 import {colors} from '../../theme';
 
 export function EarningsScreen() {
-  const w = WEEK_EARNINGS;
+  const [summary, setSummary] = useState<EarningsSummary | null>(null);
+  const [daily, setDaily] = useState<EarningsDay[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [s, d] = await Promise.all([
+        riderApi.getEarningsSummary(),
+        riderApi.getDailyBreakdown(),
+      ]);
+      setSummary(s);
+      setDaily(d);
+    } catch {
+      setError('Could not load earnings. Pull to retry.');
+      setSummary(null);
+      setDaily([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  if (loading && !summary) {
+    return (
+      <Screen contentContainerStyle={styles.center}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </Screen>
+    );
+  }
+
+  if (error && !summary) {
+    return (
+      <Screen contentContainerStyle={styles.center}>
+        <AppText style={styles.errorText}>{error}</AppText>
+        <Pressable onPress={load} style={styles.retryBtn}>
+          <AppText style={styles.retryLabel}>Retry</AppText>
+        </Pressable>
+      </Screen>
+    );
+  }
+
+  const w = summary!;
+  const empty = w.orders === 0 && daily.length === 0;
+
   return (
     <Screen contentContainerStyle={styles.body}>
       <AppText style={styles.title}>Earnings</AppText>
 
       <GradientHeroCard style={styles.hero}>
         <AppText style={styles.heroKicker}>THIS WEEK</AppText>
-        <AppText style={styles.heroValue}>{w.weekTotal}</AppText>
+        <AppText style={styles.heroValue}>{w.total}</AppText>
         <View style={styles.heroStats}>
-          <HeroStat value={String(w.deliveries)} label="Deliveries" />
+          <HeroStat value={String(w.orders)} label="Deliveries" />
           <HeroStat value={w.avgPerOrder} label="Avg / order" />
-          <HeroStat value={w.onlineHours} label="Online" />
+          <HeroStat value={w.hours} label="Online" />
         </View>
       </GradientHeroCard>
 
-      <Card style={styles.payoutCard}>
-        <View>
-          <AppText style={styles.payoutTitle}>Next payout</AppText>
-          <AppText style={styles.payoutSub}>{w.nextPayoutSchedule}</AppText>
-        </View>
-        <View style={styles.payoutRight}>
-          <AppText style={styles.payoutValue}>{w.nextPayout}</AppText>
-          <AppText style={styles.payoutWhen}>{w.nextPayoutWhen}</AppText>
-        </View>
-      </Card>
+      {!!w.nextPayoutSchedule && (
+        <Card style={styles.payoutCard}>
+          <View>
+            <AppText style={styles.payoutTitle}>Next payout</AppText>
+            <AppText style={styles.payoutSub}>{w.nextPayoutSchedule}</AppText>
+          </View>
+          <View style={styles.payoutRight}>
+            <AppText style={styles.payoutValue}>{w.nextPayout}</AppText>
+            {!!w.nextPayoutWhen && (
+              <AppText style={styles.payoutWhen}>{w.nextPayoutWhen}</AppText>
+            )}
+          </View>
+        </Card>
+      )}
 
       <AppText style={styles.section}>Earnings breakdown</AppText>
-      <Card padded={false}>
-        {w.breakdown.map((b, i) => (
-          <View
-            key={b.label}
-            style={[
-              styles.row,
-              i < w.breakdown.length - 1 && styles.rowBorder,
-            ]}>
-            <AppText
-              style={[styles.rowLabel, b.purple && {color: colors.bulk}]}>
-              {b.label}
-            </AppText>
-            <AppText style={styles.rowValue}>{b.value}</AppText>
-          </View>
-        ))}
-      </Card>
+      {w.breakdown.length === 0 ? (
+        <Card style={styles.emptyCard}>
+          <AppText style={styles.emptyText}>No earnings this week yet</AppText>
+        </Card>
+      ) : (
+        <Card padded={false}>
+          {w.breakdown.map((b, i) => (
+            <View
+              key={b.label}
+              style={[
+                styles.row,
+                i < w.breakdown.length - 1 && styles.rowBorder,
+              ]}>
+              <AppText
+                style={[styles.rowLabel, b.purple && {color: colors.bulk}]}>
+                {b.label}
+              </AppText>
+              <AppText style={styles.rowValue}>{b.amount}</AppText>
+            </View>
+          ))}
+        </Card>
+      )}
 
       <AppText style={styles.section}>Daily breakdown</AppText>
-      <Card padded={false}>
-        {DAILY_BREAKDOWN.map((d, i) => (
-          <View
-            key={d.day}
-            style={[
-              styles.dayRow,
-              i < DAILY_BREAKDOWN.length - 1 && styles.rowBorder,
-            ]}>
-            <View style={styles.dayLeft}>
-              <View style={styles.dayChip}>
-                <AppText style={styles.dayChipText}>{d.day}</AppText>
+      {daily.length === 0 ? (
+        <Card style={styles.emptyCard}>
+          <AppText style={styles.emptyText}>
+            {empty ? 'No delivery activity this week' : 'No daily breakdown available'}
+          </AppText>
+        </Card>
+      ) : (
+        <Card padded={false}>
+          {daily.map((d, i) => (
+            <View
+              key={`${d.day}-${d.date}`}
+              style={[
+                styles.dayRow,
+                i < daily.length - 1 && styles.rowBorder,
+              ]}>
+              <View style={styles.dayLeft}>
+                <View style={styles.dayChip}>
+                  <AppText style={styles.dayChipText}>{d.day}</AppText>
+                </View>
+                <View>
+                  <AppText style={styles.dayDate}>{d.date}</AppText>
+                  <AppText style={styles.dayMeta}>
+                    {d.orders} orders · {d.hours}
+                  </AppText>
+                </View>
               </View>
-              <View>
-                <AppText style={styles.dayDate}>{d.date}</AppText>
-                <AppText style={styles.dayMeta}>
-                  {d.orders} orders · {d.hours}
-                </AppText>
-              </View>
+              <AppText style={styles.dayAmount}>
+                {d.amount.startsWith('₹') ? d.amount : `₹${d.amount}`}
+              </AppText>
             </View>
-            <AppText style={styles.dayAmount}>₹{d.amount}</AppText>
-          </View>
-        ))}
-      </Card>
+          ))}
+        </Card>
+      )}
     </Screen>
   );
 }
@@ -91,6 +164,26 @@ function HeroStat({value, label}: {value: string; label: string}) {
 
 const styles = StyleSheet.create({
   body: {padding: 16, paddingBottom: 24},
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    gap: 16,
+  },
+  errorText: {
+    fontWeight: '500',
+    fontSize: 14,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primaryTint08,
+  },
+  retryLabel: {fontWeight: '700', fontSize: 14, color: colors.primary},
   title: {
     fontWeight: '800',
     fontSize: 22,
@@ -133,6 +226,8 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 12,
   },
+  emptyCard: {padding: 20, alignItems: 'center'},
+  emptyText: {fontWeight: '500', fontSize: 13, color: colors.textMuted},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

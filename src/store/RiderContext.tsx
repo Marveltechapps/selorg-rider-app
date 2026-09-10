@@ -1,12 +1,37 @@
 import React, {
   createContext,
-  useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
   useRef,
 } from 'react';
-import {SUPPORT_CANNED_REPLY} from '../mock';
+import {authApi} from '../services/api/authApi';
+import {
+  clearToken,
+  hydrateToken,
+  setUnauthorizedHandler,
+} from '../services/api/client';
+import {profileApi} from '../services/api/profileApi';
+import {configApi} from '../services/api/configApi';
+import {supportApi} from '../services/api/supportApi';
+import {bulkApi} from '../services/api/bulkApi';
+import {riderApi} from '../services/api/riderApi';
+import {storageService, STORAGE_KEYS} from '../services/storage/storageService';
+import {resetTo} from '../navigation/navigationRef';
+import {SLOTS} from '../mock';
+import {isSlotBooked} from './selectors';
+import {
+  applyRemoteConfig,
+  configQueryParams,
+  getAppConfig,
+  normalizeLanguage,
+} from '../config/appConfig';
+import {
+  enableAndReadGps,
+  setLocationSharingEnabled,
+} from '../services/location/locationTracker';
+import {registerPushTokenIfAvailable} from '../services/push/pushService';
 import type {
   BulkExceptionReasonId,
   CancelReasonId,
@@ -15,15 +40,68 @@ import type {
   LoginMethod,
   PayMethod,
 } from '../types';
+import type {AuthUserDto} from '../types/api';
 import {reducer} from './reducer';
 import {initialState, RiderState} from './state';
+import {
+  clearedOrderPatch,
+  normalizeVehicleType,
+  toggleVehicleType,
+} from '../constants/vehicles';
+import {
+  authTargetError,
+  isValidOtp,
+  normalizeEmail,
+} from '../utils/validation';
 
 type BulkReturn = 'BulkActive' | 'BulkOverview' | 'BulkAllStops';
+
+function mapAccountStatus(user?: AuthUserDto | null): RiderState['accountStatus'] {
+  if (!user) {
+    return 'none';
+  }
+  const s = (user.status || '').toLowerCase();
+  if (s === 'rejected') {
+    return 'none';
+  }
+  if (s === 'pending' || s === 'under_review' || !user.onboardingCompleted) {
+    return user.onboardingCompleted ? 'pending' : 'none';
+  }
+  if (s === 'active' || s === 'approved') {
+    return 'approved';
+  }
+  return 'pending';
+}
+
+function nextRouteFromScreen(nextScreen?: string, user?: AuthUserDto | null): keyof import('../types/navigation').RootStackParamList {
+  const ns = (nextScreen || '').toLowerCase();
+  if (ns.includes('reject')) {
+    return 'Rejected';
+  }
+  // Skip under-review / Pending — go straight to Home (Main)
+  if (ns.includes('pending') || ns.includes('review')) {
+    return 'Main';
+  }
+  if (ns.includes('onboard') || ns.includes('welcome') || ns === 'obwelcome') {
+    return 'ObWelcome';
+  }
+  if (ns === 'main' || ns === 'home') {
+    return 'Main';
+  }
+  const status = (user?.status || '').toLowerCase();
+  if (status === 'rejected') {
+    return 'Rejected';
+  }
+  if (!user?.onboardingCompleted) {
+    return 'ObWelcome';
+  }
+  // Pending / under_review accounts land on Home instead of the review screen
+  return 'Main';
+}
 
 interface RiderActions {
   patch(patch: Partial<RiderState>): void;
 
-  // auth
   setAuthIntent(i: 'login' | 'signup'): void;
   toggleAuthIntent(): void;
   setLoginMethod(m: LoginMethod): void;
@@ -32,56 +110,53 @@ interface RiderActions {
   setOtp(v: string): void;
   setOtpDigit(index: number, digit: string): void;
   resetOtp(): void;
-  verifyOtp(): void;
+  sendOtp(): Promise<{ok: boolean; error?: string}>;
+  resendOtp(): Promise<{ok: boolean; error?: string}>;
+  verifyOtp(intentOverride?: 'login' | 'signup' | null): Promise<{ok: boolean; error?: string; route?: string}>;
 
-  // shift / online
-  goOffline(): void;
+  goOffline(): Promise<void>;
   openShiftSheet(): void;
   closeShiftSheet(): void;
   pickShift(id: string): void;
   startShift(): void;
-  toggleBooked(id: string): void;
+  toggleBooked(id: string): Promise<{ok: boolean; error?: string}>;
 
-  // standard flow
   acceptOrder(orderId: string): void;
   setFlow(f: Exclude<FlowScreen, null>): void;
   toggleItem(index: number): void;
   togglePhoto(): void;
   finishFlow(): void;
 
-  // onboarding
   setObName(v: string): void;
   setObEmail(v: string): void;
   setObVehicle(id: string): void;
   setObVehicleNo(v: string): void;
   setObHub(id: string): void;
   toggleObDoc(code: string): void;
+  setObDocs(docs: Record<string, boolean>): void;
   toggleObKit(id: string): void;
   playVideo(): void;
-  enableLocation(): void;
+  enableLocation(): Promise<void>;
   submitOnboard(): void;
   approveAccount(): void;
   resubmitDocs(): void;
   enterApp(): void;
-  logout(): void;
+  logout(): Promise<void>;
 
-  // profile / nav helpers
   setPrev(p: 'home' | 'profile'): void;
 
-  // deposit
   openDeposit(): void;
   closeDeposit(): void;
   setDepositAmt(v: string): void;
   depositAll(): void;
   setPayMethod(m: PayMethod): void;
-  confirmDeposit(): void;
+  confirmDeposit(ref: string, amount: number, methodName: string): void;
 
-  // support
   setContactVia(v: ContactVia): void;
   setChatInput(v: string): void;
-  sendChat(): void;
+  sendChat(): Promise<void>;
+  receiveChat(text: string): void;
 
-  // cancel-order
   openCancel(): void;
   closeCancel(): void;
   setCancelReason(id: CancelReasonId): void;
@@ -89,21 +164,18 @@ interface RiderActions {
   confirmCancel(): void;
   finishCancel(): void;
 
-  // settings
-  toggleSetting(id: 'push' | 'location' | 'sound'): void;
+  toggleSetting(id: 'push' | 'location' | 'sound'): Promise<void>;
   openLang(): void;
   closeLang(): void;
-  setLanguage(id: string): void;
+  setLanguage(id: string): Promise<void>;
 
-  // history
   setHistoryFilter(f: 'all' | 'standard' | 'bulk'): void;
 
-  // bulk
-  toggleVehicleMode(): void;
+  toggleVehicleMode(): Promise<void>;
   setBulkStatus(s: RiderState['bulkBatchStatus']): void;
   setBulkReturn(r: BulkReturn): void;
-  toggleBulkBag(bag: string): void;
-  startBulkDelivery(): void;
+  toggleBulkBag(bag: string): Promise<void>;
+  startBulkDelivery(): Promise<boolean>;
   bulkPhaseAdvance(): void;
   toggleBulkPhoto(): void;
   confirmBulkDelivery(): void;
@@ -122,7 +194,6 @@ interface RiderActions {
 interface RiderContextValue {
   state: RiderState;
   actions: RiderActions;
-  /** map of index -> TextInput ref for the OTP boxes (focus management) */
   otpRefs: React.MutableRefObject<Record<number, unknown>>;
 }
 
@@ -131,19 +202,177 @@ const RiderContext = createContext<RiderContextValue | null>(null);
 export function RiderProvider({children}: {children: React.ReactNode}) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const otpRefs = useRef<Record<number, unknown>>({});
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  /** True while cold-start session restore is in flight — skip nav resets. */
+  const restoringRef = useRef(true);
+  /** Bumped on forced logout so in-flight restore can abort safely. */
+  const sessionEpochRef = useRef(0);
 
-  const later = useCallback((fn: () => void, ms: number) => {
-    const id = setTimeout(fn, ms);
-    timers.current.push(id);
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      void clearToken();
+      sessionEpochRef.current += 1;
+      const wasAuthenticated = stateRef.current.isAuthenticated;
+      dispatch({type: 'LOGOUT'});
+      // Avoid resetting the stack mid-restore or while already on auth —
+      // that remounts Login and looks like a page reload.
+      if (restoringRef.current || !wasAuthenticated) {
+        return;
+      }
+      resetTo('AuthLanding');
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
-  React.useEffect(
-    () => () => {
-      timers.current.forEach(clearTimeout);
-    },
-    [],
-  );
+  useEffect(() => {
+    let cancelled = false;
+    restoringRef.current = true;
+    const epochAtStart = sessionEpochRef.current;
+
+    const finishUnauthenticated = () => {
+      dispatch({
+        type: 'PATCH',
+        patch: {sessionReady: true, isAuthenticated: false},
+      });
+    };
+
+    const finishFromCachedUser = (user: AuthUserDto) => {
+      dispatch({
+        type: 'PATCH',
+        patch: {
+          sessionReady: true,
+          isAuthenticated: true,
+          accountStatus: mapAccountStatus(user),
+          epName: user.name || '',
+          epEmail: user.email || '',
+          phone: user.phone || '',
+          email: user.email || '',
+          onboarded: mapAccountStatus(user) === 'approved',
+        },
+      });
+    };
+
+    (async () => {
+      let user: AuthUserDto | null = null;
+      try {
+        const {platform, appVersion} = configQueryParams();
+        // Do not block the splash on config — apply when it arrives.
+        void configApi.getConfig(platform, appVersion).then(remoteConfig => {
+          if (!cancelled && remoteConfig.ok) {
+            applyRemoteConfig(remoteConfig.data);
+          }
+        });
+
+        const token = await hydrateToken();
+        if (cancelled) {
+          return;
+        }
+        if (!token) {
+          finishUnauthenticated();
+          return;
+        }
+        const storedUser = await storageService.get(STORAGE_KEYS.user);
+        if (storedUser) {
+          try {
+            user = JSON.parse(storedUser) as AuthUserDto;
+          } catch {
+            user = null;
+          }
+        }
+        const profile = await profileApi.getProfile();
+        if (cancelled || sessionEpochRef.current !== epochAtStart) {
+          return;
+        }
+        if (!profile.ok || !profile.data) {
+          // Only wipe the session on real auth expiry. Network/5xx must not
+          // bounce the rider back to Login (felt as "login page reload").
+          if (profile.status === 401) {
+            await clearToken();
+            finishUnauthenticated();
+            return;
+          }
+          if (user) {
+            finishFromCachedUser(user);
+            return;
+          }
+          // Token present but unusable profile + no cache — drop orphan session
+          await clearToken();
+          finishUnauthenticated();
+          return;
+        }
+        const p = profile.data;
+        const vehicleType =
+          normalizeVehicleType(p.vehicle?.type) ?? initialState.vehicleType;
+        const prefs = await configApi.getPreferences({soft: true});
+        if (cancelled || sessionEpochRef.current !== epochAtStart) {
+          return;
+        }
+        const patch: Partial<RiderState> = {
+          sessionReady: true,
+          isAuthenticated: true,
+          accountStatus: mapAccountStatus(
+            user ??
+              ({
+                id: p.id,
+                phone: p.phone,
+                email: p.email,
+                name: p.name,
+                loginMethod: 'mobile',
+                status: p.status,
+                onboardingCompleted: true,
+                rejectedReason: null,
+              } as AuthUserDto),
+          ),
+          epName: p.name || user?.name || '',
+          epEmail: p.email || user?.email || '',
+          epVehicle: p.vehicle?.registrationNumber || p.vehicle?.label || '',
+          epHubId: p.hub?.id || null,
+          phone: p.phone || user?.phone || '',
+          email: p.email || user?.email || '',
+          floatingCash: p.floatCash ?? 0,
+          onboarded: true,
+          vehicleType,
+        };
+        // Prefs are best-effort — a prefs 401 must not undo a good profile.
+        if (prefs.ok && prefs.data) {
+          patch.toggles = {
+            push: prefs.data.pushNotifications,
+            location: prefs.data.locationSharing,
+            sound: prefs.data.orderSoundAlerts,
+          };
+          patch.language = normalizeLanguage(prefs.data.language);
+        }
+        dispatch({type: 'PATCH', patch});
+      } catch {
+        if (!cancelled && sessionEpochRef.current === epochAtStart) {
+          // Prefer cached user so a transient error does not force login;
+          // otherwise clear so a bad token cannot loop the login screen.
+          if (user) {
+            finishFromCachedUser(user);
+          } else {
+            await clearToken();
+            finishUnauthenticated();
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          restoringRef.current = false;
+          // Ensure splash always clears even if a mid-restore logout raced.
+          if (!stateRef.current.sessionReady) {
+            dispatch({
+              type: 'PATCH',
+              patch: {sessionReady: true},
+            });
+          }
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      restoringRef.current = false;
+    };
+  }, []);
 
   const actions = useMemo<RiderActions>(() => {
     const p = (patch: Partial<RiderState>) => dispatch({type: 'PATCH', patch});
@@ -153,49 +382,232 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       setAuthIntent: i => p({authIntent: i, loginNotFound: false}),
       toggleAuthIntent: () =>
         p({
-          authIntent: state.authIntent === 'signup' ? 'login' : 'signup',
+          authIntent:
+            stateRef.current.authIntent === 'signup' ? 'login' : 'signup',
           loginNotFound: false,
         }),
       setLoginMethod: m => p({loginMethod: m}),
       setPhone: v => p({phone: v.replace(/\D/g, '').slice(0, 10)}),
-      setEmail: v => p({email: v}),
-      setOtp: v => p({otp: v.replace(/\D/g, '').slice(0, 4), otpError: ''}),
+      setEmail: v => p({email: v.trim()}),
+      setOtp: v =>
+        p({
+          otp: v.replace(/\D/g, '').slice(0, getAppConfig().otpLength),
+          otpError: '',
+        }),
       setOtpDigit: (index, digit) =>
         dispatch({type: 'SET_OTP_DIGIT', index, digit}),
       resetOtp: () => p({otp: '', otpError: ''}),
-      verifyOtp: () => dispatch({type: 'VERIFY_OTP'}),
 
-      goOffline: () => dispatch({type: 'TOGGLE_ONLINE_OFF'}),
+      sendOtp: async () => {
+        const s = stateRef.current;
+        const fieldError = authTargetError(s.loginMethod, s.email, s.phone);
+        if (fieldError) {
+          return {ok: false, error: fieldError};
+        }
+        p({
+          authBusy: true,
+          loginNotFound: false,
+          otpError: '',
+        });
+        try {
+          const target =
+            s.loginMethod === 'email' ? normalizeEmail(s.email) : s.phone;
+          const result = await authApi.sendOtp(s.loginMethod, target);
+          if (!result.ok) {
+            if (result.appCode === 'ACCOUNT_NOT_FOUND') {
+              p({loginNotFound: true});
+            }
+            return {ok: false, error: result.error};
+          }
+          return {ok: true};
+        } catch (err) {
+          return {
+            ok: false,
+            error:
+              err instanceof Error && err.message
+                ? err.message
+                : 'Network unavailable.',
+          };
+        } finally {
+          p({authBusy: false});
+        }
+      },
+
+      resendOtp: async () => {
+        const s = stateRef.current;
+        const fieldError = authTargetError(s.loginMethod, s.email, s.phone);
+        if (fieldError) {
+          return {ok: false, error: fieldError};
+        }
+        const target =
+          s.loginMethod === 'email' ? normalizeEmail(s.email) : s.phone;
+        const result = await authApi.resendOtp(s.loginMethod, target);
+        if (!result.ok) {
+          return {ok: false, error: result.error};
+        }
+        return {ok: true};
+      },
+
+      verifyOtp: async (intentOverride) => {
+        const s = stateRef.current;
+        const otpLen = getAppConfig().otpLength;
+        if (!isValidOtp(s.otp, otpLen)) {
+          return {ok: false, error: `Enter the ${otpLen}-digit code`};
+        }
+        const fieldError = authTargetError(s.loginMethod, s.email, s.phone);
+        if (fieldError) {
+          return {ok: false, error: fieldError};
+        }
+        const intent =
+          intentOverride !== undefined
+            ? intentOverride
+            : s.authIntent || 'login';
+        if (intentOverride === 'signup' || intentOverride === 'login') {
+          p({authIntent: intentOverride, loginNotFound: false, otpError: ''});
+        }
+        p({authBusy: true, otpError: ''});
+        try {
+          const target =
+            s.loginMethod === 'email' ? normalizeEmail(s.email) : s.phone;
+          const result = await authApi.verifyOtp(
+            s.loginMethod,
+            target,
+            s.otp,
+            intent,
+          );
+          if (!result.ok || !result.data) {
+            if (result.appCode === 'ACCOUNT_NOT_FOUND') {
+              p({loginNotFound: true, otpError: result.error || ''});
+            } else {
+              p({
+                otpError: result.error || 'Incorrect code. Please try again.',
+                otp: '',
+              });
+            }
+            return {ok: false, error: result.error};
+          }
+          const data = result.data;
+          const route = nextRouteFromScreen(data.nextScreen, data.user);
+          const patch: Partial<RiderState> = {
+            isAuthenticated: true,
+            accountStatus: mapAccountStatus(data.user),
+            epName: data.user?.name || '',
+            epEmail: data.user?.email || '',
+            phone: data.user?.phone || s.phone,
+            email: data.user?.email || s.email,
+            otpError: '',
+            onboarded: route === 'Main',
+          };
+          if (route === 'Main') {
+            const profile = await profileApi.getProfile();
+            if (profile.ok && profile.data) {
+              const vehicleType = normalizeVehicleType(profile.data.vehicle?.type);
+              if (vehicleType) {
+                patch.vehicleType = vehicleType;
+              }
+              patch.epVehicle =
+                profile.data.vehicle?.registrationNumber ||
+                profile.data.vehicle?.label ||
+                patch.epVehicle ||
+                '';
+              patch.epName = profile.data.name || patch.epName;
+              patch.floatingCash = profile.data.floatCash ?? 0;
+              if (profile.data.hub?.id) {
+                patch.epHubId = profile.data.hub.id;
+              }
+            }
+          }
+          p(patch);
+          return {ok: true, route};
+        } catch (err) {
+          const message =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Network unavailable.';
+          p({otpError: message, otp: ''});
+          return {ok: false, error: message};
+        } finally {
+          p({authBusy: false});
+        }
+      },
+
+      goOffline: async () => {
+        const s = stateRef.current;
+        if (s.activeShiftId) {
+          await riderApi.endShift(s.activeShiftId);
+        }
+        dispatch({type: 'TOGGLE_ONLINE_OFF'});
+      },
       openShiftSheet: () =>
-        p({shiftSheetOpen: true, pickedShiftId: state.activeShiftId || 's1'}),
+        p({
+          shiftSheetOpen: true,
+          pickedShiftId:
+            stateRef.current.activeShiftId ||
+            stateRef.current.shifts[0]?.id ||
+            null,
+        }),
       closeShiftSheet: () => p({shiftSheetOpen: false}),
       pickShift: id => p({pickedShiftId: id}),
       startShift: () => dispatch({type: 'START_SHIFT'}),
-      toggleBooked: id => dispatch({type: 'TOGGLE_BOOKED', id}),
+      toggleBooked: async id => {
+        const s = stateRef.current;
+        const currentlyBooked = isSlotBooked(s, id);
+        // Dummy design slots (s1–s4) are local-only — no backend IDs.
+        if (!id || SLOTS.some(sl => sl.id === id) || !/^[a-f\d]{24}$/i.test(id)) {
+          dispatch({type: 'TOGGLE_BOOKED', id});
+          return {ok: true};
+        }
+        try {
+          const result = await riderApi.bookShift(id, !currentlyBooked);
+          if (result.ok) {
+            dispatch({type: 'TOGGLE_BOOKED', id});
+            return {ok: true};
+          }
+          return {
+            ok: false,
+            error: result.error || 'Could not update shift booking',
+          };
+        } catch {
+          return {ok: false, error: 'Could not update shift booking'};
+        }
+      },
 
       acceptOrder: orderId => dispatch({type: 'ACCEPT_ORDER', orderId}),
       setFlow: f => p({flowScreen: f}),
       toggleItem: index => dispatch({type: 'TOGGLE_ITEM', index}),
-      togglePhoto: () => p({photoTaken: !state.photoTaken}),
+      togglePhoto: () => p({photoTaken: !stateRef.current.photoTaken}),
       finishFlow: () => dispatch({type: 'FINISH_FLOW'}),
 
       setObName: v => p({obName: v}),
       setObEmail: v => p({obEmail: v}),
-      setObVehicle: id => p({obVehicle: id}),
+      setObVehicle: id => {
+        const vehicleType = normalizeVehicleType(id) ?? stateRef.current.vehicleType;
+        p({obVehicle: id, vehicleType});
+      },
       setObVehicleNo: v => p({obVehicleNo: v.toUpperCase()}),
       setObHub: id => p({obHub: id}),
       toggleObDoc: code => dispatch({type: 'TOGGLE_OB_DOC', code}),
+      setObDocs: docs => p({obDocs: docs}),
       toggleObKit: id => dispatch({type: 'TOGGLE_OB_KIT', id}),
       playVideo: () => p({obVideo: true}),
-      enableLocation: () => {
+      enableLocation: async () => {
         p({locStage: 'locating'});
-        later(() => p({locStage: 'ready'}), 1100);
+        try {
+          await enableAndReadGps();
+          p({locStage: 'ready'});
+        } catch {
+          p({locStage: 'idle'});
+        }
       },
       submitOnboard: () => p({accountStatus: 'pending'}),
       approveAccount: () => p({accountStatus: 'approved'}),
       resubmitDocs: () => dispatch({type: 'RESUBMIT_DOCS'}),
       enterApp: () => dispatch({type: 'ENTER_APP'}),
-      logout: () => dispatch({type: 'LOGOUT'}),
+      logout: async () => {
+        await authApi.logout();
+        dispatch({type: 'LOGOUT'});
+        resetTo('AuthLanding');
+      },
 
       setPrev: pv => p({prev: pv}),
 
@@ -205,22 +617,32 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       setDepositAmt: v =>
         p({depositAmt: v.replace(/\D/g, '').slice(0, 5), depositError: ''}),
       depositAll: () =>
-        p({depositAmt: String(state.floatingCash), depositError: ''}),
+        p({
+          depositAmt: String(stateRef.current.floatingCash),
+          depositError: '',
+        }),
       setPayMethod: m => p({payMethod: m}),
-      confirmDeposit: () => dispatch({type: 'CONFIRM_DEPOSIT'}),
+      confirmDeposit: (ref, amount, methodName) =>
+        dispatch({type: 'CONFIRM_DEPOSIT', ref, amount, methodName}),
 
       setContactVia: v => p({contactVia: v}),
       setChatInput: v => p({chatInput: v}),
-      sendChat: () => {
-        if (!state.chatInput.trim()) {
+      sendChat: async () => {
+        const s = stateRef.current;
+        const t = s.chatInput.trim();
+        if (!t) {
           return;
         }
         dispatch({type: 'SEND_CHAT'});
-        later(
-          () => dispatch({type: 'RECEIVE_CHAT', text: SUPPORT_CANNED_REPLY}),
-          900,
-        );
+        await supportApi.sendChatMessage(t);
+        const msgs = await supportApi.getChatMessages();
+        if (msgs.ok && msgs.data?.messages) {
+          p({
+            chat: msgs.data.messages.map(m => ({me: m.me, text: m.text})),
+          });
+        }
       },
+      receiveChat: text => dispatch({type: 'RECEIVE_CHAT', text}),
 
       openCancel: () =>
         p({cancelStage: 'form', cancelReason: null, cancelNote: ''}),
@@ -230,20 +652,106 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       confirmCancel: () => dispatch({type: 'CONFIRM_CANCEL'}),
       finishCancel: () => dispatch({type: 'FINISH_CANCEL'}),
 
-      toggleSetting: id => dispatch({type: 'TOGGLE_SETTING', id}),
+      toggleSetting: async id => {
+        const s = stateRef.current;
+        const next = !s.toggles[id];
+        dispatch({type: 'TOGGLE_SETTING', id});
+        const toggles = {...s.toggles, [id]: next};
+        if (id === 'location') {
+          setLocationSharingEnabled(next);
+        }
+        if (id === 'push' && next) {
+          void registerPushTokenIfAvailable();
+        }
+        const result = await configApi.updatePreferences({
+          pushNotifications: toggles.push,
+          locationSharing: toggles.location,
+          orderSoundAlerts: toggles.sound,
+        });
+        if (result.ok && result.data) {
+          p({
+            toggles: {
+              push: result.data.pushNotifications,
+              location: result.data.locationSharing,
+              sound: result.data.orderSoundAlerts,
+            },
+          });
+          setLocationSharingEnabled(result.data.locationSharing);
+          if (result.data.pushNotifications) {
+            void registerPushTokenIfAvailable();
+          }
+        }
+      },
       openLang: () => p({langOpen: true}),
       closeLang: () => p({langOpen: false}),
-      setLanguage: id => p({language: id, langOpen: false}),
+      setLanguage: async id => {
+        const code = normalizeLanguage(id);
+        p({language: code, langOpen: false});
+        await configApi.updatePreferences({language: code});
+      },
 
       setHistoryFilter: f => p({historyFilter: f}),
 
-      toggleVehicleMode: () => dispatch({type: 'TOGGLE_VEHICLE_MODE'}),
+      toggleVehicleMode: async () => {
+        const s = stateRef.current;
+        const previous = s.vehicleType;
+        const next = toggleVehicleType(previous);
+        p({
+          vehicleType: next,
+          ...clearedOrderPatch(),
+        });
+        const result = await profileApi.updateProfile({vehicleType: next});
+        if (!result.ok) {
+          p({
+            vehicleType: previous,
+            ...clearedOrderPatch(),
+            ordersLoading: false,
+            ordersError: result.error || 'Could not update vehicle mode',
+          });
+          return;
+        }
+        if (result.data?.vehicle?.type) {
+          const synced =
+            normalizeVehicleType(result.data.vehicle.type) ?? next;
+          p({
+            vehicleType: synced,
+            epVehicle:
+              result.data.vehicle.registrationNumber ||
+              result.data.vehicle.label ||
+              s.epVehicle,
+          });
+        }
+      },
       setBulkStatus: st => p({bulkBatchStatus: st}),
       setBulkReturn: r => p({bulkReturnTo: r}),
-      toggleBulkBag: bag => dispatch({type: 'TOGGLE_BULK_BAG', bag}),
-      startBulkDelivery: () => dispatch({type: 'START_BULK_DELIVERY'}),
+      toggleBulkBag: async bag => {
+        const s = stateRef.current;
+        const willLoad = !s.bulkLoaded[bag];
+        if (willLoad) {
+          const result = await bulkApi.loadBag(
+            bag,
+            s.bulkBatchId || undefined,
+          );
+          if (!result.ok) {
+            return;
+          }
+        }
+        dispatch({type: 'TOGGLE_BULK_BAG', bag});
+      },
+      startBulkDelivery: async () => {
+        const s = stateRef.current;
+        const result = await bulkApi.startDelivery(
+          s.bulkBatchId || undefined,
+        );
+        if (!result.ok) {
+          return false;
+        }
+        dispatch({type: 'START_BULK_DELIVERY'});
+        return true;
+      },
       bulkPhaseAdvance: () => dispatch({type: 'BULK_PHASE_ADVANCE'}),
-      toggleBulkPhoto: () => p({bulkPhotoTaken: !state.bulkPhotoTaken}),
+      toggleBulkPhoto: () =>
+        p({bulkPhotoTaken: !stateRef.current.bulkPhotoTaken}),
       confirmBulkDelivery: () => dispatch({type: 'CONFIRM_BULK_DELIVERY'}),
       setBulkPhase: ph => p({bulkStopPhase: ph}),
       openStopDetail: (idx, ret) => p({bulkDetailIdx: idx, bulkReturnTo: ret}),
@@ -262,7 +770,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       confirmException: () => dispatch({type: 'CONFIRM_BULK_EXCEPTION'}),
       resetBulkBatch: () => dispatch({type: 'RESET_BULK_BATCH'}),
     };
-  }, [state, later]);
+  }, []);
 
   const value = useMemo<RiderContextValue>(
     () => ({state, actions, otpRefs}),
@@ -281,3 +789,5 @@ export function useRider(): RiderContextValue {
   }
   return ctx;
 }
+
+export {nextRouteFromScreen, mapAccountStatus};

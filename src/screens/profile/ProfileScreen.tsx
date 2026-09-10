@@ -1,5 +1,6 @@
-import React from 'react';
-import {Pressable, ScrollView, StatusBar, StyleSheet, View} from 'react-native';
+import React, {useCallback, useState} from 'react';
+import {ActivityIndicator, Image, Pressable, ScrollView, StatusBar, StyleSheet, View} from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {EmojiIcon} from '../../components/common/EmojiIcon';
@@ -7,9 +8,11 @@ import {GradientView} from '../../components/common/GradientView';
 import {StatTile} from '../../components/cards/StatTile';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
-import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
+import {profileApi} from '../../services/api';
+import {pickDocumentImage} from '../../services/media/pickDocumentImage';
+import {environment} from '../../config/environment';
 import {colors, radius, shadow} from '../../theme';
 import type {RootStackParamList} from '../../types/navigation';
 
@@ -27,6 +30,47 @@ export function ProfileScreen() {
   const {state, actions} = useRider();
   const bulk = selectBulk(state);
   const isBulk = bulk.deliveryMode === 'bulk';
+  const [trips, setTrips] = useState('—');
+  const [onTime, setOnTime] = useState('—');
+  const [rating, setRating] = useState('—');
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [kycVerified, setKycVerified] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+
+  const loadProfile = useCallback(async () => {
+    const result = await profileApi.getProfile();
+    if (!result.ok || !result.data) {
+      return;
+    }
+    const p = result.data;
+    actions.patch({
+      epName: p.name || '',
+      epEmail: p.email || '',
+      epVehicle:
+        p.vehicle?.registrationNumber ||
+        p.vehicle?.label ||
+        '',
+      floatingCash: p.floatCash ?? 0,
+    });
+    setPhotoUrl(p.photoUrl || null);
+    setKycVerified(!!p.kycVerified);
+    if (p.stats?.totalTrips != null) {
+      setTrips(p.stats.totalTrips.toLocaleString('en-IN'));
+    }
+    if (p.stats?.onTimePercent != null) {
+      setOnTime(`${p.stats.onTimePercent}%`);
+    }
+    if (p.stats?.rating != null) {
+      setRating(String(p.stats.rating));
+    }
+  }, [actions]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadProfile();
+    }, [loadProfile]),
+  );
 
   const groups: {title: string; items: MenuItem[]}[] = [
     {
@@ -36,7 +80,7 @@ export function ProfileScreen() {
           icon: '📄',
           bg: colors.primaryTint,
           label: 'Documents & KYC',
-          sub: 'All documents verified',
+          sub: 'View document status',
           route: 'Docs',
         },
         {
@@ -53,11 +97,25 @@ export function ProfileScreen() {
           sub: `Cash in hand ₹${state.floatingCash}`,
           route: 'FloatCash',
         },
+        {
+          icon: '👛',
+          bg: colors.primaryTint,
+          label: 'Wallet',
+          sub: 'Balance and payouts',
+          route: 'Wallet',
+        },
       ],
     },
     {
       title: 'Support & Settings',
       items: [
+        {
+          icon: '🔔',
+          bg: colors.infoBg,
+          label: 'Notifications',
+          sub: 'Order and account alerts',
+          route: 'Notifications',
+        },
         {
           icon: '🎧',
           bg: colors.purpleChipBg,
@@ -98,29 +156,67 @@ export function ProfileScreen() {
             </Pressable>
           </View>
           <View style={styles.identity}>
-            <View style={styles.avatar}>
-              <AppText style={styles.avatarText}>
-                {(state.epName || 'A').trim().charAt(0).toUpperCase()}
-              </AppText>
-            </View>
+            <Pressable
+              onPress={async () => {
+                if (uploadingPhoto) {
+                  return;
+                }
+                const picked = await pickDocumentImage('Profile photo');
+                if (!picked) {
+                  return;
+                }
+                setUploadingPhoto(true);
+                setPhotoError('');
+                try {
+                  const result = await profileApi.uploadAvatar(picked.uri, {
+                    fileName: picked.fileName,
+                    mimeType: picked.mimeType,
+                  });
+                  if (result.ok && result.data?.url) {
+                    setPhotoUrl(result.data.url);
+                  } else {
+                    setPhotoError(result.error || 'Could not upload photo');
+                  }
+                } finally {
+                  setUploadingPhoto(false);
+                }
+              }}
+              style={styles.avatar}>
+              {photoUrl ? (
+                <Image source={{uri: photoUrl}} style={styles.avatarImage} />
+              ) : (
+                <AppText style={styles.avatarText}>
+                  {(state.epName || 'A').trim().charAt(0).toUpperCase()}
+                </AppText>
+              )}
+              {uploadingPhoto && (
+                <View style={styles.avatarBusy}>
+                  <ActivityIndicator color={colors.white} />
+                </View>
+              )}
+            </Pressable>
             <View style={styles.identityText}>
-              <AppText style={styles.name}>{state.epName}</AppText>
+              <AppText style={styles.name}>{state.epName || '—'}</AppText>
               <AppText style={styles.email} numberOfLines={1}>
-                {state.epEmail}
+                {state.epEmail || '—'}
               </AppText>
               <View style={styles.ratingPill}>
                 <AppText style={styles.ratingText}>
-                  ★ 4.9 · Verified Rider
+                  {rating !== '—' ? `★ ${rating}` : '★ —'}
+                  {kycVerified ? ' · KYC verified' : ''}
                 </AppText>
               </View>
+              {!!photoError && (
+                <AppText style={styles.photoError}>{photoError}</AppText>
+              )}
             </View>
           </View>
         </GradientView>
 
         <View style={styles.content}>
           <View style={styles.tiles}>
-            <StatTile value="1,284" label="Total trips" />
-            <StatTile value="98%" label="On-time" />
+            <StatTile value={trips} label="Total trips" />
+            <StatTile value={onTime} label="On-time" />
             <StatTile
               value={`₹${state.floatingCash.toLocaleString('en-IN')}`}
               label="Float cash"
@@ -137,7 +233,7 @@ export function ProfileScreen() {
             />
             <View style={styles.vehicleText}>
               <AppText style={styles.vehicleLine}>
-                {bulk.vehicleLabel} · {state.epVehicle}
+                {bulk.vehicleLabel} · {state.epVehicle || '—'}
               </AppText>
               <AppText
                 style={[
@@ -147,8 +243,11 @@ export function ProfileScreen() {
                 {isBulk ? 'Bulk Delivery' : 'Standard Delivery'}
               </AppText>
             </View>
-            <Pressable onPress={actions.toggleVehicleMode}>
-              <AppText style={styles.switchDemo}>Switch (demo)</AppText>
+            <Pressable
+              onPress={() => {
+                void actions.toggleVehicleMode();
+              }}>
+              <AppText style={styles.switchMode}>Switch mode</AppText>
             </Pressable>
           </View>
 
@@ -187,12 +286,11 @@ export function ProfileScreen() {
             label="⏻ Log out"
             tone="danger"
             onPress={() => {
-              actions.logout();
-              resetTo('AuthLanding');
+              void actions.logout();
             }}
             style={styles.logout}
           />
-          <AppText style={styles.version}>Selorg Rider · v1.0.0</AppText>
+          <AppText style={styles.version}>Selorg Rider · {environment.appVersion}</AppText>
         </View>
       </ScrollView>
     </View>
@@ -202,8 +300,6 @@ export function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.screen},
   scroll: {paddingBottom: 24},
-  // paddingTop is applied inline (safe-area inset + 24) so the gradient runs
-  // behind the status bar instead of leaving a white band above it.
   header: {paddingHorizontal: 20, paddingBottom: 66},
   headerTop: {
     flexDirection: 'row',
@@ -240,6 +336,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: {width: '100%', height: '100%'},
+  avatarBusy: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarText: {fontWeight: '800', fontSize: 26, color: colors.white},
   identityText: {flex: 1, minWidth: 0},
@@ -264,6 +368,12 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   ratingText: {fontWeight: '700', fontSize: 10, color: colors.white},
+  photoError: {
+    fontWeight: '600',
+    fontSize: 10,
+    color: '#FECACA',
+    marginTop: 6,
+  },
   content: {paddingHorizontal: 16, marginTop: -42},
   tiles: {flexDirection: 'row', gap: 10},
   groupTitle: {
@@ -290,7 +400,7 @@ const styles = StyleSheet.create({
   vehicleText: {flex: 1, minWidth: 0},
   vehicleLine: {fontWeight: '700', fontSize: 14, color: colors.ink},
   modeLine: {fontWeight: '600', fontSize: 11, marginTop: 2},
-  switchDemo: {fontWeight: '700', fontSize: 11, color: colors.primary},
+  switchMode: {fontWeight: '700', fontSize: 11, color: colors.primary},
   menuCard: {
     backgroundColor: colors.card,
     borderWidth: 1,

@@ -1,5 +1,5 @@
-import React from 'react';
-import {StyleSheet, TextInput, View} from 'react-native';
+import React, {useState} from 'react';
+import {ActivityIndicator, StyleSheet, TextInput, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {PopIn} from '../feedback/PopIn';
 import {CheckIcon} from '../common/Icons';
@@ -9,7 +9,8 @@ import {RadioRow} from '../inputs/RadioRow';
 import {PrimaryButton} from '../buttons/PrimaryButton';
 import {TextButton} from '../buttons/TextButton';
 import {useRider} from '../../store/RiderContext';
-import {PAY_METHODS, depositBtnLabel} from '../../mock';
+import {PAY_METHODS, depositBtnLabel, payMethodName} from '../../mock';
+import {riderApi} from '../../services/api/riderApi';
 import {colors, radius, FONT_FAMILY} from '../../theme';
 
 /** FloatCash → "Deposit cash" sheet (form + recorded state). */
@@ -17,6 +18,40 @@ export function DepositSheet() {
   const {state, actions} = useRider();
   const open = state.depositStage === 'form' || state.depositStage === 'done';
   const cash = state.floatingCash.toLocaleString('en-IN');
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleConfirm() {
+    const amt = Number(state.depositAmt);
+    if (!(amt > 0)) {
+      return;
+    }
+    if (amt > state.floatingCash) {
+      actions.patch({depositError: 'Amount exceeds cash in hand'});
+      return;
+    }
+    setSubmitting(true);
+    actions.patch({depositError: ''});
+    try {
+      const result = await riderApi.recordDeposit(amt, state.payMethod);
+      if (!result.ok || !result.data?.ref) {
+        actions.patch({
+          depositError: result.error || 'Could not record deposit',
+        });
+        return;
+      }
+      const ref = result.data.ref;
+      const methodName =
+        result.data.methodLabel ?? payMethodName(state.payMethod);
+      actions.confirmDeposit(ref, amt, methodName);
+      if (result.data?.cashInHand != null) {
+        actions.patch({floatingCash: result.data.cashInHand});
+      }
+    } catch {
+      actions.patch({depositError: 'Could not record deposit'});
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <BottomSheet visible={open} onClose={actions.closeDeposit} scroll>
@@ -64,14 +99,20 @@ export function DepositSheet() {
               />
             ))}
           </View>
-          <PrimaryButton
-            label={depositBtnLabel(state.payMethod)}
-            onPress={actions.confirmDeposit}
-            disabled={!(Number(state.depositAmt) > 0)}
-            height={52}
-            borderRadius={radius.lg}
-            style={styles.cta}
-          />
+          {submitting ? (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator color={colors.primary} />
+            </View>
+          ) : (
+            <PrimaryButton
+              label={depositBtnLabel(state.payMethod)}
+              onPress={handleConfirm}
+              disabled={!(Number(state.depositAmt) > 0)}
+              height={52}
+              borderRadius={radius.lg}
+              style={styles.cta}
+            />
+          )}
         </>
       )}
 
@@ -150,6 +191,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   methods: {gap: 9},
+  loadingWrap: {marginTop: 18, alignItems: 'center'},
   cta: {marginTop: 18},
   doneWrap: {alignItems: 'center', paddingTop: 14},
   doneCheck: {

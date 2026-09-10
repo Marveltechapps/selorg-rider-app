@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
@@ -19,15 +19,113 @@ import {EmptyState} from '../../components/feedback/EmptyState';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeShiftLabel, selectBulk} from '../../store/selectors';
-import {HOME_PERFORMANCE} from '../../mock';
+import {profileApi} from '../../services/api/profileApi';
+import {riderApi} from '../../services/api/riderApi';
+import {normalizeVehicleType} from '../../constants/vehicles';
+import {environment} from '../../config/environment';
+import {dummyOrdersForHub} from '../../mock/orders';
+import type {DashboardTodayDto, IncentiveTodayDto} from '../../types/api';
 import {colors, radius, shadow} from '../../theme';
+
+function firstName(full: string): string {
+  const n = full.trim().split(/\s+/)[0];
+  return n || 'Rider';
+}
+
+function fmtCod(v?: number): string {
+  if (v == null) {
+    return '—';
+  }
+  return `₹${v.toLocaleString('en-IN')}`;
+}
+
+function fmtStat(v?: number, fallback = '—'): string {
+  if (v == null) {
+    return fallback;
+  }
+  return String(v);
+}
 
 export function HomeScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const bulk = selectBulk(state);
-  const p = HOME_PERFORMANCE;
   const isBulk = bulk.deliveryMode === 'bulk';
+  const [dashboard, setDashboard] = useState<DashboardTodayDto | null>(null);
+  const [incentive, setIncentive] = useState<IncentiveTodayDto | null>(null);
+  const [homeError, setHomeError] = useState('');
+  const [homeLoading, setHomeLoading] = useState(true);
+
+  const loadHome = useCallback(async () => {
+    setHomeLoading(true);
+    setHomeError('');
+    try {
+      const [dashRes, profileRes, shifts, incentiveRes] = await Promise.all([
+        riderApi.getDashboardToday(),
+        profileApi.getProfile(),
+        riderApi.getShifts().catch(() => [] as Awaited<ReturnType<typeof riderApi.getShifts>>),
+        riderApi.getIncentiveToday(),
+      ]);
+      if (dashRes.ok && dashRes.data) {
+        const dash = {...dashRes.data};
+        if (environment.useMockData) {
+          const hubId = profileRes.ok
+            ? profileRes.data?.hub?.id
+            : undefined;
+          dash.availableOrdersCount = dummyOrdersForHub(
+            hubId || state.epHubId || state.obHub,
+          ).length;
+        }
+        setDashboard(dash);
+      } else if (!dashRes.ok) {
+        setHomeError(dashRes.error || 'Could not load dashboard');
+        if (environment.useMockData) {
+          const hubId = profileRes.ok
+            ? profileRes.data?.hub?.id
+            : undefined;
+          setDashboard({
+            date: new Date().toISOString().slice(0, 10),
+            availableOrdersCount: dummyOrdersForHub(
+              hubId || state.epHubId || state.obHub,
+            ).length,
+          });
+        }
+      }
+      if (incentiveRes.ok && incentiveRes.data) {
+        setIncentive(incentiveRes.data);
+      }
+      const patch: Partial<typeof state> = {shifts};
+      if (profileRes.ok && profileRes.data) {
+        if (profileRes.data.name) {
+          patch.epName = profileRes.data.name;
+        }
+        if (profileRes.data.vehicle?.registrationNumber || profileRes.data.vehicle?.label) {
+          patch.epVehicle =
+            profileRes.data.vehicle.registrationNumber ||
+            profileRes.data.vehicle.label ||
+            '';
+        }
+        const synced = normalizeVehicleType(profileRes.data.vehicle?.type);
+        if (synced) {
+          patch.vehicleType = synced;
+        }
+        if (profileRes.data.hub?.id) {
+          patch.epHubId = profileRes.data.hub.id;
+        }
+      }
+      actions.patch(patch);
+    } catch {
+      setHomeError('Could not load dashboard');
+    } finally {
+      setHomeLoading(false);
+    }
+  }, [actions]);
+
+  useEffect(() => {
+    loadHome();
+  }, [loadHome]);
+
+  const availableCount = dashboard?.availableOrdersCount ?? 0;
 
   const openBulk = () => {
     if (state.bulkBatchStatus === 'assigned') {
@@ -45,7 +143,7 @@ export function HomeScreen() {
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <AppText style={styles.welcome}>Welcome back,</AppText>
-          <AppText style={styles.name}>Arjun</AppText>
+          <AppText style={styles.name}>{firstName(state.epName)}</AppText>
           <View style={styles.shiftChip}>
             <ClockMiniIcon />
             <AppText style={styles.shiftChipText}>
@@ -62,6 +160,12 @@ export function HomeScreen() {
           )}
         </View>
         <View style={styles.toggleCol}>
+          <Pressable
+            onPress={() => nav.navigate('Notifications')}
+            hitSlop={8}
+            style={styles.bellBtn}>
+            <AppText style={styles.bellGlyph}>🔔</AppText>
+          </Pressable>
           <ToggleSwitch
             size="lg"
             value={state.isOnline}
@@ -87,33 +191,41 @@ export function HomeScreen() {
             <AppText style={styles.link}>View Details ›</AppText>
           </Pressable>
         </View>
+        {!!homeError && (
+          <Pressable onPress={() => void loadHome()}>
+            <AppText style={styles.link}>{homeError} · Retry</AppText>
+          </Pressable>
+        )}
+        {homeLoading && !dashboard ? (
+          <AppText style={styles.link}>Loading today's stats…</AppText>
+        ) : null}
         <View style={styles.grid}>
           <StatCard
             style={styles.gridItem}
             iconBg={colors.primaryTint}
             icon={<AppText style={styles.rupeeIcon}>₹</AppText>}
-            value={p.codCollected}
+            value={fmtCod(dashboard?.codCollected)}
             label="COD Collected"
           />
           <StatCard
             style={styles.gridItem}
             iconBg={colors.infoBg}
             icon={<BoxSmallIcon />}
-            value={p.ordersDelivered}
+            value={fmtStat(dashboard?.ordersDelivered, '0')}
             label="Orders Delivered"
           />
           <StatCard
             style={styles.gridItem}
             iconBg={colors.purpleChipBg}
             icon={<ClockSmallIcon />}
-            value={p.onlineHours}
+            value={fmtStat(dashboard?.onlineHours, '0')}
             label="Online Hours"
           />
           <StatCard
             style={styles.gridItem}
             iconBg={colors.warnBg}
             icon={<CalendarSmallIcon />}
-            value={p.slotsCompleted}
+            value={fmtStat(dashboard?.slotsCompleted, '0')}
             label="Slots Completed"
           />
         </View>
@@ -127,11 +239,15 @@ export function HomeScreen() {
         <View style={styles.incentiveTop}>
           <View>
             <AppText style={styles.incentiveKicker}>DAILY INCENTIVE</AppText>
-            <AppText style={styles.incentiveTitle}>{p.incentiveTarget}</AppText>
+            <AppText style={styles.incentiveTitle}>
+              {incentive?.title ?? '—'}
+            </AppText>
           </View>
           <View style={styles.incentivePill}>
             <AppText style={styles.incentivePillText}>
-              {p.incentiveEarned}
+              {incentive?.earnedAmount != null
+                ? `₹${incentive.earnedAmount} earned`
+                : '—'}
             </AppText>
           </View>
         </View>
@@ -139,11 +255,13 @@ export function HomeScreen() {
           <View style={styles.incentiveRow}>
             <AppText style={styles.incentiveRowText}>Progress</AppText>
             <AppText style={styles.incentiveRowText}>
-              {p.incentiveProgressLabel}
+              {incentive?.progressLabel ?? '—'}
             </AppText>
           </View>
-          <ProgressBar percent={p.incentiveProgressPct} />
-          <AppText style={styles.incentiveFoot}>{p.incentiveFootnote}</AppText>
+          <ProgressBar percent={incentive?.progressPercent ?? 0} />
+          <AppText style={styles.incentiveFoot}>
+            {incentive?.footnote ?? ''}
+          </AppText>
         </View>
       </GradientView>
 
@@ -187,19 +305,20 @@ export function HomeScreen() {
         </GradientView>
       )}
 
-      {state.isOnline && !isBulk && (
+      {state.isOnline && !isBulk && availableCount > 0 && (
         <Pressable
           onPress={() => nav.navigate('Main', {screen: 'Orders'})}
           style={styles.newOrders}>
           <View style={styles.newOrdersIcon}>
             <BoxIcon size={22} color={colors.primary} />
             <View style={styles.badge}>
-              <AppText style={styles.badgeText}>2</AppText>
+              <AppText style={styles.badgeText}>{availableCount}</AppText>
             </View>
           </View>
           <View style={styles.newOrdersText}>
             <AppText style={styles.newOrdersTitle}>
-              2 new orders available
+              {availableCount} new order{availableCount === 1 ? '' : 's'}{' '}
+              available
             </AppText>
             <AppText style={styles.newOrdersSub}>
               Tap to view and accept
@@ -301,6 +420,18 @@ const styles = StyleSheet.create({
   bulkChipIcon: {fontSize: 11},
   bulkChipText: {fontWeight: '700', fontSize: 11, color: colors.bulk},
   toggleCol: {alignItems: 'center', gap: 5},
+  bellBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  bellGlyph: {fontSize: 14},
   onlineLabel: {fontWeight: '700', fontSize: 10},
 
   section: {gap: 12},

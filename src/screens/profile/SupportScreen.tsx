@@ -1,6 +1,8 @@
-import React, {useRef} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -13,15 +15,122 @@ import {AppText} from '../../components/common/AppText';
 import {EmojiIcon} from '../../components/common/EmojiIcon';
 import {SendIcon} from '../../components/common/Icons';
 import {Banner} from '../../components/feedback/Banner';
+import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {FAQS, contactNote} from '../../mock';
+import {useAppConfig} from '../../hooks/useAppConfig';
+import {supportApi} from '../../services/api';
+import type {Faq} from '../../types';
+import type {SupportTicketDto} from '../../types/api';
 import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
+
+const TICKET_CATEGORIES: Array<{
+  id: 'payment' | 'order' | 'account' | 'app' | 'other';
+  label: string;
+}> = [
+  {id: 'order', label: 'Order'},
+  {id: 'payment', label: 'Payment'},
+  {id: 'account', label: 'Account'},
+  {id: 'app', label: 'App'},
+  {id: 'other', label: 'Other'},
+];
 
 export function SupportScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
+  const cfg = useAppConfig();
   const scrollRef = useRef<ScrollView>(null);
+  const [faqs, setFaqs] = useState<Faq[]>([]);
+  const [faqError, setFaqError] = useState('');
+  const [chatLoaded, setChatLoaded] = useState(false);
+  const [tickets, setTickets] = useState<SupportTicketDto[]>([]);
+  const [ticketError, setTicketError] = useState('');
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketMessage, setTicketMessage] = useState('');
+  const [ticketCategory, setTicketCategory] = useState<
+    'payment' | 'order' | 'account' | 'app' | 'other'
+  >('other');
+  const [ticketBusy, setTicketBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const result = await supportApi.getFaqs();
+      if (result.ok && result.data) {
+        const list = Array.isArray(result.data)
+          ? result.data
+          : result.data.faqs;
+        setFaqs(
+          Array.isArray(list) ? list.map(f => ({q: f.q, a: f.a})) : [],
+        );
+        setFaqError('');
+        return;
+      }
+      setFaqs([]);
+      setFaqError(result.error || 'Help articles are unavailable right now.');
+    })();
+  }, []);
+
+  const loadTickets = useCallback(async () => {
+    const result = await supportApi.listTickets();
+    if (!result.ok) {
+      setTickets([]);
+      setTicketError(result.error || 'Could not load tickets');
+      return;
+    }
+    setTickets(Array.isArray(result.data) ? result.data : []);
+    setTicketError('');
+  }, []);
+
+  useEffect(() => {
+    void loadTickets();
+  }, [loadTickets]);
+
+  const loadChat = useCallback(async () => {
+    const result = await supportApi.getChatMessages();
+    if (result.ok && result.data?.messages) {
+      actions.patch({
+        chat: result.data.messages.map(m => ({
+          me: m.me,
+          text: m.text,
+        })),
+      });
+    }
+    setChatLoaded(true);
+  }, [actions]);
+
+  useEffect(() => {
+    if (state.contactVia === 'chat' && !chatLoaded) {
+      void loadChat();
+    }
+  }, [state.contactVia, chatLoaded, loadChat]);
+
+  const openSupportCall = useCallback(async () => {
+    actions.setContactVia('call');
+    const digits = cfg.supportPhone.replace(/[^\d+]/g, '');
+    try {
+      await Linking.openURL(`tel:${digits}`);
+    } catch {
+      Alert.alert('Call support', `Unable to place a call. Dial ${cfg.supportPhone}`);
+    }
+  }, [actions, cfg.supportPhone]);
+
+  const openSupportEmail = useCallback(async () => {
+    actions.setContactVia('email');
+    const subject = encodeURIComponent('Rider App Support');
+    const body = encodeURIComponent(
+      'Hi Selorg Support,\n\nI need help with:\n\n',
+    );
+    try {
+      await Linking.openURL(
+        `mailto:${cfg.supportEmail}?subject=${subject}&body=${body}`,
+      );
+    } catch {
+      Alert.alert(
+        'Email support',
+        `Unable to open mail. Write to ${cfg.supportEmail}`,
+      );
+    }
+  }, [actions, cfg.supportEmail]);
 
   const channels = [
     {
@@ -29,18 +138,22 @@ export function SupportScreen() {
       icon: '📞',
       bg: colors.primaryTint,
       label: 'Call',
-      hint: '24×7',
+      hint: cfg.supportHours || '24×7',
       hintColor: colors.textFaint,
-      onPress: () => actions.setContactVia('call'),
+      onPress: () => {
+        void openSupportCall();
+      },
     },
     {
       id: 'email' as const,
       icon: '✉️',
       bg: colors.infoBg,
       label: 'Email',
-      hint: '~4 hrs',
+      hint: `~${cfg.supportEmailSlaHours} hrs`,
       hintColor: colors.textFaint,
-      onPress: () => actions.setContactVia('email'),
+      onPress: () => {
+        void openSupportEmail();
+      },
     },
     {
       id: 'chat' as const,
@@ -51,6 +164,7 @@ export function SupportScreen() {
       hintColor: colors.primary,
       onPress: () => {
         actions.setContactVia('chat');
+        setChatLoaded(false);
         setTimeout(() => scrollRef.current?.scrollToEnd({animated: true}), 100);
       },
     },
@@ -103,67 +217,174 @@ export function SupportScreen() {
                   ? '✉️'
                   : '💬'
               }
-              text={contactNote(state.contactVia)}
+              text={
+                state.contactVia === 'call'
+                  ? `Rider helpline ${cfg.supportPhone}`
+                  : state.contactVia === 'email'
+                  ? `Email ${cfg.supportEmail}`
+                  : 'Live chat is below — send a message any time.'
+              }
               style={styles.note}
             />
           )}
 
-          <AppText style={styles.quickHelp}>Quick help</AppText>
-          <View style={styles.faqList}>
-            {FAQS.map(f => (
-              <View key={f.q} style={styles.faq}>
-                <AppText style={styles.faqQ}>{f.q}</AppText>
-                <AppText style={styles.faqA}>{f.a}</AppText>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.chat}>
-            {state.chat.map((m, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.bubbleRow,
-                  {justifyContent: m.me ? 'flex-end' : 'flex-start'},
-                ]}>
-                <View
+          <AppText style={styles.quickHelp}>Support tickets</AppText>
+          <View style={styles.ticketForm}>
+            <TextInput
+              value={ticketSubject}
+              onChangeText={setTicketSubject}
+              placeholder="Subject (min 3 characters)"
+              placeholderTextColor={colors.textFaint}
+              style={styles.ticketInput}
+            />
+            <View style={styles.catRow}>
+              {TICKET_CATEGORIES.map(c => (
+                <Pressable
+                  key={c.id}
+                  onPress={() => setTicketCategory(c.id)}
                   style={[
-                    styles.bubble,
-                    m.me ? styles.bubbleMe : styles.bubbleThem,
+                    styles.catChip,
+                    ticketCategory === c.id && styles.catChipOn,
                   ]}>
                   <AppText
                     style={[
-                      styles.bubbleText,
-                      {color: m.me ? colors.white : colors.ink},
+                      styles.catChipText,
+                      ticketCategory === c.id && styles.catChipTextOn,
                     ]}>
-                    {m.text}
+                    {c.label}
                   </AppText>
-                </View>
-              </View>
-            ))}
+                </Pressable>
+              ))}
+            </View>
+            <TextInput
+              value={ticketMessage}
+              onChangeText={setTicketMessage}
+              placeholder="Describe the issue"
+              placeholderTextColor={colors.textFaint}
+              multiline
+              style={[styles.ticketInput, styles.ticketArea]}
+            />
+            {!!ticketError && (
+              <AppText style={styles.ticketErr}>{ticketError}</AppText>
+            )}
+            <PrimaryButton
+              label={ticketBusy ? 'Submitting…' : 'Create ticket'}
+              disabled={ticketBusy}
+              height={44}
+              onPress={async () => {
+                const subject = ticketSubject.trim();
+                const message = ticketMessage.trim();
+                if (subject.length < 3 || !message) {
+                  setTicketError('Enter a subject and a message.');
+                  return;
+                }
+                setTicketBusy(true);
+                setTicketError('');
+                const result = await supportApi.createTicket({
+                  subject,
+                  message,
+                  category: ticketCategory,
+                });
+                setTicketBusy(false);
+                if (!result.ok) {
+                  setTicketError(result.error || 'Could not create ticket');
+                  return;
+                }
+                setTicketSubject('');
+                setTicketMessage('');
+                await loadTickets();
+              }}
+            />
           </View>
+          {tickets.length === 0 && !ticketError ? (
+            <AppText style={styles.faqA}>No support tickets yet</AppText>
+          ) : (
+            <View style={styles.ticketList}>
+              {tickets.map(t => (
+                <View key={t.id} style={styles.ticketRow}>
+                  <View style={styles.flex}>
+                    <AppText style={styles.faqQ}>
+                      {t.ticketNumber || t.id} · {t.subject}
+                    </AppText>
+                    <AppText style={styles.faqA}>
+                      {(t.status || 'open').replace(/_/g, ' ')}
+                      {t.category ? ` · ${t.category}` : ''}
+                    </AppText>
+                  </View>
+                  {!!t.unreadCount && (
+                    <AppText style={styles.unread}>{t.unreadCount}</AppText>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+
+          <AppText style={styles.quickHelp}>Quick help</AppText>
+          <View style={styles.faqList}>
+            {faqError ? (
+              <AppText style={styles.faqA}>{faqError}</AppText>
+            ) : faqs.length === 0 ? (
+              <AppText style={styles.faqA}>No help articles yet</AppText>
+            ) : (
+              faqs.map(f => (
+                <View key={f.q} style={styles.faq}>
+                  <AppText style={styles.faqQ}>{f.q}</AppText>
+                  <AppText style={styles.faqA}>{f.a}</AppText>
+                </View>
+              ))
+            )}
+          </View>
+
+          {state.contactVia === 'chat' && (
+            <View style={styles.chat}>
+              {state.chat.map((m, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.bubbleRow,
+                    {justifyContent: m.me ? 'flex-end' : 'flex-start'},
+                  ]}>
+                  <View
+                    style={[
+                      styles.bubble,
+                      m.me ? styles.bubbleMe : styles.bubbleThem,
+                    ]}>
+                    <AppText
+                      style={[
+                        styles.bubbleText,
+                        {color: m.me ? colors.white : colors.ink},
+                      ]}>
+                      {m.text}
+                    </AppText>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
         </ScrollView>
 
-        <View style={styles.inputRow}>
-          <TextInput
-            value={state.chatInput}
-            onChangeText={actions.setChatInput}
-            placeholder="Type your message..."
-            placeholderTextColor={colors.textFaint}
-            style={styles.input}
-          />
-          <Pressable
-            onPress={() => {
-              actions.sendChat();
-              setTimeout(
-                () => scrollRef.current?.scrollToEnd({animated: true}),
-                100,
-              );
-            }}
-            style={styles.sendBtn}>
-            <SendIcon size={18} />
-          </Pressable>
-        </View>
+        {state.contactVia === 'chat' && (
+          <View style={styles.inputRow}>
+            <TextInput
+              value={state.chatInput}
+              onChangeText={actions.setChatInput}
+              placeholder="Type your message..."
+              placeholderTextColor={colors.textFaint}
+              style={styles.input}
+            />
+            <Pressable
+              onPress={() => {
+                void actions.sendChat();
+                setTimeout(
+                  () => scrollRef.current?.scrollToEnd({animated: true}),
+                  100,
+                );
+              }}
+              style={styles.sendBtn}>
+              <SendIcon size={18} />
+            </Pressable>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -206,6 +427,44 @@ const styles = StyleSheet.create({
   },
   channelHint: {fontWeight: '400', fontSize: 10, marginTop: 1},
   note: {marginTop: 12},
+  ticketForm: {gap: 10},
+  ticketInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    fontFamily: FONT_FAMILY,
+    fontSize: 14,
+    color: colors.ink,
+    backgroundColor: colors.fieldBg,
+  },
+  ticketArea: {minHeight: 88, textAlignVertical: 'top'},
+  catRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  catChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: colors.white,
+  },
+  catChipOn: {borderColor: colors.primary, backgroundColor: colors.primaryTint},
+  catChipText: {fontWeight: '600', fontSize: 12, color: colors.textMuted},
+  catChipTextOn: {color: colors.primary},
+  ticketErr: {fontWeight: '600', fontSize: 12, color: colors.danger},
+  ticketList: {gap: 8, marginTop: 8},
+  ticketRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    padding: 12,
+  },
+  unread: {fontWeight: '800', fontSize: 12, color: colors.primary},
   quickHelp: {
     fontWeight: '700',
     fontSize: 13,

@@ -1,70 +1,469 @@
 import {environment} from '../../config/environment';
+import type {ServiceEnvelope} from '../../types/api';
+import {storageService, STORAGE_KEYS} from '../storage/storageService';
 
 export const API_BASE_URL = environment.apiBaseUrl;
 
-// In-memory token store — survives navigation, cleared on logout.
-// For persistence across app restarts, swap with @react-native-async-storage/async-storage.
+function apiHosts(): string[] {
+  const hosts = environment.apiBaseUrls?.filter(Boolean) ?? [];
+  if (hosts.length > 0) {
+    return hosts;
+  }
+  return API_BASE_URL ? [API_BASE_URL] : [];
+}
+
+function isAbortError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === 'AbortError' || err.message.includes('aborted'))
+  );
+}
+
+async function fetchWithHostFallback(
+  path: string,
+  init: RequestInit,
+): Promise<{res: Response} | {networkError: true; aborted: boolean}> {
+  // Use only the primary API host. Multi-host probing made Send/Verify OTP
+  // feel "stuck" for 12–20s+ whenever the first candidate was wrong or offline.
+  const host = apiHosts()[0];
+  if (!host) {
+    return {networkError: true, aborted: false};
+  }
+  const controller = new AbortController();
+  const timeoutMs = Math.min(environment.requestTimeoutMs, 8000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${host}${path}`, {
+      ...init,
+      signal: init.signal ?? controller.signal,
+    });
+    clearTimeout(timer);
+    return {res};
+  } catch (err) {
+    clearTimeout(timer);
+    return {networkError: true, aborted: isAbortError(err)};
+  }
+}
+
 let _token: string | null = null;
+let _refreshing: Promise<boolean> | null = null;
+let _onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  _onUnauthorized = handler;
+}
 
 export function saveToken(token: string): void {
   _token = token;
+  void storageService.set(STORAGE_KEYS.token, token);
 }
 
 export function getToken(): string | null {
   return _token;
 }
 
-export function clearToken(): void {
+export async function clearToken(): Promise<void> {
   _token = null;
+  await storageService.remove(STORAGE_KEYS.token);
+}
+
+export async function hydrateToken(): Promise<string | null> {
+  const stored = await storageService.get(STORAGE_KEYS.token);
+  _token = stored;
+  return stored;
 }
 
 function authHeaders(): Record<string, string> {
   return _token ? {Authorization: `Bearer ${_token}`} : {};
 }
 
-// Service response envelope: { success, message, data, error, pagination, timestamp }
-interface ServiceEnvelope<T> {
-  success: boolean;
-  message: string;
-  data: T | null;
-  error: {message?: string; code?: number} | null;
+export function newIdempotencyKey(): string {
+  return `idemp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export interface PaginationMeta {
+  total?: number;
+  page?: number;
+  limit?: number;
+  pages?: number;
+  hasNextPage?: boolean;
+  hasPrevPage?: boolean;
 }
 
 export interface ApiResult<T> {
   ok: boolean;
   data: T;
   error?: string;
+  status?: number;
+  appCode?: string;
+  pagination?: PaginationMeta | null;
 }
+
+function formatValidationDetails(details: unknown): string | null {
+  const rows = Array.isArray(details)
+    ? details
+    : details &&
+        typeof details === 'object' &&
+        Array.isArray((details as {validationDetails?: unknown}).validationDetails)
+      ? (details as {validationDetails: unknown[]}).validationDetails
+      : null;
+  if (!rows || rows.length === 0) {
+    return null;
+  }
+  const messages = rows
+    .map(row => {
+      if (typeof row === 'string') {
+        return row;
+      }
+      if (!row || typeof row !== 'object') {
+        return null;
+      }
+      const r = row as {message?: string; reason?: string; field?: string; step?: string};
+      return r.message || r.reason || (r.field ? `${r.field} is invalid` : null) || (r.step ? `${r.step} is incomplete` : null);
+    })
+    .filter((x): x is string => Boolean(x));
+  return messages.length > 0 ? messages.join(' · ') : null;
+}
+
+function formatOnboardingIncomplete(details: unknown): string | null {
+  const rows = Array.isArray(details)
+    ? details
+    : details &&
+        typeof details === 'object' &&
+        Array.isArray((details as {validationDetails?: unknown}).validationDetails)
+      ? (details as {validationDetails: unknown[]}).validationDetails
+      : null;
+  if (!rows || rows.length === 0) {
+    return null;
+  }
+  const reasons = rows
+    .map(row => {
+      if (!row || typeof row !== 'object') {
+        return null;
+      }
+      const r = row as {reason?: string; step?: string};
+      return r.reason || (r.step ? `${r.step} is incomplete` : null);
+    })
+    .filter((x): x is string => Boolean(x));
+  return reasons.length > 0 ? reasons.join(' · ') : null;
+}
+
+function friendlyMessage(status: number, msg?: string, appCode?: string, details?: unknown): string {
+  if (appCode === 'ONBOARDING_INCOMPLETE') {
+    return (
+      formatOnboardingIncomplete(details) ||
+      msg ||
+      'Some onboarding steps are still incomplete.'
+    );
+  }
+  if (appCode === 'INCORRECT_OTP') {
+    return 'Incorrect code. Please try again.';
+  }
+  if (appCode === 'OTP_EXPIRED') {
+    return 'Code expired. Request a new one.';
+  }
+  if (appCode === 'OTP_RATE_LIMITED') {
+    return msg || 'Too many attempts. Please wait and try again.';
+  }
+  if (
+    appCode === 'OTP_PROVIDER_ERROR' ||
+    appCode === 'SMS_GATEWAY_ERROR' ||
+    appCode === 'SMS_SENDER_NOT_PROVISIONED' ||
+    appCode === 'EMAIL_PROVIDER_ERROR' ||
+    appCode === 'EMAIL_GATEWAY_ERROR' ||
+    appCode === 'EMAIL_NOT_CONFIGURED'
+  ) {
+    return msg || 'Unable to send OTP. Please try again.';
+  }
+  if (appCode === 'INVALID_PHONE') {
+    return msg || 'Enter a valid 10-digit mobile number.';
+  }
+  if (appCode === 'INVALID_EMAIL') {
+    return msg || 'Enter a valid email address.';
+  }
+  if (appCode === 'ACCOUNT_NOT_FOUND') {
+    return (
+      msg ||
+      "We couldn't find an account for these details. Try Create Account instead."
+    );
+  }
+  if (appCode === 'ACCOUNT_SUSPENDED') {
+    return 'Your account has been suspended. Contact support.';
+  }
+  if (appCode === 'RIDER_OFFLINE') {
+    return 'Go online to see available orders.';
+  }
+  if (appCode === 'ORDER_ALREADY_ASSIGNED') {
+    return 'Another rider has already accepted this order.';
+  }
+  if (status === 401) {
+    return 'Session expired. Please sign in again.';
+  }
+  if (status === 403) {
+    return msg || 'You do not have permission for this action.';
+  }
+  if (status === 404) {
+    return msg || 'Not found.';
+  }
+  if (status === 409) {
+    return msg || 'This action conflicts with the current state.';
+  }
+  if (appCode === 'VALIDATION_ERROR' || status === 422) {
+    return (
+      formatValidationDetails(details) ||
+      msg ||
+      'Please check your input and try again.'
+    );
+  }
+  if (status === 413 || appCode === 'FILE_TOO_LARGE') {
+    return msg || 'File is too large. Use an image under 10 MB.';
+  }
+  if (status === 415 || appCode === 'UNSUPPORTED_MEDIA_TYPE') {
+    return msg || 'Use a JPG, PNG, WEBP, or HEIC image.';
+  }
+  if (status === 429) {
+    return msg || 'Too many attempts. Please wait and try again.';
+  }
+  if (status >= 500) {
+    return 'Server error. Please try again shortly.';
+  }
+  if (status === 0) {
+    return 'Network unavailable.';
+  }
+  return msg || `Request failed (${status})`;
+}
+
+async function parseEnvelope<T>(res: Response): Promise<{
+  envelope: ServiceEnvelope<T> | null;
+  rawText: string;
+}> {
+  const rawText = await res.text();
+  if (!rawText) {
+    return {envelope: null, rawText: ''};
+  }
+  try {
+    return {envelope: JSON.parse(rawText) as ServiceEnvelope<T>, rawText};
+  } catch {
+    return {envelope: null, rawText};
+  }
+}
+
+async function tryRefreshToken(): Promise<boolean> {
+  if (!_token) {
+    return false;
+  }
+  if (_refreshing) {
+    return _refreshing;
+  }
+  _refreshing = (async () => {
+    try {
+      const fetched = await fetchWithHostFallback('/picker/auth/refresh', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${_token}`,
+        },
+      });
+      if ('networkError' in fetched) {
+        return false;
+      }
+      const {envelope} = await parseEnvelope<{token: string}>(fetched.res);
+      if (envelope?.success && envelope.data?.token) {
+        saveToken(envelope.data.token);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      _refreshing = null;
+    }
+  })();
+  return _refreshing;
+}
+
+export type RequestOptions = RequestInit & {
+  skipAuth?: boolean;
+  skipRefresh?: boolean;
+  /** On 401 after refresh fail, return error without global logout. */
+  skipUnauthorized?: boolean;
+  idempotent?: boolean;
+};
 
 export async function request<T>(
   path: string,
-  init?: RequestInit,
+  init?: RequestOptions,
 ): Promise<ApiResult<T>> {
-  const {headers: extraHeaders, ...restInit} = init ?? {};
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const {
+    headers: extraHeaders,
+    skipAuth,
+    skipRefresh,
+    skipUnauthorized,
+    idempotent,
+    ...restInit
+  } = init ?? {};
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(skipAuth ? {} : authHeaders()),
+    ...(extraHeaders as Record<string, string> | undefined),
+  };
+
+  if (idempotent && !headers['Idempotency-Key']) {
+    headers['Idempotency-Key'] = newIdempotencyKey();
+  }
+
+  const fetched = await fetchWithHostFallback(path, {
     ...restInit,
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders(),
-      ...(extraHeaders as Record<string, string> | undefined),
-    },
+    headers,
   });
-
-  const envelope = (await res.json()) as ServiceEnvelope<T>;
-
-  if (envelope.success && envelope.data !== null && envelope.data !== undefined) {
-    return {ok: true, data: envelope.data};
+  if ('networkError' in fetched) {
+    return {
+      ok: false,
+      data: null as unknown as T,
+      error: fetched.aborted
+        ? 'Request timed out. Please try again.'
+        : 'Network unavailable.',
+      status: 0,
+      appCode: fetched.aborted ? 'TIMEOUT' : 'NETWORK_UNAVAILABLE',
+    };
   }
+  const res = fetched.res;
+
+  if (res.status === 401 && !skipAuth && !skipRefresh) {
+    const refreshed = await tryRefreshToken();
+    if (refreshed) {
+      return request<T>(path, {...init, skipRefresh: true});
+    }
+    if (!skipUnauthorized) {
+      void clearToken();
+      _onUnauthorized?.();
+    }
+    return {
+      ok: false,
+      data: null as unknown as T,
+      error: friendlyMessage(401),
+      status: 401,
+      appCode: 'AUTH_SESSION_EXPIRED',
+    };
+  }
+
+  const {envelope} = await parseEnvelope<T>(res);
+
+  if (!envelope) {
+    return {
+      ok: false,
+      data: null as unknown as T,
+      error: friendlyMessage(res.status, `Unexpected response (${res.status})`),
+      status: res.status,
+    };
+  }
+
+  const appCode =
+    typeof envelope.error?.appCode === 'string'
+      ? envelope.error.appCode
+      : typeof envelope.error?.code === 'string'
+      ? envelope.error.code
+      : undefined;
+
   if (envelope.success) {
-    // success but data is null (e.g. action endpoints that return {ok:true})
-    return {ok: true, data: envelope.data as unknown as T};
+    return {
+      ok: true,
+      data: (envelope.data ?? null) as T,
+      status: res.status,
+      pagination: (envelope.pagination as PaginationMeta | null) ?? null,
+    };
   }
-  const errMsg =
-    envelope.error?.message || envelope.message || String(res.status);
-  return {ok: false, data: null as unknown as T, error: errMsg};
+
+  const errMsg = friendlyMessage(
+    res.status,
+    envelope.error?.message || envelope.message,
+    appCode,
+    (envelope.error as {details?: unknown} | null)?.details,
+  );
+  return {
+    ok: false,
+    data: null as unknown as T,
+    error: errMsg,
+    status: res.status,
+    appCode,
+  };
 }
 
-/** @deprecated Only used by tests and local stubs — remove when all APIs are live. */
-export function mockDelay<T>(value: T, ms = 350): Promise<T> {
-  return new Promise(resolve => setTimeout(() => resolve(value), ms));
+/** Multipart upload (proof photos, documents). Do not set Content-Type manually. */
+export async function requestMultipart<T>(
+  path: string,
+  formData: FormData,
+  init?: {method?: string; idempotent?: boolean; skipRefresh?: boolean},
+): Promise<ApiResult<T>> {
+  const headers: Record<string, string> = {
+    ...authHeaders(),
+  };
+  if (init?.idempotent) {
+    headers['Idempotency-Key'] = newIdempotencyKey();
+  }
+
+  const fetched = await fetchWithHostFallback(path, {
+    method: init?.method ?? 'POST',
+    headers,
+    body: formData,
+  });
+  if ('networkError' in fetched) {
+    return {
+      ok: false,
+      data: null as unknown as T,
+      error: fetched.aborted
+        ? 'Request timed out. Please try again.'
+        : 'Network unavailable.',
+      status: 0,
+      appCode: fetched.aborted ? 'TIMEOUT' : 'NETWORK_UNAVAILABLE',
+    };
+  }
+  const res = fetched.res;
+
+  if (res.status === 401 && !init?.skipRefresh) {
+    const refreshed = await tryRefreshToken();
+    if (refreshed) {
+      return requestMultipart<T>(path, formData, {
+        ...init,
+        skipRefresh: true,
+      });
+    }
+    void clearToken();
+    _onUnauthorized?.();
+    return {
+      ok: false,
+      data: null as unknown as T,
+      error: friendlyMessage(401),
+      status: 401,
+    };
+  }
+
+  const {envelope} = await parseEnvelope<T>(res);
+  if (!envelope) {
+    return {
+      ok: false,
+      data: null as unknown as T,
+      error: friendlyMessage(res.status),
+      status: res.status,
+    };
+  }
+
+  if (envelope.success) {
+    return {ok: true, data: (envelope.data ?? null) as T, status: res.status};
+  }
+
+  return {
+    ok: false,
+    data: null as unknown as T,
+    error: friendlyMessage(
+      res.status,
+      envelope.error?.message || envelope.message,
+      typeof envelope.error?.appCode === 'string'
+        ? envelope.error.appCode
+        : undefined,
+      (envelope.error as {details?: unknown} | null)?.details,
+    ),
+    status: res.status,
+  };
 }

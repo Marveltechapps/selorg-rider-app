@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
@@ -7,12 +7,34 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {phoneMasked} from '../../store/selectors';
+import {profileApi} from '../../services/api';
+import {isValidEmail} from '../../utils/validation';
 import {colors} from '../../theme';
 
 export function ObPersonalScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
-  const valid = !!(state.obName.trim() && state.obEmail.trim());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const valid = !!(state.obName.trim() && isValidEmail(state.obEmail));
+
+  const onContinue = async () => {
+    if (!valid || saving) {
+      return;
+    }
+    setSaving(true);
+    setError('');
+    const result = await profileApi.updateProfile({
+      name: state.obName.trim(),
+      email: state.obEmail.trim().toLowerCase(),
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error || 'Could not save personal details');
+      return;
+    }
+    nav.navigate('ObVehicle');
+  };
 
   return (
     <ObStepLayout
@@ -22,12 +44,13 @@ export function ObPersonalScreen() {
       onBack={() => nav.goBack()}
       footer={
         <PrimaryButton
-          label="Continue"
-          onPress={() => nav.navigate('ObVehicle')}
-          disabled={!valid}
+          label={saving ? 'Saving…' : 'Continue'}
+          onPress={() => void onContinue()}
+          disabled={!valid || saving}
         />
       }>
       <View style={styles.fields}>
+        {!!error && <AppText style={styles.error}>{error}</AppText>}
         <LabeledInput
           label="Full name"
           value={state.obName}
@@ -58,6 +81,7 @@ export function ObPersonalScreen() {
 
 const styles = StyleSheet.create({
   fields: {gap: 18},
+  error: {fontWeight: '600', fontSize: 13, color: colors.danger},
   label: {
     fontWeight: '700',
     fontSize: 13,

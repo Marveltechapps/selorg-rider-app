@@ -1,65 +1,45 @@
-import type {FloatTxn} from '../types';
+import type {PayMethod} from '../types';
 
-export const DEFAULT_FLOAT_CASH = 840;
-
-/** the always-present transactions below any freshly recorded deposits */
-export const BASE_FLOAT_TXNS: FloatTxn[] = [
+export const PAY_METHODS: Array<{
+  id: PayMethod;
+  icon: string;
+  iconBg: string;
+  label: string;
+  sub: string;
+}> = [
   {
-    label: 'COD collected · #SG-2041',
-    amt: '+₹520',
-    pos: true,
-    time: '11:42 AM',
-  },
-  {
-    label: 'Deposit to Selorg wallet',
-    amt: '−₹1,200',
-    pos: false,
-    time: '10:00 AM',
-  },
-  {
-    label: 'COD collected · #SG-2038',
-    amt: '+₹380',
-    pos: true,
-    time: '10:58 AM',
-  },
-  {
-    label: 'COD collected · #SG-2033',
-    amt: '+₹340',
-    pos: true,
-    time: '10:15 AM',
-  },
-];
-
-export const PAY_METHODS = [
-  {
-    id: 'upi' as const,
+    id: 'upi',
     icon: '📲',
     iconBg: 'rgba(35,114,39,.1)',
     label: 'UPI',
     sub: 'GPay, PhonePe, Paytm & more',
   },
   {
-    id: 'bank' as const,
+    id: 'bank',
     icon: '🏦',
-    iconBg: '#EFF6FF',
-    label: 'Bank Transfer',
-    sub: 'IMPS / NEFT to Selorg account',
+    iconBg: 'rgba(37,99,235,.1)',
+    label: 'Bank transfer',
+    sub: 'NEFT / IMPS to hub account',
   },
   {
-    id: 'card' as const,
+    id: 'card',
     icon: '💳',
-    iconBg: '#FAF5FF',
-    label: 'Debit / Credit Card',
-    sub: 'Visa, Mastercard, RuPay',
+    iconBg: 'rgba(124,58,237,.1)',
+    label: 'Card',
+    sub: 'Debit or credit at the hub',
   },
 ];
 
-export const payMethodName = (m: 'upi' | 'bank' | 'card'): string =>
-  m === 'upi' ? 'UPI' : m === 'bank' ? 'Bank Transfer' : 'Card';
+export function payMethodName(id: string): string {
+  return PAY_METHODS.find(m => m.id === id)?.label ?? id;
+}
 
-export const depositBtnLabel = (m: 'upi' | 'bank' | 'card'): string =>
-  m === 'upi'
-    ? 'Pay via UPI'
-    : m === 'bank'
-    ? 'Continue to Bank Transfer'
-    : 'Pay with Card';
+export function depositBtnLabel(method: string): string {
+  if (method === 'bank') {
+    return 'Confirm bank deposit';
+  }
+  if (method === 'card') {
+    return 'Confirm card deposit';
+  }
+  return 'Confirm UPI deposit';
+}

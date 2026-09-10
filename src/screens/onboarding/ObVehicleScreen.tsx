@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
@@ -6,13 +6,34 @@ import {LabeledInput} from '../../components/inputs/LabeledInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
+import {profileApi} from '../../services/api';
 import {VEHICLES} from '../../mock';
 import {colors} from '../../theme';
 
 export function ObVehicleScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const valid = !!(state.obVehicle && state.obVehicleNo.trim().length >= 4);
+
+  const onContinue = async () => {
+    if (!valid || saving || !state.obVehicle) {
+      return;
+    }
+    setSaving(true);
+    setError('');
+    const result = await profileApi.updateProfile({
+      vehicleType: state.obVehicle,
+      vehicleRegistrationNumber: state.obVehicleNo.trim(),
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error || 'Could not save vehicle details');
+      return;
+    }
+    nav.navigate('ObHub');
+  };
 
   return (
     <ObStepLayout
@@ -22,9 +43,9 @@ export function ObVehicleScreen() {
       onBack={() => nav.goBack()}
       footer={
         <PrimaryButton
-          label="Continue"
-          onPress={() => nav.navigate('ObHub')}
-          disabled={!valid}
+          label={saving ? 'Saving…' : 'Continue'}
+          onPress={() => void onContinue()}
+          disabled={!valid || saving}
         />
       }>
       <View style={styles.grid}>
@@ -58,6 +79,7 @@ export function ObVehicleScreen() {
           style={styles.regInput}
         />
       </View>
+      {!!error && <AppText style={styles.error}>{error}</AppText>}
     </ObStepLayout>
   );
 }
@@ -77,4 +99,5 @@ const styles = StyleSheet.create({
   label: {fontWeight: '700', fontSize: 13, color: colors.ink},
   field: {marginTop: 22},
   regInput: {fontWeight: '700', letterSpacing: 1},
+  error: {fontWeight: '600', fontSize: 13, color: colors.danger, marginTop: 12},
 });

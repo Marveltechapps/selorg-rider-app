@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
@@ -10,26 +10,59 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {otpTarget} from '../../store/selectors';
+import {useAppConfig} from '../../hooks/useAppConfig';
 import {colors} from '../../theme';
+import {isValidOtp} from '../../utils/validation';
+import type {RootStackParamList} from '../../types/navigation';
 
 export function OtpScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
+  const cfg = useAppConfig();
+  const otpLength = cfg.otpLength;
+  const [seconds, setSeconds] = useState(cfg.otpResendSeconds);
+  const [resendMsg, setResendMsg] = useState('');
+  const [resendFailed, setResendFailed] = useState(false);
 
-  const onVerify = () => {
-    if (state.otp.length !== 4) {
+  useEffect(() => {
+    if (seconds <= 0) {
       return;
     }
-    if (state.loginMethod !== 'email' && state.phone === '9000000000') {
-      actions.verifyOtp(); // sets error
+    const t = setTimeout(() => setSeconds(s => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [seconds]);
+
+  const onVerify = async () => {
+    if (state.authBusy) {
       return;
     }
-    actions.verifyOtp();
-    if (state.authIntent === 'signup') {
-      resetTo(state.accountStatus === 'approved' ? 'Main' : 'ObWelcome');
+    if (!isValidOtp(state.otp, otpLength)) {
+      actions.patch({otpError: `Enter the ${otpLength}-digit numeric code`});
       return;
     }
-    resetTo('Main');
+    const result = await actions.verifyOtp();
+    if (!result.ok) {
+      return;
+    }
+    const route = (result.route || 'Main') as keyof RootStackParamList;
+    resetTo(route);
+  };
+
+  const onResend = async () => {
+    if (seconds > 0) {
+      return;
+    }
+    setResendMsg('');
+    setResendFailed(false);
+    actions.patch({otp: '', otpError: ''});
+    const result = await actions.resendOtp();
+    if (!result.ok) {
+      setResendFailed(true);
+      setResendMsg(result.error || 'Unable to send OTP. Please try again.');
+      return;
+    }
+    setSeconds(cfg.otpResendSeconds);
+    setResendMsg('Code resent. Enter the new code sent to you.');
   };
 
   return (
@@ -46,35 +79,73 @@ export function OtpScreen() {
       />
       <AppText style={styles.title}>Verify OTP</AppText>
       <AppText style={styles.sub}>
-        Enter the 4-digit code sent to{'\n'}
+        Enter the {otpLength}-digit code sent to{'\n'}
         <AppText style={styles.target}>{otpTarget(state)}</AppText>
       </AppText>
 
       <View style={styles.otpWrap}>
-        <OtpInput value={state.otp} onChange={actions.setOtp} />
+        <OtpInput value={state.otp} onChange={actions.setOtp} length={otpLength} />
       </View>
 
       {!!state.otpError && (
         <Banner
           tone="danger"
           icon="⚠"
-          text={state.otpError}
+          text={
+            state.loginNotFound && state.loginMethod === 'email'
+              ? "We couldn't find an account for this email. Use Create Account, or go back and tap Create Rider Account."
+              : state.loginNotFound
+              ? "We couldn't find an account for this number. Use Create Account, or go back and tap Create Rider Account."
+              : state.otpError
+          }
+          style={styles.err}
+        />
+      )}
+      {state.loginNotFound && (
+        <TextButton
+          label="Switch to Create Account & verify"
+          onPress={async () => {
+            if (!isValidOtp(state.otp, otpLength)) {
+              actions.patch({
+                otpError: `Enter the ${otpLength}-digit numeric code`,
+              });
+              return;
+            }
+            const result = await actions.verifyOtp('signup');
+            if (!result.ok) {
+              return;
+            }
+            const route = (result.route || 'ObWelcome') as keyof RootStackParamList;
+            resetTo(route);
+          }}
+          color={colors.primary}
+          weight="700"
+          size={13}
+          style={styles.switchSignup}
+        />
+      )}
+      {!!resendMsg && (
+        <Banner
+          tone={resendFailed ? 'danger' : 'info'}
+          icon={resendFailed ? '⚠' : 'ⓘ'}
+          text={resendMsg}
           style={styles.err}
         />
       )}
 
       <View style={styles.row}>
         <TextButton
-          label="Autofill demo code"
-          onPress={() => actions.setOtp('1234')}
+          label={seconds > 0 ? `Resend in 0:${String(seconds).padStart(2, '0')}` : 'Resend code'}
+          onPress={onResend}
+          color={seconds > 0 ? colors.textFaint : colors.primary}
         />
-        <AppText style={styles.resend}>Resend in 0:24</AppText>
       </View>
 
       <PrimaryButton
-        label="Verify & Continue"
+        label={state.authBusy ? 'Verifying…' : 'Verify & Continue'}
         onPress={onVerify}
-        disabled={state.otp.length !== 4}
+        disabled={!isValidOtp(state.otp, otpLength)}
+        loading={state.authBusy}
         style={styles.cta}
       />
     </Screen>
@@ -100,12 +171,12 @@ const styles = StyleSheet.create({
   target: {color: colors.inkStrong, fontWeight: '600'},
   otpWrap: {marginTop: 24},
   err: {marginTop: 12},
+  switchSignup: {marginTop: 10},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 16,
   },
-  resend: {fontWeight: '400', fontSize: 13, color: colors.textFaint},
   cta: {marginTop: 30},
 });

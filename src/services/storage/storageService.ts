@@ -1,21 +1,42 @@
-/**
- * Lightweight in-memory key/value store. Swap the impl for
- * `@react-native-async-storage/async-storage` when persistence is needed —
- * the async signature already matches.
- */
-const mem = new Map<string, string>();
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const PREFIX = '@selorg_rider:';
 
 export const storageService = {
   async get(key: string): Promise<string | null> {
-    return mem.has(key) ? (mem.get(key) as string) : null;
+    try {
+      return await AsyncStorage.getItem(PREFIX + key);
+    } catch {
+      return null;
+    }
   },
   async set(key: string, value: string): Promise<void> {
-    mem.set(key, value);
+    try {
+      await AsyncStorage.setItem(PREFIX + key, value);
+    } catch {
+      // ignore persistence failures
+    }
   },
   async remove(key: string): Promise<void> {
-    mem.delete(key);
+    try {
+      await AsyncStorage.removeItem(PREFIX + key);
+    } catch {
+      // ignore
+    }
   },
   async clear(): Promise<void> {
-    mem.clear();
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const ours = keys.filter(k => k.startsWith(PREFIX));
+      await Promise.all(ours.map(k => AsyncStorage.removeItem(k)));
+    } catch {
+      // ignore
+    }
   },
 };
+
+export const STORAGE_KEYS = {
+  token: 'token',
+  user: 'user',
+  deviceId: 'deviceId',
+} as const;

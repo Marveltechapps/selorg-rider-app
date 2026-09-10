@@ -13,6 +13,27 @@ export function CompleteScreen() {
   const {state, actions} = useRider();
   const a = activeOrder(state);
 
+  if (!a) {
+    return (
+      <SuccessScreen
+        gradient={[colors.primary, colors.primaryDark]}
+        title="Delivered!"
+        subtitle="Order completed"
+        body={null}
+        footer={
+          <PrimaryButton
+            label="Back to Orders"
+            variant="white"
+            onPress={() => {
+              actions.finishFlow();
+              nav.navigate('Main', {screen: 'Orders'});
+            }}
+          />
+        }
+      />
+    );
+  }
+
   return (
     <SuccessScreen
       gradient={[colors.primary, colors.primaryDark]}
@@ -23,9 +44,8 @@ export function CompleteScreen() {
           <AppText style={styles.earnLabel}>You earned</AppText>
           <AppText style={styles.earnValue}>₹{a.payout}</AppText>
           <View style={styles.stats}>
-            <Stat value="11 min" label="Trip time" />
-            <Stat value={a.distance} label="Distance" />
-            <Stat value="15" label="Today's trips" />
+            <Stat value={a.time || '—'} label="Trip time" />
+            <Stat value={a.distance || '—'} label="Distance" />
           </View>
         </View>
       }

@@ -14,7 +14,16 @@ export type FlowScreen =
   | null;
 
 export type DeliveryMode = 'standard' | 'bulk';
-export type VehicleType = 'motorcycle' | 'auto' | 'van';
+/** Runtime vehicle type — aligned with backend picker vehicle enums. */
+export type VehicleType =
+  | 'bike'
+  | 'scooter'
+  | 'ev'
+  | 'cycle'
+  | 'auto'
+  | 'van'
+  | 'ev_auto'
+  | 'motorcycle';
 
 export type BulkBatchStatus =
   | 'assigned'
@@ -26,6 +35,11 @@ export type BulkBatchStatus =
 
 export type BulkStopPhase = 'toNav' | 'navigating' | 'arrived';
 export type BulkStopStatus = 'pending' | 'delivered' | 'failed';
+
+export interface LatLngPoint {
+  latitude: number;
+  longitude: number;
+}
 
 export interface Order {
   id: string;
@@ -39,6 +53,17 @@ export interface Order {
   time: string;
   items: number;
   priority: boolean;
+  /** Darkstore warehouseKey (`kor` / `hsr` / `ind`) when this is a mock order. */
+  hubId?: string;
+  /** Pickup darkstore coordinates (for Travel map). */
+  pickupCoords?: LatLngPoint;
+  /** Customer drop coordinates (for Nav map). */
+  deliverCoords?: LatLngPoint;
+  customerName?: string;
+  /** Unmasked number for Call / Chat once the order is assigned. */
+  customerPhone?: string;
+  riderStage?: string;
+  assignedToMe?: boolean;
 }
 
 export interface OrderItem {
@@ -47,6 +72,7 @@ export interface OrderItem {
 }
 
 export interface BulkOrder {
+  id?: string;
   customer: string;
   num: string;
   addr: string;
@@ -54,6 +80,7 @@ export interface BulkOrder {
   dist: string;
   eta: string;
   items: number;
+  phone?: string;
 }
 
 export interface BulkStop extends BulkOrder {
@@ -67,6 +94,8 @@ export interface Hub {
   dist: string;
   addr: string;
   bays: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface DocDef {

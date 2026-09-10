@@ -4,11 +4,14 @@ import {BottomSheet} from './BottomSheet';
 import {SheetHeading} from './SheetHeading';
 import {RadioRow} from '../inputs/RadioRow';
 import {useRider} from '../../store/RiderContext';
-import {LANGUAGES} from '../../mock';
+import {useAppConfig} from '../../hooks/useAppConfig';
 
-/** Settings → "Choose language" sheet. */
+/** Settings → "Choose language" sheet. Languages come from GET /picker/config. */
 export function LanguageSheet() {
   const {state, actions} = useRider();
+  const cfg = useAppConfig();
+  const languages = cfg.languages;
+
   return (
     <BottomSheet visible={state.langOpen} onClose={actions.closeLang}>
       <SheetHeading
@@ -16,13 +19,15 @@ export function LanguageSheet() {
         subtitle="App text will switch to your selection"
       />
       <View style={styles.list}>
-        {LANGUAGES.map(l => (
+        {languages.map(l => (
           <RadioRow
             key={l.id}
             title={l.native}
             subtitle={l.en}
             selected={state.language === l.id}
-            onPress={() => actions.setLanguage(l.id)}
+            onPress={() => {
+              void actions.setLanguage(l.id);
+            }}
             titleWeight="700"
           />
         ))}

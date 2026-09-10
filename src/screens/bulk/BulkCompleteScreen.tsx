@@ -28,7 +28,7 @@ export function BulkCompleteScreen() {
           <View style={[styles.row, styles.rowBorder]}>
             <Cell value={s.distance} label="Distance" small />
             <Cell value={s.duration} label="Duration" small />
-            <Cell value={`₹${s.earning}`} label="Earned" small />
+            <Cell value={s.earning ? `₹${s.earning}` : '—'} label="Earned" small />
           </View>
         </View>
       }

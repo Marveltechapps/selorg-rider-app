@@ -1,4 +1,3 @@
-import {DEFAULT_FLOAT_CASH, SUPPORT_GREETING} from '../mock';
 import type {
   AccountStatus,
   AuthIntent,
@@ -12,12 +11,17 @@ import type {
   FloatTxn,
   FlowScreen,
   LoginMethod,
+  Order,
+  OrderItem,
   PayMethod,
+  ShiftSlot,
   VehicleType,
 } from '../types';
 
 export interface RiderState {
-  // auth
+  sessionReady: boolean;
+  isAuthenticated: boolean;
+
   authIntent: AuthIntent;
   accountStatus: AccountStatus;
   loginMethod: LoginMethod;
@@ -26,21 +30,24 @@ export interface RiderState {
   email: string;
   otp: string;
   otpError: string;
+  authBusy: boolean;
 
-  // shift / online
   isOnline: boolean;
   shiftSheetOpen: boolean;
   activeShiftId: string | null;
   pickedShiftId: string | null;
   booked: Record<string, boolean>;
+  shifts: ShiftSlot[];
 
-  // standard delivery flow
   activeId: string | null;
   flowScreen: FlowScreen;
   checked: Record<number, boolean>;
   photoTaken: boolean;
+  orders: Order[];
+  bagItems: OrderItem[];
+  ordersLoading: boolean;
+  ordersError: string;
 
-  // onboarding
   obName: string;
   obEmail: string;
   obHub: string | null;
@@ -52,15 +59,13 @@ export interface RiderState {
   onboarded: boolean;
   locStage: 'idle' | 'locating' | 'ready';
 
-  // profile identity
   epName: string;
   epEmail: string;
   epVehicle: string;
+  epHubId: string | null;
 
-  // secondary-screen back target
   prev: 'home' | 'profile';
 
-  // floating cash / deposit
   floatingCash: number;
   extraTxns: FloatTxn[];
   depositStage: null | 'form' | 'done';
@@ -71,23 +76,31 @@ export interface RiderState {
   depositMethodName: string;
   payMethod: PayMethod;
 
-  // support
   contactVia: ContactVia;
   chat: ChatMessage[];
   chatInput: string;
 
-  // cancel-order sheet
   cancelStage: null | 'form' | 'done';
   cancelReason: CancelReasonId | null;
   cancelNote: string;
 
-  // settings
   toggles: {push: boolean; location: boolean; sound: boolean};
   language: string;
   langOpen: boolean;
 
-  // bulk delivery
   vehicleType: VehicleType;
+  bulkBatchId: string;
+  bulkOrders: Array<{
+    id: string;
+    customer: string;
+    num: string;
+    addr: string;
+    bag: string;
+    dist: string;
+    eta: string;
+    items: number;
+    phone?: string;
+  }>;
   bulkBatchStatus: BulkBatchStatus;
   bulkLoaded: Record<string, boolean>;
   bulkStatuses: Record<number, BulkStopStatus>;
@@ -102,11 +115,13 @@ export interface RiderState {
   bulkPhotoTaken: boolean;
   bulkReturnTo: 'BulkActive' | 'BulkOverview' | 'BulkAllStops';
 
-  // history
   historyFilter: 'all' | 'standard' | 'bulk';
 }
 
 export const initialState: RiderState = {
+  sessionReady: false,
+  isAuthenticated: false,
+
   authIntent: null,
   accountStatus: 'none',
   loginMethod: 'mobile',
@@ -115,17 +130,23 @@ export const initialState: RiderState = {
   email: '',
   otp: '',
   otpError: '',
+  authBusy: false,
 
   isOnline: false,
   shiftSheetOpen: false,
   activeShiftId: null,
   pickedShiftId: null,
   booked: {},
+  shifts: [],
 
   activeId: null,
   flowScreen: null,
   checked: {},
   photoTaken: false,
+  orders: [],
+  bagItems: [],
+  ordersLoading: false,
+  ordersError: '',
 
   obName: '',
   obEmail: '',
@@ -138,13 +159,14 @@ export const initialState: RiderState = {
   onboarded: false,
   locStage: 'idle',
 
-  epName: 'Arjun Mehta',
-  epEmail: 'arjun.m@selorg.in',
-  epVehicle: 'KA 01 AB 1234',
+  epName: '',
+  epEmail: '',
+  epVehicle: '',
+  epHubId: null,
 
   prev: 'profile',
 
-  floatingCash: DEFAULT_FLOAT_CASH,
+  floatingCash: 0,
   extraTxns: [],
   depositStage: null,
   depositAmt: '',
@@ -155,7 +177,7 @@ export const initialState: RiderState = {
   payMethod: 'upi',
 
   contactVia: null,
-  chat: [{me: false, text: SUPPORT_GREETING}],
+  chat: [],
   chatInput: '',
 
   cancelStage: null,
@@ -163,10 +185,12 @@ export const initialState: RiderState = {
   cancelNote: '',
 
   toggles: {push: true, location: true, sound: true},
-  language: 'English',
+  language: 'en',
   langOpen: false,
 
-  vehicleType: 'auto',
+  vehicleType: 'bike',
+  bulkBatchId: '',
+  bulkOrders: [],
   bulkBatchStatus: 'assigned',
   bulkLoaded: {},
   bulkStatuses: {},

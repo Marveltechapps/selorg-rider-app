@@ -213,3 +213,26 @@ export const SendIcon = ({size = 18, color = colors.white}: IconProps) => (
     <Path d="M4 12 20 4l-4 16-4-7-8-1Z" fill={color} />
   </Svg>
 );
+
+export const PhoneIcon = ({size = 16, color = colors.primary}: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M7.2 3.8h2.6l1.2 3.1-1.6 1.1a12.4 12.4 0 0 0 5.6 5.6l1.1-1.6 3.1 1.2v2.6c0 .7-.6 1.4-1.3 1.5-7.2.9-13.3-5.2-12.4-12.4.1-.7.8-1.3 1.7-1.5Z"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const ChatIcon = ({size = 16, color = colors.primary}: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7A2.5 2.5 0 0 1 16.5 16H10l-4 3.2V16H7.5A2.5 2.5 0 0 1 5 13.5v-7Z"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+    />
+  </Svg>
+);

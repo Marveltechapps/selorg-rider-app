@@ -1,10 +1,13 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../types/navigation';
-import {navigationRef} from './navigationRef';
+import {navigationRef, resetTo} from './navigationRef';
 import {BottomTabNavigator} from './BottomTabNavigator';
 import {GlobalSheets} from '../components/bottomSheets';
+import {useRider} from '../store/RiderContext';
+import {colors} from '../theme';
 
 import {AuthLandingScreen} from '../screens/auth/AuthLandingScreen';
 import {LoginScreen} from '../screens/auth/LoginScreen';
@@ -14,6 +17,7 @@ import {AcceptScreen} from '../screens/delivery/AcceptScreen';
 import {TravelScreen} from '../screens/delivery/TravelScreen';
 import {BagScreen} from '../screens/delivery/BagScreen';
 import {NavScreen} from '../screens/delivery/NavScreen';
+import {OrderChatScreen} from '../screens/delivery/OrderChatScreen';
 import {PhotoScreen} from '../screens/delivery/PhotoScreen';
 import {CompleteScreen} from '../screens/delivery/CompleteScreen';
 
@@ -40,6 +44,8 @@ import {RejectedScreen} from '../screens/onboarding/RejectedScreen';
 import {DocsScreen} from '../screens/profile/DocsScreen';
 import {ShiftsScreen} from '../screens/profile/ShiftsScreen';
 import {FloatCashScreen} from '../screens/profile/FloatCashScreen';
+import {WalletScreen} from '../screens/profile/WalletScreen';
+import {NotificationsScreen} from '../screens/profile/NotificationsScreen';
 import {SupportScreen} from '../screens/profile/SupportScreen';
 import {SettingsScreen} from '../screens/profile/SettingsScreen';
 import {PrivacyScreen} from '../screens/profile/PrivacyScreen';
@@ -48,6 +54,30 @@ import {TermsScreen} from '../screens/profile/TermsScreen';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
+  const {state} = useRider();
+  const restored = useRef(false);
+
+  useEffect(() => {
+    if (!state.sessionReady || restored.current) {
+      return;
+    }
+    if (!state.isAuthenticated) {
+      restored.current = true;
+      return;
+    }
+    restored.current = true;
+    // Pending/under-review skips the review screen and opens Home (Main)
+    const route =
+      state.accountStatus === 'approved' || state.accountStatus === 'pending'
+        ? 'Main'
+        : 'ObWelcome';
+    // Wait a tick so NavigationContainer is ready
+    const t = setTimeout(() => resetTo(route), 0);
+    return () => clearTimeout(t);
+  }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
+
+  // Keep NavigationContainer mounted under the splash. Unmounting it whenever
+  // sessionReady flips remounts Auth/Login and feels like a page reload.
   return (
     <>
       <NavigationContainer ref={navigationRef}>
@@ -64,6 +94,7 @@ export function RootNavigator() {
           <Stack.Screen name="Travel" component={TravelScreen} />
           <Stack.Screen name="Bag" component={BagScreen} />
           <Stack.Screen name="Nav" component={NavScreen} />
+          <Stack.Screen name="OrderChat" component={OrderChatScreen} />
           <Stack.Screen name="Photo" component={PhotoScreen} />
           <Stack.Screen name="Complete" component={CompleteScreen} />
 
@@ -96,13 +127,30 @@ export function RootNavigator() {
           <Stack.Screen name="Docs" component={DocsScreen} />
           <Stack.Screen name="Shifts" component={ShiftsScreen} />
           <Stack.Screen name="FloatCash" component={FloatCashScreen} />
+          <Stack.Screen name="Wallet" component={WalletScreen} />
+          <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="Support" component={SupportScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="Privacy" component={PrivacyScreen} />
           <Stack.Screen name="Terms" component={TermsScreen} />
         </Stack.Navigator>
       </NavigationContainer>
+      {!state.sessionReady && (
+        <View style={styles.splash} pointerEvents="auto">
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
+      )}
       <GlobalSheets />
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  splash: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.screen,
+    zIndex: 100,
+  },
+});

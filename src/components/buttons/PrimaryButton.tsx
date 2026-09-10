@@ -1,5 +1,11 @@
 import React from 'react';
-import {Pressable, StyleProp, StyleSheet, ViewStyle} from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  ViewStyle,
+} from 'react-native';
 import {AppText} from '../common/AppText';
 import {colors, glow, radius} from '../../theme';
 
@@ -9,6 +15,7 @@ interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  loading?: boolean;
   variant?: Variant;
   /** override height (design uses 56 default, 52 in sheets) */
   height?: number;
@@ -33,47 +40,55 @@ export function PrimaryButton({
   label,
   onPress,
   disabled = false,
+  loading = false,
   variant = 'green',
   height = 56,
   borderRadius = radius.pill,
   style,
 }: PrimaryButtonProps) {
-  const isDisabled = disabled;
+  const blocked = disabled || loading;
+  const showAsDisabled = disabled && !loading;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{disabled: isDisabled}}
-      disabled={isDisabled}
+      accessibilityState={{disabled: blocked}}
+      disabled={blocked}
       onPress={onPress}
       style={({pressed}) => [
         styles.base,
         {
           height,
           borderRadius,
-          backgroundColor: isDisabled
+          backgroundColor: showAsDisabled
             ? variant === 'white'
               ? '#E9EEE9'
               : colors.primaryDisabled
             : bg[variant],
-          opacity: pressed && !isDisabled ? 0.9 : 1,
+          opacity: pressed && !blocked ? 0.9 : 1,
         },
-        !isDisabled && variant !== 'white'
+        !showAsDisabled && !loading && variant !== 'white'
           ? glow(variant === 'purple' ? colors.bulk : colors.primary)
           : null,
         style,
       ]}>
-      <AppText
-        style={[
-          styles.label,
-          {
-            color:
-              isDisabled && variant === 'white'
-                ? colors.textFaint
-                : fg[variant],
-          },
-        ]}>
-        {label}
-      </AppText>
+      {loading ? (
+        <ActivityIndicator
+          color={variant === 'white' ? colors.primary : colors.white}
+        />
+      ) : (
+        <AppText
+          style={[
+            styles.label,
+            {
+              color:
+                showAsDisabled && variant === 'white'
+                  ? colors.textFaint
+                  : fg[variant],
+            },
+          ]}>
+          {label}
+        </AppText>
+      )}
     </Pressable>
   );
 }

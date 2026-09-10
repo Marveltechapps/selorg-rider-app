@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   Animated,
   Image,
@@ -20,6 +20,8 @@ import {Banner} from '../../components/feedback/Banner';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
+import {useAppConfig} from '../../hooks/useAppConfig';
+import {authTargetError} from '../../utils/validation';
 import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
 
 const logo = require('../../assets/images/selorg-logo.png');
@@ -34,10 +36,14 @@ export function LoginScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const enter = useScreenEnter();
+  const cfg = useAppConfig();
+  const [sendError, setSendError] = useState('');
 
-  const isEmail = state.loginMethod === 'email';
-  const emailValid = /.+@.+\..+/.test(state.email);
-  const canSend = isEmail ? emailValid : state.phone.length === 10;
+  const methods = cfg.emailLoginEnabled
+    ? METHODS
+    : METHODS.filter(m => m.id !== 'email');
+  const isEmail = state.loginMethod === 'email' && cfg.emailLoginEnabled;
+  const fieldError = authTargetError(state.loginMethod, state.email, state.phone);
 
   const title =
     state.authIntent === 'signup'
@@ -54,12 +60,38 @@ export function LoginScreen() {
     ? 'WhatsApp Number'
     : 'Mobile Number';
   const hint = state.loginNotFound
-    ? "We couldn't find an account for this number. Try Create Account instead."
+    ? isEmail
+      ? "We couldn't find an account for this email. Try Create Account instead."
+      : "We couldn't find an account for this number. Try Create Account instead."
     : isEmail
-    ? 'Use any email for this demo.'
-    : 'We’ll send a one-time code. Try 9000000000 to see the wrong-OTP flow.';
+    ? 'Enter the email linked to your rider account.'
+    : "We'll send a one-time code to this number.";
   const sendLabel =
     state.loginMethod === 'whatsapp' ? 'Send code on WhatsApp' : 'Send OTP';
+
+  useEffect(() => {
+    if (!cfg.emailLoginEnabled && state.loginMethod === 'email') {
+      actions.setLoginMethod('mobile');
+    }
+  }, [actions, cfg.emailLoginEnabled, state.loginMethod]);
+
+  const onSend = async () => {
+    if (state.authBusy) {
+      return;
+    }
+    if (fieldError) {
+      setSendError(fieldError);
+      return;
+    }
+    setSendError('');
+    const result = await actions.sendOtp();
+    if (!result.ok) {
+      setSendError(result.error || 'Unable to send OTP. Please try again.');
+      return;
+    }
+    actions.resetOtp();
+    nav.navigate('Otp');
+  };
 
   return (
     <GradientView
@@ -95,7 +127,7 @@ export function LoginScreen() {
 
                 <AppText style={styles.label}>Choose login method</AppText>
                 <SegmentedControl
-                  options={METHODS}
+                  options={methods}
                   value={state.loginMethod}
                   onChange={id => actions.setLoginMethod(id as never)}
                 />
@@ -123,11 +155,20 @@ export function LoginScreen() {
                 )}
 
                 <Banner tone="info" icon="ⓘ" text={hint} style={styles.hint} />
+                {!!sendError && (
+                  <Banner
+                    tone="danger"
+                    icon="⚠"
+                    text={sendError}
+                    style={styles.hint}
+                  />
+                )}
 
                 <PrimaryButton
-                  label={sendLabel}
-                  onPress={() => canSend && nav.navigate('Otp')}
-                  disabled={!canSend}
+                  label={state.authBusy ? 'Sending…' : sendLabel}
+                  onPress={onSend}
+                  disabled={!!fieldError}
+                  loading={state.authBusy}
                   height={52}
                   style={styles.send}
                 />

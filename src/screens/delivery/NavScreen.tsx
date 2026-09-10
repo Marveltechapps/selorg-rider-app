@@ -1,24 +1,111 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
-import {MapPlaceholder} from '../../components/feedback/MapPlaceholder';
+import {ChatIcon, PhoneIcon} from '../../components/common/Icons';
+import {LiveMap} from '../../components/feedback/LiveMap';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
+import {orderApi} from '../../services/api/orderApi';
+import {applyDetailCoords, deliverDestination} from '../../utils/mapCoords';
+import {openDialer} from '../../utils/phone';
 import {colors} from '../../theme';
+import type {LatLng} from 'react-native-maps';
+
+function toLatLng(
+  point?: {latitude: number; longitude: number} | null,
+): LatLng | null {
+  if (
+    !point ||
+    !Number.isFinite(point.latitude) ||
+    !Number.isFinite(point.longitude)
+  ) {
+    return null;
+  }
+  return {latitude: point.latitude, longitude: point.longitude};
+}
 
 export function NavScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const [destination, setDestination] = useState<LatLng | null>(
+    toLatLng(a?.deliverCoords),
+  );
+  const [routeLabel, setRouteLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDestination(toLatLng(a?.deliverCoords));
+    if (!a?.id) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const detail = await orderApi.getOrderDetail(a.id);
+      if (cancelled || !detail.ok || !detail.data) {
+        return;
+      }
+      const enriched = applyDetailCoords(a, detail.data);
+      const drop = deliverDestination(enriched, detail.data);
+      if (drop) {
+        setDestination(drop);
+      }
+      const delivery = detail.data.delivery;
+      const deliverLabel =
+        (delivery && typeof delivery === 'object' && delivery.address) ||
+        detail.data.deliver ||
+        enriched.deliver ||
+        a.deliver;
+      actions.patch({
+        orders: state.orders.map(o =>
+          o.id === a.id
+            ? {
+                ...o,
+                ...enriched,
+                ...(deliverLabel ? {deliver: deliverLabel} : {}),
+              }
+            : o,
+        ),
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally depend on order id only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a?.id]);
+
+  if (!a) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
+        <View style={[styles.flex, styles.empty]}>
+          <AppText style={styles.emptyText}>No active order</AppText>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const etaText =
+    routeLabel ||
+    (a.time ? `${a.distance} · ${a.time}` : a.distance || '—');
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.flex}>
-        <MapPlaceholder direction="toCustomer" accent={colors.primary}>
+        <LiveMap
+          fill
+          animateBike
+          direction="toCustomer"
+          accent={colors.primary}
+          destination={destination}
+          onRouteInfo={info => {
+            if (info?.distanceText && info?.durationText) {
+              setRouteLabel(`${info.distanceText} · ${info.durationText}`);
+            }
+          }}>
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
             style={styles.backBtn}>
@@ -33,22 +120,35 @@ export function NavScreen() {
                 <AppText style={styles.floatEmoji}>📍</AppText>
               </View>
               <View style={styles.floatText}>
-                <AppText style={styles.floatTitle}>{a.deliver}</AppText>
-                <AppText style={styles.floatSub}>
-                  {a.distance} · ~9 min to customer
+                <AppText style={styles.floatTitle}>
+                  {a.deliver || 'Delivery address'}
                 </AppText>
+                <AppText style={styles.floatSub}>{etaText}</AppText>
               </View>
             </View>
             <View style={styles.callRow}>
-              <View style={styles.callBtn}>
-                <AppText style={styles.callBtnText}>📞 Call</AppText>
-              </View>
-              <View style={styles.callBtn}>
-                <AppText style={styles.callBtnText}>💬 Chat</AppText>
-              </View>
+              <Pressable
+                onPress={() => {
+                  void openDialer(a.customerPhone);
+                }}
+                style={styles.callBtn}>
+                <PhoneIcon size={15} color={colors.primary} />
+                <AppText style={styles.callBtnText}>Call</AppText>
+              </Pressable>
+              <Pressable
+                onPress={() =>
+                  nav.navigate('OrderChat', {
+                    orderId: a.id,
+                    customerName: a.customerName,
+                  })
+                }
+                style={styles.callBtn}>
+                <ChatIcon size={15} color={colors.primary} />
+                <AppText style={styles.callBtnText}>Chat</AppText>
+              </Pressable>
             </View>
           </View>
-        </MapPlaceholder>
+        </LiveMap>
 
         <View style={styles.footer}>
           <PrimaryButton
@@ -74,6 +174,8 @@ export function NavScreen() {
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.white},
   flex: {flex: 1},
+  empty: {alignItems: 'center', justifyContent: 'center'},
+  emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
   backBtn: {
     position: 'absolute',
     top: 14,
@@ -136,6 +238,8 @@ const styles = StyleSheet.create({
     borderColor: colors.neutralTile,
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
   },
   callBtnText: {fontWeight: '700', fontSize: 13, color: colors.primary},
   footer: {
