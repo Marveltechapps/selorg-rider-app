@@ -34,8 +34,10 @@ class RiderSocketService {
     }
     this.disconnect();
 
+    // Connects to the main Socket.IO server (default `/socket.io` path). The
+    // backend authenticates via the JWT in `auth.token` and puts pickers into
+    // a `rider:{userId}` room automatically.
     this.socket = io(socketOrigin(), {
-      path: '/picker-socket.io',
       transports: ['websocket', 'polling'],
       auth: {token: authToken, hubKey: hubKey || undefined},
       autoConnect: true,
@@ -58,6 +60,7 @@ class RiderSocketService {
       this.listeners.get(event)?.forEach(cb => cb(payload));
     };
     [
+      // Legacy hub-dispatch events (kept for backward compat).
       'order:ready_for_dispatch',
       'order.handed_over',
       'order.hhd_scanned',
@@ -65,6 +68,9 @@ class RiderSocketService {
       'order.rider_accepted',
       'order.out_for_delivery',
       'realtime:ready',
+      // New unified realtime events emitted by services/realtime.service.ts.
+      'order:assigned',
+      'order:status',
     ].forEach(event => this.socket?.on(event, fan(event)));
   }
 
