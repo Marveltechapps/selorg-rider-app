@@ -2,30 +2,28 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
+import {ContentColumn} from '../../components/common/ContentColumn';
 import {
   BoxIcon,
-  CalendarIcon,
   ClockMiniIcon,
   BoxSmallIcon,
   ClockSmallIcon,
   CalendarSmallIcon,
 } from '../../components/common/Icons';
 import {StatCard} from '../../components/cards/StatCard';
-import {Card} from '../../components/cards/Card';
 import {GradientView} from '../../components/common/GradientView';
 import {ProgressBar} from '../../components/feedback/ProgressBar';
 import {ToggleSwitch} from '../../components/inputs/ToggleSwitch';
 import {EmptyState} from '../../components/feedback/EmptyState';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {activeShiftLabel, selectBulk} from '../../store/selectors';
+import {activeOrder, activeShiftLabel, onlineDurationLabel, selectBulk} from '../../store/selectors';
 import {profileApi} from '../../services/api/profileApi';
 import {riderApi} from '../../services/api/riderApi';
 import {normalizeVehicleType} from '../../constants/vehicles';
-import {environment} from '../../config/environment';
-import {dummyOrdersForHub} from '../../mock/orders';
 import type {DashboardTodayDto, IncentiveTodayDto} from '../../types/api';
 import {colors, radius, shadow} from '../../theme';
+import {MIN_TOUCH} from '../../theme/layout';
 
 function firstName(full: string): string {
   const n = full.trim().split(/\s+/)[0];
@@ -51,10 +49,53 @@ export function HomeScreen() {
   const {state, actions} = useRider();
   const bulk = selectBulk(state);
   const isBulk = bulk.deliveryMode === 'bulk';
+  const current = activeOrder(state);
+  const hasActiveDelivery =
+    !!current &&
+    (current.riderStage === 'accepted' ||
+      current.riderStage === 'picked_up' ||
+      current.assignedToMe);
   const [dashboard, setDashboard] = useState<DashboardTodayDto | null>(null);
   const [incentive, setIncentive] = useState<IncentiveTodayDto | null>(null);
   const [homeError, setHomeError] = useState('');
   const [homeLoading, setHomeLoading] = useState(true);
+  const [onlineBusy, setOnlineBusy] = useState(false);
+  const [onlineError, setOnlineError] = useState('');
+
+  const onOnlineToggle = async () => {
+    if (onlineBusy) {
+      return;
+    }
+    if (!state.isOnline) {
+      setOnlineError('');
+      // Prefer shiftless 24h online. Open shift sheet only when booked slots exist.
+      setOnlineBusy(true);
+      const result = await actions.goOnline();
+      setOnlineBusy(false);
+      if (result.ok) {
+        return;
+      }
+      if (result.appCode === 'HUB_REQUIRED') {
+        setOnlineError(result.error || 'Select a hub before going online.');
+        nav.navigate('ObHub');
+        return;
+      }
+      // Fall back to shift picker if backend still requires a booked slot.
+      if (result.appCode === 'ASSIGNMENT_NOT_FOUND' || state.shifts.length > 0) {
+        actions.openShiftSheet();
+        return;
+      }
+      setOnlineError(result.error || 'Could not go online. Try again.');
+      return;
+    }
+    setOnlineBusy(true);
+    setOnlineError('');
+    const result = await actions.goOffline();
+    setOnlineBusy(false);
+    if (!result.ok) {
+      setOnlineError(result.error || 'Could not go offline. Try again.');
+    }
+  };
 
   const loadHome = useCallback(async () => {
     setHomeLoading(true);
@@ -67,29 +108,9 @@ export function HomeScreen() {
         riderApi.getIncentiveToday(),
       ]);
       if (dashRes.ok && dashRes.data) {
-        const dash = {...dashRes.data};
-        if (environment.useMockData) {
-          const hubId = profileRes.ok
-            ? profileRes.data?.hub?.id
-            : undefined;
-          dash.availableOrdersCount = dummyOrdersForHub(
-            hubId || state.epHubId || state.obHub,
-          ).length;
-        }
-        setDashboard(dash);
+        setDashboard(dashRes.data);
       } else if (!dashRes.ok) {
         setHomeError(dashRes.error || 'Could not load dashboard');
-        if (environment.useMockData) {
-          const hubId = profileRes.ok
-            ? profileRes.data?.hub?.id
-            : undefined;
-          setDashboard({
-            date: new Date().toISOString().slice(0, 10),
-            availableOrdersCount: dummyOrdersForHub(
-              hubId || state.epHubId || state.obHub,
-            ).length,
-          });
-        }
       }
       if (incentiveRes.ok && incentiveRes.data) {
         setIncentive(incentiveRes.data);
@@ -111,6 +132,20 @@ export function HomeScreen() {
         }
         if (profileRes.data.hub?.id) {
           patch.epHubId = profileRes.data.hub.id;
+          patch.epHubName = profileRes.data.hub.name || profileRes.data.hub.id;
+        }
+        if (typeof profileRes.data.isOnline === 'boolean') {
+          patch.isOnline = profileRes.data.isOnline;
+        } else if (typeof dashRes.data?.isOnline === 'boolean') {
+          patch.isOnline = dashRes.data.isOnline;
+        }
+        if (profileRes.data.onlineSince) {
+          patch.onlineSince = profileRes.data.onlineSince;
+        } else if (patch.isOnline === false) {
+          patch.onlineSince = null;
+        }
+        if (dashRes.data?.activeShift?.timeDisplay) {
+          // keep chip informative when shift mode
         }
       }
       actions.patch(patch);
@@ -139,21 +174,36 @@ export function HomeScreen() {
 
   return (
     <Screen contentContainerStyle={styles.body}>
+      <ContentColumn style={styles.column}>
       {/* header row */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <AppText style={styles.welcome}>Welcome back,</AppText>
-          <AppText style={styles.name}>{firstName(state.epName)}</AppText>
+          <AppText style={styles.name} numberOfLines={1}>
+            {firstName(state.epName)}
+          </AppText>
           <View style={styles.shiftChip}>
             <ClockMiniIcon />
-            <AppText style={styles.shiftChipText}>
-              {activeShiftLabel(state)}
+            <AppText style={styles.shiftChipText} numberOfLines={1}>
+              {state.epHubName || state.epHubId
+                ? `${state.epHubName || state.epHubId}`
+                : activeShiftLabel(state)}
             </AppText>
           </View>
+          {state.isOnline && !!onlineDurationLabel(state.onlineSince) && (
+            <AppText style={styles.onlineDuration}>
+              {onlineDurationLabel(state.onlineSince)}
+            </AppText>
+          )}
+          {!state.epHubId && (
+            <Pressable onPress={() => nav.navigate('ObHub')}>
+              <AppText style={styles.link}>Select hub ›</AppText>
+            </Pressable>
+          )}
           {isBulk && (
             <View style={styles.bulkChip}>
               <AppText style={styles.bulkChipIcon}>🚐</AppText>
-              <AppText style={styles.bulkChipText}>
+              <AppText style={styles.bulkChipText} numberOfLines={1}>
                 {bulk.vehicleLabel} · {bulk.vehicleNo} · BULK DELIVERY
               </AppText>
             </View>
@@ -169,19 +219,34 @@ export function HomeScreen() {
           <ToggleSwitch
             size="lg"
             value={state.isOnline}
-            onToggle={
-              state.isOnline ? actions.goOffline : actions.openShiftSheet
-            }
+            onToggle={() => {
+              void onOnlineToggle();
+            }}
           />
           <AppText
             style={[
               styles.onlineLabel,
               {color: state.isOnline ? colors.primary : colors.textFaint},
             ]}>
-            {state.isOnline ? 'Online' : 'Offline'}
+            {onlineBusy
+              ? 'Updating…'
+              : state.isOnline
+                ? 'Online'
+                : 'Offline'}
           </AppText>
         </View>
       </View>
+      {!!onlineError && (
+        <Pressable
+          onPress={() => {
+            void onOnlineToggle();
+          }}
+          style={styles.onlineErrorWrap}>
+          <AppText style={styles.onlineError}>
+            {onlineError} · Retry
+          </AppText>
+        </Pressable>
+      )}
 
       {/* performance */}
       <View style={styles.section}>
@@ -305,6 +370,33 @@ export function HomeScreen() {
         </GradientView>
       )}
 
+      {hasActiveDelivery && current && (
+        <Pressable
+          onPress={() => {
+            if (current.riderStage === 'picked_up') {
+              nav.navigate('Nav');
+            } else if (current.riderStage === 'accepted') {
+              nav.navigate('Travel');
+            } else {
+              nav.navigate('Accept');
+            }
+          }}
+          style={styles.activeOrderCard}>
+          <AppText style={styles.activeOrderEyebrow}>Active delivery</AppText>
+          <AppText style={styles.activeOrderTitle} numberOfLines={1}>
+            {current.num || 'Order'} · ₹{current.payout}
+          </AppText>
+          <AppText style={styles.activeOrderSub} numberOfLines={2}>
+            {[current.pickup, current.deliver].filter(Boolean).join(' → ') ||
+              'Continue delivery'}
+          </AppText>
+          <AppText style={styles.activeOrderMeta}>
+            {[current.distance, current.time].filter(Boolean).join(' · ') ||
+              'Open order'}
+          </AppText>
+        </Pressable>
+      )}
+
       {state.isOnline && !isBulk && availableCount > 0 && (
         <Pressable
           onPress={() => nav.navigate('Main', {screen: 'Orders'})}
@@ -336,30 +428,7 @@ export function HomeScreen() {
           }
         />
       )}
-
-      {/* book slots */}
-      <Card
-        onPress={() => {
-          actions.setPrev('home');
-          nav.navigate('Shifts');
-        }}
-        padded={false}
-        style={styles.bookRow}>
-        <View style={styles.bookInner}>
-          <View style={styles.bookLeft}>
-            <View style={styles.bookIconTile}>
-              <CalendarIcon />
-            </View>
-            <View>
-              <AppText style={styles.bookTitle}>Book More Slots</AppText>
-              <AppText style={styles.bookSub}>
-                Schedule your upcoming shifts
-              </AppText>
-            </View>
-          </View>
-          <AppText style={styles.chevGrey}>›</AppText>
-        </View>
-      </Card>
+      </ContentColumn>
     </Screen>
   );
 }
@@ -374,13 +443,15 @@ function BulkStat({value, label}: {value: number; label: string}) {
 }
 
 const styles = StyleSheet.create({
-  body: {padding: 16, paddingBottom: 24, gap: 20},
+  body: {padding: 16, paddingBottom: 24},
+  column: {gap: 20},
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 12,
   },
-  headerLeft: {flexShrink: 1},
+  headerLeft: {flex: 1, minWidth: 0, flexShrink: 1},
   welcome: {fontWeight: '400', fontSize: 12, color: colors.slate},
   name: {
     fontWeight: '800',
@@ -388,12 +459,53 @@ const styles = StyleSheet.create({
     color: colors.ink,
     letterSpacing: -0.4,
     marginTop: 2,
+    minWidth: 0,
+  },
+  onlineDuration: {
+    fontWeight: '500',
+    fontSize: 11,
+    color: colors.primary,
+    marginTop: 4,
+  },
+  activeOrderCard: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    ...shadow,
+  },
+  activeOrderEyebrow: {
+    fontWeight: '600',
+    fontSize: 11,
+    color: colors.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  activeOrderTitle: {
+    fontWeight: '800',
+    fontSize: 16,
+    color: colors.ink,
+    marginTop: 4,
+  },
+  activeOrderSub: {
+    fontWeight: '400',
+    fontSize: 13,
+    color: colors.textMuted,
+    marginTop: 4,
+  },
+  activeOrderMeta: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: colors.slate,
+    marginTop: 8,
   },
   shiftChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
@@ -403,12 +515,19 @@ const styles = StyleSheet.create({
     marginTop: 8,
     ...shadow('sm'),
   },
-  shiftChipText: {fontWeight: '700', fontSize: 12, color: colors.textSecondary},
+  shiftChipText: {
+    fontWeight: '700',
+    fontSize: 12,
+    color: colors.textSecondary,
+    minWidth: 0,
+    flexShrink: 1,
+  },
   bulkChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     backgroundColor: colors.bulkTint,
     borderWidth: 1,
     borderColor: colors.bulkBorder,
@@ -418,12 +537,18 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   bulkChipIcon: {fontSize: 11},
-  bulkChipText: {fontWeight: '700', fontSize: 11, color: colors.bulk},
-  toggleCol: {alignItems: 'center', gap: 5},
+  bulkChipText: {
+    fontWeight: '700',
+    fontSize: 11,
+    color: colors.bulk,
+    minWidth: 0,
+    flexShrink: 1,
+  },
+  toggleCol: {alignItems: 'center', gap: 5, flexShrink: 0},
   bellBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: 12,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
@@ -433,17 +558,31 @@ const styles = StyleSheet.create({
   },
   bellGlyph: {fontSize: 14},
   onlineLabel: {fontWeight: '700', fontSize: 10},
+  onlineErrorWrap: {marginHorizontal: 16, marginTop: 8},
+  onlineError: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: colors.danger,
+    textAlign: 'center',
+  },
 
   section: {gap: 12},
   sectionHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
-  sectionTitle: {fontWeight: '700', fontSize: 15, color: colors.ink},
+  sectionTitle: {
+    fontWeight: '700',
+    fontSize: 15,
+    color: colors.ink,
+    flex: 1,
+    minWidth: 0,
+  },
   link: {fontWeight: '600', fontSize: 12, color: colors.primary},
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 11},
-  gridItem: {width: '47.6%'},
+  gridItem: {flexGrow: 1, flexBasis: '48%', minWidth: 140},
   rupeeIcon: {fontWeight: '800', fontSize: 15, color: colors.primary},
 
   incentive: {borderRadius: radius.lg, padding: 20, ...shadow('lg')},
@@ -564,24 +703,4 @@ const styles = StyleSheet.create({
   newOrdersTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   newOrdersSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
   chev: {fontWeight: '700', fontSize: 20, color: colors.primary},
-  chevGrey: {fontWeight: '700', fontSize: 18, color: colors.textFaint},
-
-  bookRow: {},
-  bookInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-  },
-  bookLeft: {flexDirection: 'row', alignItems: 'center', gap: 14},
-  bookIconTile: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: colors.neutralTile,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bookTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
-  bookSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
 });

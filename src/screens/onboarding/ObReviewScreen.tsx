@@ -8,6 +8,13 @@ import {useRider} from '../../store/RiderContext';
 import {obDocsCount, phoneMasked} from '../../store/selectors';
 import {profileApi} from '../../services/api';
 import {DOC_LIST, HUBS, VEHICLES} from '../../mock';
+import {
+  emailError,
+  nameError,
+  normalizeEmail,
+  normalizeVehicleReg,
+  vehicleRegError,
+} from '../../utils/validation';
 import {colors, radius} from '../../theme';
 
 export function ObReviewScreen() {
@@ -19,6 +26,12 @@ export function ObReviewScreen() {
     HUBS.find(h => h.id === state.obHub)?.name || state.obHub || '—';
   const docsUploaded = obDocsCount(state);
   const docsComplete = docsUploaded === DOC_LIST.length;
+
+  const nameMsg = nameError(state.obName);
+  const emailMsg = emailError(state.obEmail);
+  const regMsg = vehicleRegError(state.obVehicleNo);
+  const profileReady =
+    !nameMsg && !emailMsg && !!state.obVehicle && !regMsg && !!state.obHub;
 
   const rows = [
     ['Name', state.obName || '—'],
@@ -34,28 +47,36 @@ export function ObReviewScreen() {
   ];
 
   const onSubmit = async () => {
+    if (submitting) {
+      return;
+    }
     setSubmitting(true);
     setError('');
 
-    if (
-      !state.obName.trim() ||
-      !state.obEmail.trim() ||
-      !state.obVehicle ||
-      !state.obVehicleNo.trim() ||
-      !state.obHub
-    ) {
+    if (!docsComplete) {
+      setError('Upload all required documents before submitting.');
+      setSubmitting(false);
+      return;
+    }
+    if (nameMsg || emailMsg || regMsg || !state.obVehicle || !state.obHub) {
       setError(
-        'Name, email, vehicle, and hub must be filled again before submit.',
+        nameMsg ||
+          emailMsg ||
+          regMsg ||
+          (!state.obVehicle ? 'Select a vehicle type.' : null) ||
+          (!state.obHub ? 'Select a hub.' : null) ||
+          'Complete all onboarding details before submit.',
       );
       setSubmitting(false);
       return;
     }
 
+    const reg = normalizeVehicleReg(state.obVehicleNo);
     const profileResult = await profileApi.updateProfile({
       name: state.obName.trim(),
-      email: state.obEmail.trim(),
+      email: normalizeEmail(state.obEmail),
       vehicleType: state.obVehicle,
-      vehicleRegistrationNumber: state.obVehicleNo.trim(),
+      vehicleRegistrationNumber: reg,
       hubId: state.obHub,
     });
     if (!profileResult.ok) {
@@ -116,7 +137,7 @@ export function ObReviewScreen() {
         <PrimaryButton
           label={submitting ? 'Submitting…' : 'Submit Application'}
           onPress={() => void onSubmit()}
-          disabled={submitting || !docsComplete}
+          disabled={submitting || !docsComplete || !profileReady}
         />
       </View>
     </SafeAreaView>

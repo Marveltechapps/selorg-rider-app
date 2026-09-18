@@ -3,21 +3,27 @@ import {Animated, Image, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {GradientView} from '../../components/common/GradientView';
 import {AppText} from '../../components/common/AppText';
+import {ContentColumn} from '../../components/common/ContentColumn';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
 import {OB_STEPS} from '../../mock';
 import {colors, shadow} from '../../theme';
+import {useLayout} from '../../theme/layout';
 
 const logo = require('../../assets/images/selorg-logo.png');
 
 export function ObWelcomeScreen() {
   const nav = useAppNavigation();
   const enter = useScreenEnter();
+  const layout = useLayout();
+  const logoSize = Math.round(
+    Math.min(132, Math.max(96, layout.shortest * 0.28)),
+  );
 
   return (
     <GradientView
-      colors={['#ffffff', '#F1F7F1']}
+      colors={['#FFFFFF', '#FFFFFF']}
       angle={180}
       style={styles.fill}>
       <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
@@ -25,34 +31,46 @@ export function ObWelcomeScreen() {
           contentContainerStyle={styles.body}
           showsVerticalScrollIndicator={false}>
           <Animated.View style={[styles.inner, enter]}>
-            <View style={styles.top}>
-              <View style={styles.logoTile}>
-                <Image source={logo} style={styles.logo} resizeMode="cover" />
-              </View>
-              <AppText style={styles.title}>
-                Let's get you{'\n'}on the road 🛵
-              </AppText>
-              <AppText style={styles.copy}>
-                Complete a quick 5-step setup to start earning as a Selorg
-                delivery partner. Takes about 8 minutes.
-              </AppText>
-              <View style={styles.steps}>
-                {OB_STEPS.map(s => (
-                  <View key={s.n} style={styles.step}>
-                    <View style={styles.stepIcon}>
-                      <AppText style={styles.stepEmoji}>{s.icon}</AppText>
+            <ContentColumn style={styles.column}>
+              <View style={styles.top}>
+                <View
+                  style={[
+                    styles.logoTile,
+                    {
+                      width: logoSize,
+                      height: logoSize,
+                      borderRadius: logoSize * 0.27,
+                    },
+                  ]}>
+                  <Image source={logo} style={styles.logo} resizeMode="cover" />
+                </View>
+                <AppText style={styles.title}>
+                  Let's get you{'\n'}on the road 🛵
+                </AppText>
+                <AppText style={styles.copy}>
+                  Complete a quick 5-step setup to start earning as a Selorg
+                  delivery partner. Takes about 8 minutes.
+                </AppText>
+                <View style={styles.steps}>
+                  {OB_STEPS.map(s => (
+                    <View key={s.n} style={styles.step}>
+                      <View style={styles.stepIcon}>
+                        <AppText style={styles.stepEmoji}>{s.icon}</AppText>
+                      </View>
+                      <AppText style={styles.stepLabel} numberOfLines={1}>
+                        {s.label}
+                      </AppText>
+                      <AppText style={styles.stepN}>{s.n}</AppText>
                     </View>
-                    <AppText style={styles.stepLabel}>{s.label}</AppText>
-                    <AppText style={styles.stepN}>{s.n}</AppText>
-                  </View>
-                ))}
+                  ))}
+                </View>
               </View>
-            </View>
-            <PrimaryButton
-              label="Get Started"
-              onPress={() => nav.navigate('ObPersonal')}
-              style={styles.cta}
-            />
+              <PrimaryButton
+                label="Get Started"
+                onPress={() => nav.navigate('ObPersonal')}
+                style={styles.cta}
+              />
+            </ContentColumn>
           </Animated.View>
         </ScrollView>
       </SafeAreaView>
@@ -63,12 +81,10 @@ export function ObWelcomeScreen() {
 const styles = StyleSheet.create({
   fill: {flex: 1},
   body: {flexGrow: 1, paddingHorizontal: 26, paddingVertical: 32},
-  inner: {flex: 1, justifyContent: 'space-between'},
+  inner: {flex: 1},
+  column: {flexGrow: 1, width: '100%', justifyContent: 'space-between'},
   top: {},
   logoTile: {
-    width: 96,
-    height: 96,
-    borderRadius: 26,
     overflow: 'hidden',
     ...shadow('lg'),
   },
@@ -108,7 +124,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepEmoji: {fontSize: 15},
-  stepLabel: {flex: 1, fontWeight: '600', fontSize: 13, color: colors.ink},
+  stepLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontWeight: '600',
+    fontSize: 13,
+    color: colors.ink,
+  },
   stepN: {fontWeight: '700', fontSize: 12, color: colors.textFaint},
   cta: {marginTop: 24},
 });

@@ -95,11 +95,11 @@ class MapErrorBoundary extends Component<MapBoundaryProps, MapBoundaryState> {
   }
 }
 
-const BANGALORE: Region = {
-  latitude: 12.9716,
-  longitude: 77.5946,
-  latitudeDelta: 0.05,
-  longitudeDelta: 0.05,
+const EMPTY_REGION: Region = {
+  latitude: 0,
+  longitude: 0,
+  latitudeDelta: 40,
+  longitudeDelta: 40,
 };
 
 function isValidCoord(p?: LatLng | null): p is LatLng {
@@ -107,6 +107,7 @@ function isValidCoord(p?: LatLng | null): p is LatLng {
     !!p &&
     Number.isFinite(p.latitude) &&
     Number.isFinite(p.longitude) &&
+    !(p.latitude === 0 && p.longitude === 0) &&
     Math.abs(p.latitude) <= 90 &&
     Math.abs(p.longitude) <= 180
   );
@@ -114,7 +115,7 @@ function isValidCoord(p?: LatLng | null): p is LatLng {
 
 function regionFor(points: LatLng[]): Region {
   if (points.length === 0) {
-    return BANGALORE;
+    return EMPTY_REGION;
   }
   if (points.length === 1) {
     return {

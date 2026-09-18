@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,8 @@ import {AppText} from '../../components/common/AppText';
 import {Checkbox} from '../../components/inputs/Checkbox';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useHardwareBack} from '../../hooks/useHardwareBack';
+import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {
   activeOrder,
@@ -27,6 +29,13 @@ export function BagScreen() {
   const items = state.bagItems;
   const done = checkedCount(state);
   const allDone = allItemsChecked(state);
+
+  useHardwareBack(
+    useCallback(() => {
+      resetTo('Main', {screen: 'Orders'});
+      return true;
+    }, []),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -41,9 +50,29 @@ export function BagScreen() {
       setLoading(true);
       setError('');
       try {
-        const bagItems = await orderApi.getBagItems(state.activeId!);
+        const [bagItems, detail] = await Promise.all([
+          orderApi.getBagItems(state.activeId!),
+          orderApi.getOrderDetail(state.activeId!),
+        ]);
         if (!cancelled) {
           actions.patch({bagItems});
+          if (detail.ok && detail.data) {
+            const d = detail.data;
+            const pickupName =
+              typeof d.pickup === 'string' ? d.pickup : d.pickup?.name;
+            actions.patch({
+              orders: state.orders.map(o =>
+                o.id === state.activeId
+                  ? {
+                      ...o,
+                      ...(d.bagCode ? {bagCode: d.bagCode} : {}),
+                      ...(d.bay ? {bay: d.bay} : {}),
+                      ...(pickupName ? {pickup: pickupName} : {}),
+                    }
+                  : o,
+              ),
+            });
+          }
         }
       } catch {
         if (!cancelled) {
@@ -70,7 +99,7 @@ export function BagScreen() {
       const result = await orderApi.confirmPickup(state.activeId);
       if (result.ok) {
         actions.setFlow('nav');
-        nav.navigate('Nav');
+        nav.replace('Nav');
       } else {
         setError(result.error || 'Could not confirm pickup');
       }
@@ -95,7 +124,7 @@ export function BagScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable
-          onPress={() => nav.navigate('Main', {screen: 'Orders'})}
+          onPress={() => resetTo('Main', {screen: 'Orders'})}
           hitSlop={10}>
           <AppText style={styles.back}>‹</AppText>
         </Pressable>
@@ -113,9 +142,12 @@ export function BagScreen() {
             <AppText style={styles.bagEmoji}>🛍</AppText>
           </View>
           <View style={styles.bagText}>
-            <AppText style={styles.bagTitle}>Bag SG-{a.raw}-A</AppText>
+            <AppText style={styles.bagTitle}>
+              {a.bagCode ? `Bag ${a.bagCode}` : a.bay ? `Rack ${a.bay}` : a.num}
+            </AppText>
             <AppText style={styles.bagSub}>
-              Check each item before confirming
+              {[a.pickup, a.bay].filter(Boolean).join(' · ') ||
+                'Check each item before confirming'}
             </AppText>
           </View>
           <AppText style={styles.count}>

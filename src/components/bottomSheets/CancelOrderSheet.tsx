@@ -13,8 +13,9 @@ import {activeOrder} from '../../store/selectors';
 import {CANCEL_REASONS} from '../../mock';
 import {configApi} from '../../services/api/configApi';
 import {orderApi} from '../../services/api/orderApi';
-import {navigate} from '../../navigation/navigationRef';
+import {resetTo} from '../../navigation/navigationRef';
 import type {CancelReasonId} from '../../types';
+import {NOTE_MAX} from '../../utils/validation';
 import {colors, radius, FONT_FAMILY} from '../../theme';
 
 const CANCEL_LABELS: Record<string, string> = {
@@ -36,7 +37,9 @@ export function CancelOrderSheet() {
   const num = a?.num ?? '—';
   const valid =
     !!state.cancelReason &&
-    (state.cancelReason !== 'other' || state.cancelNote.trim().length > 0);
+    (state.cancelReason !== 'other' ||
+      (state.cancelNote.trim().length > 0 &&
+        state.cancelNote.trim().length <= NOTE_MAX));
   const [reasons, setReasons] = useState<ReasonRow[]>(
     CANCEL_REASONS as ReasonRow[],
   );
@@ -119,13 +122,22 @@ export function CancelOrderSheet() {
           {state.cancelReason === 'other' && (
             <TextInput
               value={state.cancelNote}
-              onChangeText={actions.setCancelNote}
+              onChangeText={v =>
+                actions.setCancelNote(v.slice(0, NOTE_MAX))
+              }
               placeholder="Add a short note for support (required)"
               placeholderTextColor={colors.textFaint}
               multiline
+              maxLength={NOTE_MAX}
               style={styles.note}
             />
           )}
+          {state.cancelReason === 'other' &&
+            state.cancelNote.trim().length === 0 && (
+              <AppText style={styles.cancelError}>
+                A note is required for “Other reason”.
+              </AppText>
+            )}
           {!!cancelError && (
             <AppText style={styles.cancelError}>{cancelError}</AppText>
           )}
@@ -142,9 +154,9 @@ export function CancelOrderSheet() {
               </View>
             ) : (
               <PrimaryButton
-                label="Cancel order"
+                label={cancelling ? 'Cancelling…' : 'Cancel order'}
                 onPress={handleConfirm}
-                disabled={!valid}
+                disabled={!valid || cancelling}
                 height={52}
                 borderRadius={radius.lg}
                 style={[
@@ -178,7 +190,7 @@ export function CancelOrderSheet() {
             label="Back to Orders"
             onPress={() => {
               actions.finishCancel();
-              navigate('Main', {screen: 'Orders'} as never);
+              resetTo('Main', {screen: 'Orders'});
             }}
             height={52}
             borderRadius={radius.lg}

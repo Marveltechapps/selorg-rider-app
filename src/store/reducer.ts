@@ -1,7 +1,6 @@
 import type {RiderState} from './state';
 import {initialState} from './state';
-import {toggleVehicleType} from '../constants/vehicles';
-import {getAppConfig} from '../config/appConfig';
+import {OTP_LENGTH} from '../utils/validation';
 
 export type Action =
   | {type: 'PATCH'; patch: Partial<RiderState>}
@@ -28,7 +27,6 @@ export type Action =
   | {type: 'CONFIRM_BULK_DELIVERY'}
   | {type: 'CONFIRM_BULK_EXCEPTION'}
   | {type: 'RESET_BULK_BATCH'}
-  | {type: 'TOGGLE_VEHICLE_MODE'}
   | {type: 'RESUBMIT_DOCS'};
 
 const clearedFlow = {
@@ -48,7 +46,7 @@ export function reducer(state: RiderState, action: Action): RiderState {
       chars[action.index] = action.digit;
       return {
         ...state,
-        otp: chars.join('').slice(0, getAppConfig().otpLength),
+        otp: chars.join('').slice(0, OTP_LENGTH),
         otpError: '',
       };
     }
@@ -180,14 +178,12 @@ export function reducer(state: RiderState, action: Action): RiderState {
       return {...state, isOnline: false, activeShiftId: null};
 
     case 'START_SHIFT':
-      return state.pickedShiftId
-        ? {
-            ...state,
-            isOnline: true,
-            activeShiftId: state.pickedShiftId,
-            shiftSheetOpen: false,
-          }
-        : state;
+      return {
+        ...state,
+        isOnline: true,
+        activeShiftId: state.pickedShiftId || state.activeShiftId || null,
+        shiftSheetOpen: false,
+      };
 
     case 'TOGGLE_BULK_BAG':
       return {
@@ -266,31 +262,6 @@ export function reducer(state: RiderState, action: Action): RiderState {
         bulkLoaded: {},
         bulkStopPhase: 'toNav',
       };
-
-    case 'TOGGLE_VEHICLE_MODE': {
-      const next = toggleVehicleType(state.vehicleType);
-      return {
-        ...state,
-        vehicleType: next,
-        orders: [],
-        ordersLoading: true,
-        ordersError: '',
-        bulkBatchId: '',
-        bulkOrders: [],
-        bulkBatchStatus: 'assigned',
-        bulkLoaded: {},
-        bulkStatuses: {},
-        bulkStopPhase: 'toNav',
-        bulkSearch: '',
-        bulkFilter: 'all',
-        bulkExceptionOpen: false,
-        bulkExceptionTarget: null,
-        bulkExceptionReason: null,
-        bulkExceptionNote: '',
-        bulkDetailIdx: null,
-        bulkPhotoTaken: false,
-      };
-    }
 
     case 'RESUBMIT_DOCS':
       return {...state, accountStatus: 'none', obDocs: {}};

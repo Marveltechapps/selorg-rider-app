@@ -1,18 +1,26 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {ContentColumn} from '../../components/common/ContentColumn';
 import {ChatIcon, PhoneIcon} from '../../components/common/Icons';
 import {LiveMap} from '../../components/feedback/LiveMap';
+import {
+  MapChromeBack,
+  MapChromePill,
+} from '../../components/headers/MapChrome';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useHardwareBack} from '../../hooks/useHardwareBack';
+import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
 import {applyDetailCoords, deliverDestination} from '../../utils/mapCoords';
 import {openDialer} from '../../utils/phone';
 import {colors} from '../../theme';
+import {MIN_TOUCH} from '../../theme/layout';
 import type {LatLng} from 'react-native-maps';
 
 function toLatLng(
@@ -32,6 +40,13 @@ export function NavScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+
+  useHardwareBack(
+    useCallback(() => {
+      resetTo('Main', {screen: 'Orders'});
+      return true;
+    }, []),
+  );
   const [destination, setDestination] = useState<LatLng | null>(
     toLatLng(a?.deliverCoords),
   );
@@ -88,9 +103,8 @@ export function NavScreen() {
     );
   }
 
-  const etaText =
-    routeLabel ||
-    (a.time ? `${a.distance} · ${a.time}` : a.distance || '—');
+  // Live GPS → customer. Never fall back to hardcoded hub→drop figures.
+  const etaText = routeLabel || (destination ? 'Getting route…' : 'ETA unavailable');
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -102,28 +116,40 @@ export function NavScreen() {
           accent={colors.primary}
           destination={destination}
           onRouteInfo={info => {
-            if (info?.distanceText && info?.durationText) {
+            if (!info) {
+              setRouteLabel('ETA unavailable');
+              return;
+            }
+            if (info.etaUnavailable) {
+              setRouteLabel(
+                info.distanceText
+                  ? `${info.distanceText} · ETA unavailable`
+                  : 'ETA unavailable',
+              );
+              return;
+            }
+            if (info.distanceText && info.durationText) {
               setRouteLabel(`${info.distanceText} · ${info.durationText}`);
             }
           }}>
-          <Pressable
-            onPress={() => nav.navigate('Main', {screen: 'Orders'})}
-            style={styles.backBtn}>
-            <AppText style={styles.backGlyph}>‹</AppText>
-          </Pressable>
-          <View style={styles.statusPill}>
+          <MapChromeBack
+            onPress={() => resetTo('Main', {screen: 'Orders'})}
+          />
+          <MapChromePill style={styles.statusPill}>
             <AppText style={styles.statusPillText}>Out for delivery</AppText>
-          </View>
+          </MapChromePill>
           <View style={styles.floatCard}>
             <View style={styles.floatTop}>
               <View style={styles.floatIcon}>
                 <AppText style={styles.floatEmoji}>📍</AppText>
               </View>
               <View style={styles.floatText}>
-                <AppText style={styles.floatTitle}>
+                <AppText style={styles.floatTitle} numberOfLines={2}>
                   {a.deliver || 'Delivery address'}
                 </AppText>
-                <AppText style={styles.floatSub}>{etaText}</AppText>
+                <AppText style={styles.floatSub} numberOfLines={1}>
+                  {etaText}
+                </AppText>
               </View>
             </View>
             <View style={styles.callRow}>
@@ -150,12 +176,12 @@ export function NavScreen() {
           </View>
         </LiveMap>
 
-        <View style={styles.footer}>
+        <ContentColumn style={styles.footer}>
           <PrimaryButton
             label="I've Reached the Customer"
             onPress={() => {
               actions.setFlow('photo');
-              nav.navigate('Photo');
+              nav.replace('Photo');
             }}
           />
           <OutlineButton
@@ -165,7 +191,7 @@ export function NavScreen() {
             borderRadius={999}
             onPress={actions.openCancel}
           />
-        </View>
+        </ContentColumn>
       </View>
     </SafeAreaView>
   );
@@ -176,29 +202,11 @@ const styles = StyleSheet.create({
   flex: {flex: 1},
   empty: {alignItems: 'center', justifyContent: 'center'},
   emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
-  backBtn: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-    elevation: 4,
-  },
-  backGlyph: {fontWeight: '700', fontSize: 20, color: colors.textSecondary},
   statusPill: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
     backgroundColor: colors.primary,
     borderRadius: 999,
     paddingVertical: 8,
     paddingHorizontal: 14,
-    zIndex: 2,
   },
   statusPillText: {fontWeight: '700', fontSize: 12, color: colors.white},
   floatCard: {
@@ -225,15 +233,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   floatEmoji: {fontSize: 18},
-  floatText: {flex: 1},
+  floatText: {flex: 1, minWidth: 0},
   floatTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   floatSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
-  callRow: {flexDirection: 'row', gap: 10, marginTop: 12},
+  callRow: {flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap'},
   callBtn: {
     flex: 1,
-    height: 42,
+    minWidth: 120,
+    minHeight: MIN_TOUCH,
     borderRadius: 10,
-    backgroundColor: colors.screen,
+    backgroundColor: colors.fieldBg,
     borderWidth: 1,
     borderColor: colors.neutralTile,
     alignItems: 'center',
@@ -248,5 +257,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.divider,
     gap: 10,
+    width: '100%',
   },
 });

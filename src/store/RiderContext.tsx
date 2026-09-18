@@ -20,11 +20,11 @@ import {riderApi} from '../services/api/riderApi';
 import {storageService, STORAGE_KEYS} from '../services/storage/storageService';
 import {resetTo} from '../navigation/navigationRef';
 import {SLOTS} from '../mock';
+import {environment} from '../config/environment';
 import {isSlotBooked} from './selectors';
 import {
   applyRemoteConfig,
   configQueryParams,
-  getAppConfig,
   normalizeLanguage,
 } from '../config/appConfig';
 import {
@@ -43,15 +43,12 @@ import type {
 import type {AuthUserDto} from '../types/api';
 import {reducer} from './reducer';
 import {initialState, RiderState} from './state';
-import {
-  clearedOrderPatch,
-  normalizeVehicleType,
-  toggleVehicleType,
-} from '../constants/vehicles';
+import {normalizeVehicleType} from '../constants/vehicles';
 import {
   authTargetError,
   isValidOtp,
   normalizeEmail,
+  OTP_LENGTH,
 } from '../utils/validation';
 
 type BulkReturn = 'BulkActive' | 'BulkOverview' | 'BulkAllStops';
@@ -62,7 +59,7 @@ function mapAccountStatus(user?: AuthUserDto | null): RiderState['accountStatus'
   }
   const s = (user.status || '').toLowerCase();
   if (s === 'rejected') {
-    return 'none';
+    return 'rejected';
   }
   if (s === 'pending' || s === 'under_review' || !user.onboardingCompleted) {
     return user.onboardingCompleted ? 'pending' : 'none';
@@ -78,9 +75,8 @@ function nextRouteFromScreen(nextScreen?: string, user?: AuthUserDto | null): ke
   if (ns.includes('reject')) {
     return 'Rejected';
   }
-  // Skip under-review / Pending — go straight to Home (Main)
   if (ns.includes('pending') || ns.includes('review')) {
-    return 'Main';
+    return 'Pending';
   }
   if (ns.includes('onboard') || ns.includes('welcome') || ns === 'obwelcome') {
     return 'ObWelcome';
@@ -92,10 +88,12 @@ function nextRouteFromScreen(nextScreen?: string, user?: AuthUserDto | null): ke
   if (status === 'rejected') {
     return 'Rejected';
   }
+  if (status === 'pending' || status === 'under_review') {
+    return 'Pending';
+  }
   if (!user?.onboardingCompleted) {
     return 'ObWelcome';
   }
-  // Pending / under_review accounts land on Home instead of the review screen
   return 'Main';
 }
 
@@ -114,7 +112,8 @@ interface RiderActions {
   resendOtp(): Promise<{ok: boolean; error?: string}>;
   verifyOtp(intentOverride?: 'login' | 'signup' | null): Promise<{ok: boolean; error?: string; route?: string}>;
 
-  goOffline(): Promise<void>;
+  goOnline(): Promise<{ok: boolean; error?: string; appCode?: string}>;
+  goOffline(): Promise<{ok: boolean; error?: string}>;
   openShiftSheet(): void;
   closeShiftSheet(): void;
   pickShift(id: string): void;
@@ -154,7 +153,7 @@ interface RiderActions {
 
   setContactVia(v: ContactVia): void;
   setChatInput(v: string): void;
-  sendChat(): Promise<void>;
+  sendChat(): Promise<{ok: boolean; error?: string} | void>;
   receiveChat(text: string): void;
 
   openCancel(): void;
@@ -164,17 +163,18 @@ interface RiderActions {
   confirmCancel(): void;
   finishCancel(): void;
 
-  toggleSetting(id: 'push' | 'location' | 'sound'): Promise<void>;
+  toggleSetting(
+    id: 'push' | 'location' | 'sound',
+  ): Promise<{ok: boolean; error?: string}>;
   openLang(): void;
   closeLang(): void;
-  setLanguage(id: string): Promise<void>;
+  setLanguage(id: string): Promise<{ok: boolean; error?: string}>;
 
   setHistoryFilter(f: 'all' | 'standard' | 'bulk'): void;
 
-  toggleVehicleMode(): Promise<void>;
   setBulkStatus(s: RiderState['bulkBatchStatus']): void;
   setBulkReturn(r: BulkReturn): void;
-  toggleBulkBag(bag: string): Promise<void>;
+  toggleBulkBag(bag: string): Promise<boolean>;
   startBulkDelivery(): Promise<boolean>;
   bulkPhaseAdvance(): void;
   toggleBulkPhoto(): void;
@@ -255,6 +255,12 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
 
     (async () => {
       let user: AuthUserDto | null = null;
+      // Never leave the splash up forever (AsyncStorage / network hangs).
+      const splashWatchdog = setTimeout(() => {
+        if (!cancelled && !stateRef.current.sessionReady) {
+          finishUnauthenticated();
+        }
+      }, 4000);
       try {
         const {platform, appVersion} = configQueryParams();
         // Do not block the splash on config — apply when it arrives.
@@ -264,7 +270,10 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           }
         });
 
-        const token = await hydrateToken();
+        const token = await Promise.race([
+          hydrateToken(),
+          new Promise<null>(resolve => setTimeout(() => resolve(null), 2500)),
+        ]);
         if (cancelled) {
           return;
         }
@@ -328,11 +337,13 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           epEmail: p.email || user?.email || '',
           epVehicle: p.vehicle?.registrationNumber || p.vehicle?.label || '',
           epHubId: p.hub?.id || null,
+          epHubName: p.hub?.name || null,
           phone: p.phone || user?.phone || '',
           email: p.email || user?.email || '',
           floatingCash: p.floatCash ?? 0,
           onboarded: true,
           vehicleType,
+          isOnline: typeof p.isOnline === 'boolean' ? p.isOnline : false,
         };
         // Prefs are best-effort — a prefs 401 must not undo a good profile.
         if (prefs.ok && prefs.data) {
@@ -356,6 +367,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           }
         }
       } finally {
+        clearTimeout(splashWatchdog);
         if (!cancelled) {
           restoringRef.current = false;
           // Ensure splash always clears even if a mid-restore logout raced.
@@ -391,7 +403,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       setEmail: v => p({email: v.trim()}),
       setOtp: v =>
         p({
-          otp: v.replace(/\D/g, '').slice(0, getAppConfig().otpLength),
+          otp: v.replace(/\D/g, '').slice(0, OTP_LENGTH),
           otpError: '',
         }),
       setOtpDigit: (index, digit) =>
@@ -450,7 +462,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
 
       verifyOtp: async (intentOverride) => {
         const s = stateRef.current;
-        const otpLen = getAppConfig().otpLength;
+        const otpLen = OTP_LENGTH;
         if (!isValidOtp(s.otp, otpLen)) {
           return {ok: false, error: `Enter the ${otpLen}-digit code`};
         }
@@ -514,6 +526,17 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
               patch.floatingCash = profile.data.floatCash ?? 0;
               if (profile.data.hub?.id) {
                 patch.epHubId = profile.data.hub.id;
+              } else {
+                // Approved rider without a hub must pick one before going online.
+                p({...patch, epHubId: null});
+                return {ok: true, route: 'ObHub'};
+              }
+              if (!vehicleType) {
+                p(patch);
+                return {ok: true, route: 'ObVehicle'};
+              }
+              if (typeof profile.data.isOnline === 'boolean') {
+                patch.isOnline = profile.data.isOnline;
               }
             }
           }
@@ -531,12 +554,60 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
       },
 
+      goOnline: async () => {
+        try {
+          let location: {latitude: number; longitude: number} | undefined;
+          try {
+            const {enableAndReadGps} = await import('../services/location/locationTracker');
+            const point = await enableAndReadGps();
+            location = {latitude: point.latitude, longitude: point.longitude};
+          } catch {
+            // GPS optional for go-online; backend geofence skips when omitted.
+          }
+          const result = await riderApi.goOnline(location);
+          if (!result.ok) {
+            return {
+              ok: false,
+              error: result.error || 'Could not go online.',
+              appCode: result.appCode,
+            };
+          }
+          dispatch({
+            type: 'PATCH',
+            patch: {
+              isOnline: true,
+              onlineSince: result.data?.onlineSince || new Date().toISOString(),
+              shiftSheetOpen: false,
+              epHubName: stateRef.current.epHubName,
+            },
+          });
+          return {ok: true};
+        } catch {
+          return {ok: false, error: 'Could not go online. Try again.'};
+        }
+      },
       goOffline: async () => {
         const s = stateRef.current;
         if (s.activeShiftId) {
-          await riderApi.endShift(s.activeShiftId);
+          const result = await riderApi.endShift(s.activeShiftId);
+          if (!result.ok) {
+            return {
+              ok: false,
+              error: result.error || 'Could not end shift. Try again.',
+            };
+          }
+        } else {
+          const result = await riderApi.goOffline();
+          if (!result.ok) {
+            return {
+              ok: false,
+              error: result.error || 'Could not go offline. Try again.',
+            };
+          }
         }
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
+        dispatch({type: 'PATCH', patch: {onlineSince: null}});
+        return {ok: true};
       },
       openShiftSheet: () =>
         p({
@@ -552,10 +623,17 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       toggleBooked: async id => {
         const s = stateRef.current;
         const currentlyBooked = isSlotBooked(s, id);
-        // Dummy design slots (s1–s4) are local-only — no backend IDs.
-        if (!id || SLOTS.some(sl => sl.id === id) || !/^[a-f\d]{24}$/i.test(id)) {
-          dispatch({type: 'TOGGLE_BOOKED', id});
-          return {ok: true};
+        const isDummy =
+          !id || SLOTS.some(sl => sl.id === id) || !/^[a-f\d]{24}$/i.test(id);
+        if (isDummy) {
+          if (environment.useMockData) {
+            dispatch({type: 'TOGGLE_BOOKED', id});
+            return {ok: true};
+          }
+          return {
+            ok: false,
+            error: 'Invalid shift. Refresh the list and try again.',
+          };
         }
         try {
           const result = await riderApi.bookShift(id, !currentlyBooked);
@@ -606,7 +684,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       logout: async () => {
         await authApi.logout();
         dispatch({type: 'LOGOUT'});
-        resetTo('AuthLanding');
+        resetTo('Login');
       },
 
       setPrev: pv => p({prev: pv}),
@@ -631,16 +709,28 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         const s = stateRef.current;
         const t = s.chatInput.trim();
         if (!t) {
-          return;
+          return {ok: false, error: 'Enter a message.'};
         }
-        dispatch({type: 'SEND_CHAT'});
-        await supportApi.sendChatMessage(t);
+        if (t.length > 2000) {
+          return {ok: false, error: 'Message must be at most 2000 characters.'};
+        }
+        const sent = await supportApi.sendChatMessage(t);
+        if (!sent.ok) {
+          return {ok: false, error: sent.error || 'Could not send message'};
+        }
         const msgs = await supportApi.getChatMessages();
         if (msgs.ok && msgs.data?.messages) {
           p({
+            chatInput: '',
             chat: msgs.data.messages.map(m => ({me: m.me, text: m.text})),
           });
+        } else {
+          p({
+            chatInput: '',
+            chat: [...s.chat, {me: true, text: t}],
+          });
         }
+        return {ok: true};
       },
       receiveChat: text => dispatch({type: 'RECEIVE_CHAT', text}),
 
@@ -680,48 +770,43 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           if (result.data.pushNotifications) {
             void registerPushTokenIfAvailable();
           }
+          return {ok: true as const};
         }
+        // Roll back optimistic toggle when API fails.
+        dispatch({type: 'TOGGLE_SETTING', id});
+        setLocationSharingEnabled(s.toggles.location);
+        return {
+          ok: false as const,
+          error: result.error || 'Could not update settings. Try again.',
+        };
       },
       openLang: () => p({langOpen: true}),
       closeLang: () => p({langOpen: false}),
       setLanguage: async id => {
+        const prev = stateRef.current.language;
         const code = normalizeLanguage(id);
-        p({language: code, langOpen: false});
-        await configApi.updatePreferences({language: code});
+        if (code === prev) {
+          p({langOpen: false});
+          return {ok: true as const};
+        }
+        p({language: code});
+        const result = await configApi.updatePreferences({language: code});
+        if (!result.ok) {
+          p({language: prev});
+          return {
+            ok: false as const,
+            error: result.error || 'Could not update language. Try again.',
+          };
+        }
+        if (result.data?.language) {
+          p({language: normalizeLanguage(result.data.language)});
+        }
+        p({langOpen: false});
+        return {ok: true as const};
       },
 
       setHistoryFilter: f => p({historyFilter: f}),
 
-      toggleVehicleMode: async () => {
-        const s = stateRef.current;
-        const previous = s.vehicleType;
-        const next = toggleVehicleType(previous);
-        p({
-          vehicleType: next,
-          ...clearedOrderPatch(),
-        });
-        const result = await profileApi.updateProfile({vehicleType: next});
-        if (!result.ok) {
-          p({
-            vehicleType: previous,
-            ...clearedOrderPatch(),
-            ordersLoading: false,
-            ordersError: result.error || 'Could not update vehicle mode',
-          });
-          return;
-        }
-        if (result.data?.vehicle?.type) {
-          const synced =
-            normalizeVehicleType(result.data.vehicle.type) ?? next;
-          p({
-            vehicleType: synced,
-            epVehicle:
-              result.data.vehicle.registrationNumber ||
-              result.data.vehicle.label ||
-              s.epVehicle,
-          });
-        }
-      },
       setBulkStatus: st => p({bulkBatchStatus: st}),
       setBulkReturn: r => p({bulkReturnTo: r}),
       toggleBulkBag: async bag => {
@@ -733,10 +818,11 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             s.bulkBatchId || undefined,
           );
           if (!result.ok) {
-            return;
+            return false;
           }
         }
         dispatch({type: 'TOGGLE_BULK_BAG', bag});
+        return true;
       },
       startBulkDelivery: async () => {
         const s = stateRef.current;

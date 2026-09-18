@@ -17,7 +17,7 @@ interface ScreenProps {
   children: React.ReactNode;
   /** wrap content in a ScrollView (default true) */
   scroll?: boolean;
-  /** background colour of the screen (default off-white surface) */
+  /** background colour of the screen (default pure white) */
   background?: string;
   /** status-bar content colour */
   statusBarStyle?: 'light-content' | 'dark-content';
@@ -36,7 +36,7 @@ interface ScreenProps {
 export function Screen({
   children,
   scroll = true,
-  background = colors.screen,
+  background = colors.white,
   statusBarStyle = 'dark-content',
   noAnim = false,
   contentContainerStyle,

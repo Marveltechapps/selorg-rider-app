@@ -1,10 +1,14 @@
-import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import React, {useCallback, useEffect, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {ContentColumn} from '../../components/common/ContentColumn';
 import {LiveMap} from '../../components/feedback/LiveMap';
+import {MapChromeBack} from '../../components/headers/MapChrome';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useHardwareBack} from '../../hooks/useHardwareBack';
+import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
@@ -13,14 +17,30 @@ import {
   pickupDestination,
 } from '../../utils/mapCoords';
 import {colors} from '../../theme';
+import {mediaBandHeight, useLayout} from '../../theme/layout';
 
 export function TravelScreen() {
   const nav = useAppNavigation();
+  const layout = useLayout();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const mapHeight = mediaBandHeight(
+    layout.height,
+    layout.isLandscape ? 0.42 : 0.38,
+    180,
+    layout.isLandscape ? 280 : 360,
+  );
+
+  useHardwareBack(
+    useCallback(() => {
+      resetTo('Main', {screen: 'Orders'});
+      return true;
+    }, []),
+  );
   const [destination, setDestination] = useState(
     () => pickupDestination(a, state.epHubId || state.obHub),
   );
+  const [routeLabel, setRouteLabel] = useState<string | null>(null);
 
   useEffect(() => {
     setDestination(pickupDestination(a, state.epHubId || state.obHub));
@@ -65,44 +85,62 @@ export function TravelScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.flex}>
         <LiveMap
+          height={mapHeight}
           direction="toStore"
           accent={colors.primary}
-          destination={destination}>
-          <Pressable
-            onPress={() => nav.navigate('Main', {screen: 'Orders'})}
-            style={styles.backBtn}>
-            <AppText style={styles.backGlyph}>‹</AppText>
-          </Pressable>
+          destination={destination}
+          onRouteInfo={info => {
+            if (!info) {
+              setRouteLabel('ETA unavailable');
+              return;
+            }
+            if (info.etaUnavailable) {
+              setRouteLabel(
+                info.distanceText
+                  ? `${info.distanceText} · ETA unavailable`
+                  : 'ETA unavailable',
+              );
+              return;
+            }
+            if (info.distanceText && info.durationText) {
+              setRouteLabel(`${info.distanceText} · ${info.durationText}`);
+            }
+          }}>
+          <MapChromeBack
+            onPress={() => resetTo('Main', {screen: 'Orders'})}
+          />
           <View style={styles.floatCard}>
             <View style={styles.floatIcon}>
               <AppText style={styles.floatEmoji}>🏬</AppText>
             </View>
             <View style={styles.floatText}>
-              <AppText style={styles.floatTitle}>{a.pickup}</AppText>
-              <AppText style={styles.floatSub}>
-                {a.time ? `${a.distance} · ${a.time}` : a.distance || '—'}
+              <AppText style={styles.floatTitle} numberOfLines={2}>
+                {a.pickup}
+              </AppText>
+              <AppText style={styles.floatSub} numberOfLines={1}>
+                {routeLabel || 'Getting route…'}
               </AppText>
             </View>
           </View>
         </LiveMap>
 
-        <View style={styles.body}>
+        <ContentColumn style={styles.body}>
           <AppText style={styles.heading}>Heading to darkstore</AppText>
           <AppText style={styles.copy}>
             Navigate to <AppText style={styles.bay}>{a.bay}</AppText> and tap
             the button below once you reach the store.
           </AppText>
-        </View>
+        </ContentColumn>
 
-        <View style={styles.footer}>
+        <ContentColumn style={styles.footer}>
           <PrimaryButton
             label="I've Arrived at Store"
             onPress={() => {
               actions.setFlow('bag');
-              nav.navigate('Bag');
+              nav.replace('Bag');
             }}
           />
-        </View>
+        </ContentColumn>
       </View>
     </SafeAreaView>
   );
@@ -113,24 +151,6 @@ const styles = StyleSheet.create({
   flex: {flex: 1},
   empty: {alignItems: 'center', justifyContent: 'center'},
   emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
-  backBtn: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    shadowOffset: {width: 0, height: 4},
-    elevation: 4,
-  },
-  backGlyph: {fontWeight: '700', fontSize: 20, color: colors.textSecondary},
   floatCard: {
     position: 'absolute',
     bottom: 14,
@@ -157,10 +177,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   floatEmoji: {fontSize: 20},
-  floatText: {flex: 1},
+  floatText: {flex: 1, minWidth: 0},
   floatTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   floatSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
-  body: {flex: 1, padding: 16},
+  body: {flex: 1, padding: 16, width: '100%'},
   heading: {fontWeight: '800', fontSize: 18, color: colors.ink},
   copy: {
     fontWeight: '400',
@@ -175,5 +195,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
+    width: '100%',
   },
 });

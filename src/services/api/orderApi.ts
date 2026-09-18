@@ -24,13 +24,17 @@ function mockOk<T>(data: T): ApiResult<T> {
 }
 
 function mapOrder(dto: OrderListItemDto): Order {
+  const fee = dto.deliveryFee ?? dto.payout ?? 0;
   return {
     id: dto.id,
     num: dto.num?.startsWith('#') ? dto.num : `#${dto.num}`,
     raw: dto.raw ?? String(dto.num ?? '').replace(/\D/g, ''),
-    payout: dto.payout ?? 0,
+    payout: fee,
+    deliveryFee: fee,
     pickup: dto.pickup ?? '',
+    pickupAddress: dto.pickupAddress ?? undefined,
     bay: dto.bay ?? '',
+    bagCode: dto.bagCode ?? undefined,
     deliver: dto.deliver ?? '',
     distance:
       dto.distance ??
@@ -42,6 +46,8 @@ function mapOrder(dto: OrderListItemDto): Order {
     priority: !!dto.priority,
     riderStage: dto.riderStage,
     assignedToMe: !!dto.assignedToMe,
+    paymentMode: dto.paymentMode,
+    codAmount: dto.codAmount ?? null,
   };
 }
 
@@ -65,7 +71,7 @@ export interface OrderApi {
   listAvailable(
     scope?: 'available' | 'mine' | 'all',
     hubId?: string | null,
-  ): Promise<Order[]>;
+  ): Promise<ApiResult<Order[]>>;
   getOrderDetail(orderId: string): Promise<ApiResult<OrderDetailDto>>;
   getBagItems(orderId: string): Promise<OrderItem[]>;
   accept(orderId: string): Promise<ApiResult<OrderStatusUpdateDto>>;
@@ -98,17 +104,22 @@ export interface OrderApi {
 export const orderApi: OrderApi = {
   async listAvailable(scope = 'all', hubId) {
     if (environment.useMockData) {
-      return dummyOrdersForHub(hubId);
+      return mockOk(dummyOrdersForHub(hubId));
     }
     const result = await request<{
       orders: OrderListItemDto[];
       total?: number;
     }>(`/picker/shared-orders/assignorders?scope=${scope}`);
     if (!result.ok) {
-      throw new Error(result.error || 'Could not load orders');
+      return {
+        ok: false,
+        data: [],
+        error: result.error || 'Could not load orders',
+        status: result.status,
+      };
     }
     const orders = result.data?.orders;
-    return Array.isArray(orders) ? orders.map(mapOrder) : [];
+    return mockOk(Array.isArray(orders) ? orders.map(mapOrder) : []);
   },
 
   async getOrderDetail(orderId) {
@@ -249,12 +260,12 @@ export const orderApi: OrderApi = {
         },
       } as CompleteDeliveryDto);
     }
-    const body: Record<string, unknown> = {
-      otp,
-      photo: opts?.photo ?? false,
-    };
+    const body: Record<string, unknown> = {otp};
     if (opts?.photoId) {
       body.photoId = opts.photoId;
+    } else if (opts?.photo != null) {
+      // Transitional backend flag when no photoId is available.
+      body.photo = opts.photo;
     }
     if (opts?.codCollected != null) {
       body.codCollected = opts.codCollected;

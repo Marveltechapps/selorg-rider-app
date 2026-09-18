@@ -2,7 +2,7 @@
 
 export type LoginMethod = 'mobile' | 'whatsapp' | 'email';
 export type AuthIntent = 'login' | 'signup' | null;
-export type AccountStatus = 'none' | 'pending' | 'approved';
+export type AccountStatus = 'none' | 'pending' | 'approved' | 'rejected';
 
 export type FlowScreen =
   | 'accept'
@@ -46,14 +46,18 @@ export interface Order {
   num: string;
   raw: string;
   payout: number;
+  /** Distance-based delivery fee from backend (same source as payout). */
+  deliveryFee?: number;
   pickup: string;
+  pickupAddress?: string;
   bay: string;
+  bagCode?: string;
   deliver: string;
   distance: string;
   time: string;
   items: number;
   priority: boolean;
-  /** Darkstore warehouseKey (`kor` / `hsr` / `ind`) when this is a mock order. */
+  /** Darkstore warehouseKey when known. */
   hubId?: string;
   /** Pickup darkstore coordinates (for Travel map). */
   pickupCoords?: LatLngPoint;
@@ -64,6 +68,10 @@ export interface Order {
   customerPhone?: string;
   riderStage?: string;
   assignedToMe?: boolean;
+  /** `cod` | `prepaid` from assign/list APIs. */
+  paymentMode?: 'cod' | 'prepaid' | string;
+  /** Rupees to collect at the door when paymentMode is cod. */
+  codAmount?: number | null;
 }
 
 export interface OrderItem {
@@ -81,6 +89,8 @@ export interface BulkOrder {
   eta: string;
   items: number;
   phone?: string;
+  paymentMode?: 'cod' | 'prepaid' | string;
+  codAmount?: number | null;
 }
 
 export interface BulkStop extends BulkOrder {

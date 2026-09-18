@@ -15,6 +15,7 @@ import {
   TRAINING_VIDEO_TITLE,
 } from '../../mock';
 import {colors} from '../../theme';
+import {mediaBandHeight, useLayout} from '../../theme/layout';
 
 const TRAINING_VIDEO = require('../../assets/videos/istockphoto-1473520848-640_adpp_is.mp4');
 
@@ -69,13 +70,17 @@ function buildLocalVideoHtml(videoUri: string): string {
 
 export function ObTrainingScreen() {
   const nav = useAppNavigation();
+  const layout = useLayout();
   const {state, actions} = useRider();
   const kit = obKitCount(state);
   const ready = state.obVideo && kit === KIT_LIST.length;
   const [videoError, setVideoError] = useState('');
+  const [continueError, setContinueError] = useState('');
   const [watchedSeconds, setWatchedSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [syncingComplete, setSyncingComplete] = useState(false);
   const completingRef = useRef(false);
+  const videoH = mediaBandHeight(layout.height, 0.32, 180, 280);
 
   const videoUri = useMemo(() => {
     const resolved = Image.resolveAssetSource(TRAINING_VIDEO);
@@ -87,16 +92,32 @@ export function ObTrainingScreen() {
     [videoUri],
   );
 
-  const syncTrainingProgress = async (progress = 100) => {
+  const syncTrainingProgress = async (
+    progress = 100,
+  ): Promise<{ok: boolean; error?: string}> => {
     const clamped = Math.max(0, Math.min(100, Math.round(progress)));
-    const result = await profileApi.listTrainingVideos();
-    if (result.ok && Array.isArray(result.data) && result.data.length > 0) {
-      await Promise.all(
-        result.data.map(v =>
-          profileApi.updateTrainingProgress(v.videoId, clamped),
-        ),
-      );
+    const listed = await profileApi.listTrainingVideos();
+    if (!listed.ok) {
+      return {
+        ok: false,
+        error: listed.error || 'Could not sync training progress',
+      };
     }
+    const videos = Array.isArray(listed.data) ? listed.data : [];
+    if (videos.length === 0) {
+      return {ok: true};
+    }
+    const updates = await Promise.all(
+      videos.map(v => profileApi.updateTrainingProgress(v.videoId, clamped)),
+    );
+    const failed = updates.find(r => !r.ok);
+    if (failed) {
+      return {
+        ok: false,
+        error: failed.error || 'Could not sync training progress',
+      };
+    }
+    return {ok: true};
   };
 
   const markTrainingComplete = async () => {
@@ -104,9 +125,24 @@ export function ObTrainingScreen() {
       return;
     }
     completingRef.current = true;
+    setSyncingComplete(true);
+    setVideoError('');
     setWatchedSeconds(TRAINING_REQUIRED_SECONDS);
-    await syncTrainingProgress(100);
+    const sync = await syncTrainingProgress(100);
+    setSyncingComplete(false);
+    if (!sync.ok) {
+      completingRef.current = false;
+      setVideoError(
+        sync.error || 'Could not save training progress. Tap Retry.',
+      );
+      return;
+    }
     actions.playVideo();
+  };
+
+  const retryTrainingSync = () => {
+    setVideoError('');
+    void markTrainingComplete();
   };
 
   const onWebMessage = (event: WebViewMessageEvent) => {
@@ -129,10 +165,9 @@ export function ObTrainingScreen() {
         if (seconds >= TRAINING_REQUIRED_SECONDS) {
           void markTrainingComplete();
         } else if (seconds > 0 && seconds % 5 === 0) {
-          const progress = Math.round(
-            (seconds / TRAINING_REQUIRED_SECONDS) * 100,
+          void syncTrainingProgress(
+            Math.round((seconds / TRAINING_REQUIRED_SECONDS) * 100),
           );
-          void syncTrainingProgress(progress);
         }
         return;
       }
@@ -149,12 +184,28 @@ export function ObTrainingScreen() {
       return;
     }
     setSubmitting(true);
-    await syncTrainingProgress(100);
+    setContinueError('');
+    const sync = await syncTrainingProgress(100);
+    if (!sync.ok) {
+      setContinueError(
+        sync.error || 'Could not save training progress. Try again.',
+      );
+      setSubmitting(false);
+      return;
+    }
     if (!state.obVideo) {
       actions.playVideo();
     }
     const items = Object.keys(state.obKit).filter(k => state.obKit[k]);
-    await profileApi.acknowledgeKit(items, state.obHub ?? undefined);
+    const ack = await profileApi.acknowledgeKit(
+      items,
+      state.obHub ?? undefined,
+    );
+    if (!ack.ok) {
+      setContinueError(ack.error || 'Could not confirm kit. Try again.');
+      setSubmitting(false);
+      return;
+    }
     setSubmitting(false);
     nav.navigate('ObReview');
   };
@@ -164,17 +215,23 @@ export function ObTrainingScreen() {
   return (
     <ObStepLayout
       step={5}
+      totalSteps={5}
       title="Training & kit"
       subtitle="Watch 30 seconds of training, then confirm your kit"
       onBack={() => nav.goBack()}
       footer={
-        <PrimaryButton
-          label={submitting ? 'Saving…' : 'Review & Submit'}
-          onPress={() => void onContinue()}
-          disabled={!ready || submitting}
-        />
+        <View style={styles.footerCol}>
+          {!!continueError && (
+            <AppText style={styles.error}>{continueError}</AppText>
+          )}
+          <PrimaryButton
+            label={submitting ? 'Saving…' : 'Review & Submit'}
+            onPress={() => void onContinue()}
+            disabled={!ready || submitting || syncingComplete}
+          />
+        </View>
       }>
-      <View style={styles.videoCard}>
+      <View style={[styles.videoCard, {height: videoH}]}>
         {embedHtml ? (
           <WebView
             source={{html: embedHtml}}
@@ -198,23 +255,40 @@ export function ObTrainingScreen() {
         )}
       </View>
       <View style={styles.captionRow}>
-        <AppText style={styles.videoCaption}>{TRAINING_VIDEO_TITLE}</AppText>
+        <AppText style={styles.videoCaption} numberOfLines={2}>
+          {TRAINING_VIDEO_TITLE}
+        </AppText>
         {state.obVideo ? (
-          <AppText style={styles.doneBadge}>✓ Completed</AppText>
+          <AppText style={styles.doneBadge} numberOfLines={1}>
+            ✓ Completed
+          </AppText>
+        ) : syncingComplete ? (
+          <AppText style={styles.watchBadge} numberOfLines={1}>
+            Saving…
+          </AppText>
         ) : (
-          <AppText style={styles.watchBadge}>
+          <AppText style={styles.watchBadge} numberOfLines={1}>
             {watchedSeconds > 0
               ? `${watchedSeconds}s / ${TRAINING_REQUIRED_SECONDS}s`
               : `Watch ${TRAINING_REQUIRED_SECONDS}s to unlock`}
           </AppText>
         )}
       </View>
-      {!!videoError && <AppText style={styles.error}>{videoError}</AppText>}
-      {!state.obVideo && (
+      {!!videoError && (
+        <Pressable onPress={retryTrainingSync} disabled={syncingComplete}>
+          <AppText style={styles.error}>
+            {videoError}
+            {videoError.includes('Retry') ? '' : ' · Retry'}
+          </AppText>
+        </Pressable>
+      )}
+      {!state.obVideo && !videoError && (
         <AppText style={styles.hint}>
           {remaining > 0
             ? `Keep watching — ${remaining}s left to unlock Review & Submit.`
-            : 'Video complete. Confirm all kit items to continue.'}
+            : syncingComplete
+              ? 'Saving training progress…'
+              : 'Video complete. Confirm all kit items to continue.'}
         </AppText>
       )}
 
@@ -241,7 +315,9 @@ export function ObTrainingScreen() {
                 boxOnly
               />
               <AppText style={styles.kitIcon}>{k.icon}</AppText>
-              <AppText style={styles.kitItemLabel}>{k.label}</AppText>
+              <AppText style={styles.kitItemLabel} numberOfLines={2}>
+                {k.label}
+              </AppText>
             </Pressable>
           );
         })}
@@ -252,7 +328,6 @@ export function ObTrainingScreen() {
 
 const styles = StyleSheet.create({
   videoCard: {
-    height: 210,
     borderRadius: 16,
     marginTop: 4,
     overflow: 'hidden',
@@ -277,6 +352,7 @@ const styles = StyleSheet.create({
   },
   videoCaption: {
     flex: 1,
+    minWidth: 0,
     fontWeight: '700',
     fontSize: 13,
     color: colors.textSecondary,
@@ -285,11 +361,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 12,
     color: colors.primary,
+    flexShrink: 0,
   },
   watchBadge: {
     fontWeight: '700',
     fontSize: 12,
     color: colors.textSecondary,
+    flexShrink: 0,
   },
   hint: {
     fontWeight: '600',
@@ -304,6 +382,7 @@ const styles = StyleSheet.create({
     color: colors.danger,
     marginTop: 8,
   },
+  footerCol: {gap: 8},
   kitLabel: {
     fontWeight: '700',
     fontSize: 13,
@@ -321,5 +400,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   kitIcon: {fontSize: 18},
-  kitItemLabel: {flex: 1, fontWeight: '600', fontSize: 13, color: colors.ink},
+  kitItemLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontWeight: '600',
+    fontSize: 13,
+    color: colors.ink,
+  },
 });

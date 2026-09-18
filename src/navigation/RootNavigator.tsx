@@ -42,6 +42,7 @@ import {PendingScreen} from '../screens/onboarding/PendingScreen';
 import {RejectedScreen} from '../screens/onboarding/RejectedScreen';
 
 import {DocsScreen} from '../screens/profile/DocsScreen';
+import {UploadDocumentScreen} from '../screens/profile/UploadDocumentScreen';
 import {ShiftsScreen} from '../screens/profile/ShiftsScreen';
 import {FloatCashScreen} from '../screens/profile/FloatCashScreen';
 import {WalletScreen} from '../screens/profile/WalletScreen';
@@ -66,15 +67,34 @@ export function RootNavigator() {
       return;
     }
     restored.current = true;
-    // Pending/under-review skips the review screen and opens Home (Main)
-    const route =
-      state.accountStatus === 'approved' || state.accountStatus === 'pending'
+    let route:
+      | keyof import('../types/navigation').RootStackParamList
+      | 'Main' =
+      state.accountStatus === 'approved'
         ? 'Main'
-        : 'ObWelcome';
+        : state.accountStatus === 'pending'
+          ? 'Pending'
+          : state.accountStatus === 'rejected'
+            ? 'Rejected'
+            : 'ObWelcome';
+    // Approved riders without a hub must pick one before Home.
+    if (
+      state.accountStatus === 'approved' &&
+      !state.epHubId &&
+      !state.obHub
+    ) {
+      route = 'ObHub';
+    }
     // Wait a tick so NavigationContainer is ready
     const t = setTimeout(() => resetTo(route), 0);
     return () => clearTimeout(t);
-  }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
+  }, [
+    state.sessionReady,
+    state.isAuthenticated,
+    state.accountStatus,
+    state.epHubId,
+    state.obHub,
+  ]);
 
   // Keep NavigationContainer mounted under the splash. Unmounting it whenever
   // sessionReady flips remounts Auth/Login and feels like a page reload.
@@ -83,7 +103,11 @@ export function RootNavigator() {
       <NavigationContainer ref={navigationRef}>
         <Stack.Navigator
           initialRouteName="AuthLanding"
-          screenOptions={{headerShown: false, animation: 'slide_from_right'}}>
+          screenOptions={{
+            headerShown: false,
+            animation: 'slide_from_right',
+            contentStyle: {backgroundColor: colors.white},
+          }}>
           <Stack.Screen name="AuthLanding" component={AuthLandingScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Otp" component={OtpScreen} />
@@ -125,6 +149,7 @@ export function RootNavigator() {
           <Stack.Screen name="Rejected" component={RejectedScreen} />
 
           <Stack.Screen name="Docs" component={DocsScreen} />
+          <Stack.Screen name="UploadDocument" component={UploadDocumentScreen} />
           <Stack.Screen name="Shifts" component={ShiftsScreen} />
           <Stack.Screen name="FloatCash" component={FloatCashScreen} />
           <Stack.Screen name="Wallet" component={WalletScreen} />
@@ -136,7 +161,11 @@ export function RootNavigator() {
         </Stack.Navigator>
       </NavigationContainer>
       {!state.sessionReady && (
-        <View style={styles.splash} pointerEvents="auto">
+        <View
+          style={styles.splash}
+          pointerEvents="auto"
+          // Android can paint absolute+zIndex layers black without elevation.
+          collapsable={false}>
           <ActivityIndicator color={colors.primary} size="large" />
         </View>
       )}
@@ -150,7 +179,8 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.screen,
+    backgroundColor: '#FFFFFF',
     zIndex: 100,
+    elevation: 100,
   },
 });

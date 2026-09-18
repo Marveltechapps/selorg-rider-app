@@ -43,7 +43,7 @@ export const HUBS: Hub[] = [
 /** Document types that require a front and a back photo. */
 export const TWO_SIDED_DOC_CODES = ['aadhar', 'pan'] as const;
 
-/** `DOC_LIST` */
+/** `DOC_LIST` — Aadhaar / PAN need front+back; others are front only. */
 export const DOC_LIST: DocDef[] = [
   {code: 'aadhar', label: 'Aadhaar Card', icon: '🪪', sub: 'Front & back photo'},
   {code: 'pan', label: 'PAN Card', icon: '💳', sub: 'Front & back photo'},
@@ -51,19 +51,19 @@ export const DOC_LIST: DocDef[] = [
     code: 'dl',
     label: 'Driving License',
     icon: '🚗',
-    sub: 'Valid 2-wheeler licence',
+    sub: 'Front photo only',
   },
   {
     code: 'rc',
     label: 'Vehicle RC',
     icon: '📃',
-    sub: 'Registration certificate',
+    sub: 'Front photo only',
   },
   {
     code: 'ins',
     label: 'Vehicle Insurance',
     icon: '🛡',
-    sub: 'Active policy document',
+    sub: 'Front photo only',
   },
 ];
 

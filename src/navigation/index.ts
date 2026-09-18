@@ -1,2 +1,2 @@
 export {RootNavigator} from './RootNavigator';
-export {navigationRef, navigate, resetTo} from './navigationRef';
+export {navigationRef, navigate, replace, resetTo} from './navigationRef';

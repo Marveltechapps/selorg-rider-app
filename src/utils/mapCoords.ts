@@ -1,6 +1,5 @@
 import type {LatLngPoint, Order} from '../types';
 import type {HubDto, OrderDetailDto} from '../types/api';
-import {HUBS} from '../mock/onboarding';
 
 export function toLatLng(
   lat?: number | null,
@@ -17,9 +16,9 @@ export function toLatLng(
   return {latitude: lat, longitude: lng};
 }
 
-/** Hub pin from mock HUBS or API HubDto coordinates. */
+/** Hub pin from API HubDto coordinates only — never mock/hardcoded hubs. */
 export function hubLatLng(
-  hubId?: string | null,
+  _hubId?: string | null,
   hubDto?: HubDto | null,
 ): LatLngPoint | null {
   if (hubDto?.coordinates) {
@@ -32,11 +31,7 @@ export function hubLatLng(
       return fromApi;
     }
   }
-  if (!hubId) {
-    return null;
-  }
-  const hub = HUBS.find(h => h.id === hubId);
-  return toLatLng(hub?.latitude, hub?.longitude);
+  return null;
 }
 
 /** Store destination for Travel map. */
@@ -107,5 +102,9 @@ export function applyDetailCoords(
     ...(deliverCoords ? {deliverCoords} : {}),
     ...(customerName ? {customerName} : {}),
     ...(customerPhone ? {customerPhone} : {}),
+    ...(detail.paymentMode ? {paymentMode: detail.paymentMode} : {}),
+    ...(detail.codAmount !== undefined
+      ? {codAmount: detail.codAmount}
+      : {}),
   };
 }

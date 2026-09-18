@@ -107,7 +107,11 @@ export function DepositSheet() {
             <PrimaryButton
               label={depositBtnLabel(state.payMethod)}
               onPress={handleConfirm}
-              disabled={!(Number(state.depositAmt) > 0)}
+              disabled={
+                !(Number(state.depositAmt) > 0) ||
+                Number(state.depositAmt) > state.floatingCash ||
+                submitting
+              }
               height={52}
               borderRadius={radius.lg}
               style={styles.cta}
@@ -142,6 +146,17 @@ export function DepositSheet() {
             height={52}
             borderRadius={radius.lg}
             style={styles.cta}
+          />
+          <TextButton
+            label="Deposit again"
+            onPress={() => {
+              if (submitting) {
+                return;
+              }
+              actions.openDeposit();
+            }}
+            align="center"
+            style={styles.again}
           />
         </View>
       )}
@@ -193,6 +208,7 @@ const styles = StyleSheet.create({
   methods: {gap: 9},
   loadingWrap: {marginTop: 18, alignItems: 'center'},
   cta: {marginTop: 18},
+  again: {marginTop: 12},
   doneWrap: {alignItems: 'center', paddingTop: 14},
   doneCheck: {
     width: 76,

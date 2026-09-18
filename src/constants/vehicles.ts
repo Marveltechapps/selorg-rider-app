@@ -74,7 +74,7 @@ export function vehicleLabel(vehicleType?: string | null): string {
   return VEHICLE_LABELS[normalized] || normalized.toUpperCase();
 }
 
-/** Profile "Switch mode": bulk ↔ standard (Auto ↔ Motorbike). */
+/** Flip bulk ↔ standard vehicle pairing (Auto ↔ Motorbike). Kept for helpers. */
 export function toggleVehicleType(
   vehicleType?: string | null,
 ): PickerVehicleType {

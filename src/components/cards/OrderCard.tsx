@@ -23,8 +23,8 @@ export function OrderCard({order, onAccept}: OrderCardProps) {
       <View style={styles.body}>
         <View style={[styles.topRow, order.priority && {paddingTop: 10}]}>
           <View>
-            <AppText style={styles.payout}>₹{order.payout}</AppText>
-            <AppText style={styles.payoutLabel}>Estimated Payout</AppText>
+            <AppText style={styles.payout}>₹{order.deliveryFee ?? order.payout}</AppText>
+            <AppText style={styles.payoutLabel}>Delivery Fee</AppText>
           </View>
           <View style={styles.numChip}>
             <AppText style={styles.numText}>{order.num}</AppText>
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   payout: {fontWeight: '800', fontSize: 17, color: colors.ink},
   payoutLabel: {fontWeight: '400', fontSize: 11, color: colors.textMuted},
   numChip: {
-    backgroundColor: colors.screen,
+    backgroundColor: colors.fieldBg,
     borderRadius: 5,
     paddingVertical: 4,
     paddingHorizontal: 8,

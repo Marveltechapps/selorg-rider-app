@@ -39,13 +39,37 @@ export const FLOW_LABELS: Record<string, string> = {
 
 export const activeShiftLabel = (s: RiderState): string => {
   if (!s.isOnline) {
-    return 'Not working · tap to go online';
+    return 'Offline · tap to go online';
+  }
+  const hub = s.epHubName || s.epHubId;
+  if (hub && s.onlineSince) {
+    return `${hub} · online`;
+  }
+  if (hub) {
+    return hub;
   }
   const slot =
     s.shifts.find(x => x.id === s.activeShiftId) ||
     s.shifts.find(x => x.id === s.pickedShiftId);
-  return slot?.time || 'On shift';
+  return slot?.time || 'Online';
 };
+
+export function onlineDurationLabel(onlineSince?: string | null): string {
+  if (!onlineSince) {
+    return '';
+  }
+  const start = new Date(onlineSince).getTime();
+  if (!Number.isFinite(start)) {
+    return '';
+  }
+  const mins = Math.max(0, Math.floor((Date.now() - start) / 60000));
+  if (mins < 60) {
+    return `${mins} min online`;
+  }
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m === 0 ? `${h}h online` : `${h}h ${m}m online`;
+}
 
 export const phoneMasked = (s: RiderState): string =>
   s.phone ? `${s.phone.slice(0, 5)} ${s.phone.slice(5)}` : '';

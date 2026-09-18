@@ -7,9 +7,14 @@ export interface RouteInfo {
   distanceMeters: number;
   durationSeconds: number;
   points: LatLng[];
+  /** True when values came from Google Directions; false for haversine-only. */
+  fromProvider: boolean;
+  /** When true, duration is unknown (show "ETA unavailable"). */
+  etaUnavailable?: boolean;
 }
 
 const cache = new Map<string, RouteInfo>();
+const MAX_REASONABLE_METERS = 80_000; // 80 km service radius
 
 function roundCoord(n: number): number {
   return Math.round(n * 1e4) / 1e4;
@@ -80,23 +85,89 @@ export function movedFarEnough(
   return metersBetween(from, to) >= meters;
 }
 
+function formatDistanceText(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.max(1, Math.round(meters))} m`;
+  }
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+function formatDurationText(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+export function isValidMapCoord(point?: LatLng | null): boolean {
+  if (!point) {
+    return false;
+  }
+  const {latitude: lat, longitude: lng} = point;
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    !(lat === 0 && lng === 0) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
 /**
- * Driving route via Google Directions. Falls back to null when the key is
- * missing, the API is disabled, or the network fails — caller draws a straight line.
+ * Haversine distance only — never invents a fake ETA.
+ * Returns null when coords are invalid or absurdly far.
+ */
+export function estimateDistanceOnly(
+  origin: LatLng,
+  destination: LatLng,
+): RouteInfo | null {
+  if (!isValidMapCoord(origin) || !isValidMapCoord(destination)) {
+    return null;
+  }
+  const distanceMeters = Math.round(metersBetween(origin, destination));
+  if (distanceMeters <= 0 || distanceMeters > MAX_REASONABLE_METERS) {
+    return null;
+  }
+  return {
+    points: [origin, destination],
+    distanceMeters,
+    durationSeconds: 0,
+    distanceText: formatDistanceText(distanceMeters),
+    durationText: 'ETA unavailable',
+    fromProvider: false,
+    etaUnavailable: true,
+  };
+}
+
+/**
+ * Driving route via Google Directions.
+ * On provider failure: distance-only (haversine) if coords are valid, else null.
+ * Never returns hardcoded fake km/min values.
  */
 export async function fetchDrivingRoute(
   origin: LatLng,
   destination: LatLng,
 ): Promise<RouteInfo | null> {
-  const key = (GOOGLE_MAPS_API_KEY || '').trim();
-  if (!key) {
+  if (!isValidMapCoord(origin) || !isValidMapCoord(destination)) {
     return null;
   }
+
+  const key = (GOOGLE_MAPS_API_KEY || '').trim();
+  if (!key) {
+    return estimateDistanceOnly(origin, destination);
+  }
+
   const id = cacheKey(origin, destination);
   const hit = cache.get(id);
   if (hit) {
     return hit;
   }
+
   try {
     const url =
       'https://maps.googleapis.com/maps/api/directions/json' +
@@ -115,7 +186,7 @@ export async function fetchDrivingRoute(
       }>;
     };
     if (json.status !== 'OK' || !json.routes?.[0]) {
-      return null;
+      return estimateDistanceOnly(origin, destination);
     }
     const route = json.routes[0];
     const encoded = route.overview_polyline?.points;
@@ -129,22 +200,43 @@ export async function fetchDrivingRoute(
       (sum, l) => sum + (l.duration?.value || 0),
       0,
     );
+    if (distanceMeters > MAX_REASONABLE_METERS) {
+      return null;
+    }
     const info: RouteInfo = {
       points: points.length >= 2 ? points : [origin, destination],
       distanceMeters,
       durationSeconds,
       distanceText:
         legs[0]?.distance?.text ||
-        (distanceMeters
-          ? `${(distanceMeters / 1000).toFixed(1)} km`
-          : ''),
+        (distanceMeters ? formatDistanceText(distanceMeters) : ''),
       durationText:
         legs[0]?.duration?.text ||
-        (durationSeconds ? `${Math.max(1, Math.round(durationSeconds / 60))} min` : ''),
+        (durationSeconds ? formatDurationText(durationSeconds) : 'ETA unavailable'),
+      fromProvider: true,
+      etaUnavailable: !durationSeconds,
     };
     cache.set(id, info);
     return info;
   } catch {
-    return null;
+    return estimateDistanceOnly(origin, destination);
   }
+}
+
+/** @deprecated Prefer estimateDistanceOnly — kept for any leftover imports. */
+export function estimateStraightRoute(
+  origin: LatLng,
+  destination: LatLng,
+): RouteInfo {
+  return (
+    estimateDistanceOnly(origin, destination) || {
+      points: [origin, destination],
+      distanceMeters: 0,
+      durationSeconds: 0,
+      distanceText: 'Distance unavailable',
+      durationText: 'ETA unavailable',
+      fromProvider: false,
+      etaUnavailable: true,
+    }
+  );
 }

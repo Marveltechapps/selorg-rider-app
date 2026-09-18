@@ -1,5 +1,5 @@
 import React, {useCallback, useState} from 'react';
-import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Pressable, StyleSheet} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
@@ -9,6 +9,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {bookedCount, isSlotBooked} from '../../store/selectors';
 import {riderApi} from '../../services/api';
+import {environment} from '../../config/environment';
 import {SLOTS} from '../../mock';
 import {colors} from '../../theme';
 
@@ -46,16 +47,18 @@ export function ShiftsScreen() {
         riderApi.getShifts(),
         riderApi.getMyShifts(),
       ]);
-      let shifts = available.length > 0 ? available : SLOTS;
-      if (available.length > 0 && mine.ok && mine.data) {
+      if (environment.useMockData) {
+        actions.patch({shifts: available.length > 0 ? available : SLOTS});
+        return;
+      }
+      let shifts = available;
+      if (mine.ok && mine.data) {
         const rows = Array.isArray(mine.data)
           ? mine.data
           : Array.isArray((mine.data as {shifts?: unknown[]}).shifts)
             ? (mine.data as {shifts: unknown[]}).shifts
             : [];
-        const bookedIds = new Set(
-          rows.map(assignmentShiftId).filter(Boolean),
-        );
+        const bookedIds = new Set(rows.map(assignmentShiftId).filter(Boolean));
         if (bookedIds.size > 0) {
           shifts = available.map(s =>
             bookedIds.has(s.id) ? {...s, booked: true} : s,
@@ -63,9 +66,14 @@ export function ShiftsScreen() {
         }
       }
       actions.patch({shifts});
-    } catch {
-      // Show design dummy slots when the API is unavailable.
-      actions.patch({shifts: SLOTS});
+      if (available.length === 0) {
+        setError('No shifts available right now.');
+      }
+    } catch (err) {
+      actions.patch({shifts: []});
+      setError(
+        err instanceof Error ? err.message : 'Could not load shifts. Retry.',
+      );
     } finally {
       setLoading(false);
     }
@@ -73,7 +81,7 @@ export function ShiftsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
     }, [load]),
   );
 
@@ -98,37 +106,35 @@ export function ShiftsScreen() {
     [actions, busyId],
   );
 
-  const slots = state.shifts;
-
   return (
     <Screen background={colors.white} contentContainerStyle={styles.body}>
-      <ScreenHeader title="My Shifts" onBack={() => nav.goBack()} />
+      <ScreenHeader title="Shifts" onBack={() => nav.goBack()} />
       <AppText style={styles.sub}>
-        Available slots · {bookedCount(state)} booked
+        Booked {bookedCount(state)} · tap a slot to book or cancel
       </AppText>
-      {!!error && <AppText style={styles.error}>{error}</AppText>}
       {loading ? (
-        <ActivityIndicator
-          style={styles.loader}
-          size="large"
-          color={colors.primary}
-        />
-      ) : slots.length === 0 ? (
-        <AppText style={styles.empty}>No shifts available right now</AppText>
+        <ActivityIndicator style={styles.loader} color={colors.primary} />
       ) : (
-        <View style={styles.list}>
-          {slots.map(sl => (
-            <SlotCard
-              key={sl.id}
-              slot={sl}
-              booked={isSlotBooked(state, sl.id)}
-              busy={busyId === sl.id}
-              onToggle={() => {
-                void onToggle(sl.id);
-              }}
-            />
-          ))}
-        </View>
+        <>
+          {!!error && (
+            <Pressable onPress={() => void load()}>
+              <AppText style={styles.error}>{error} · Tap to retry</AppText>
+            </Pressable>
+          )}
+          {state.shifts.length === 0 && !error ? (
+            <AppText style={styles.empty}>No shifts available</AppText>
+          ) : (
+            state.shifts.map(s => (
+              <SlotCard
+                key={s.id}
+                slot={s}
+                booked={isSlotBooked(state, s.id)}
+                busy={busyId === s.id}
+                onToggle={() => void onToggle(s.id)}
+              />
+            ))
+          )}
+        </>
       )}
     </Screen>
   );
@@ -136,20 +142,25 @@ export function ShiftsScreen() {
 
 const styles = StyleSheet.create({
   body: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24},
-  sub: {fontWeight: '400', fontSize: 13, color: colors.textMuted, marginTop: 6},
-  error: {
-    fontWeight: '600',
-    fontSize: 12,
-    color: colors.danger,
-    marginTop: 10,
+  sub: {
+    fontWeight: '400',
+    fontSize: 13,
+    color: colors.textMuted,
+    marginBottom: 14,
   },
   loader: {marginTop: 40},
+  error: {
+    fontWeight: '600',
+    fontSize: 13,
+    color: colors.danger,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
   empty: {
     fontWeight: '500',
     fontSize: 13,
     color: colors.textMuted,
-    marginTop: 24,
     textAlign: 'center',
+    marginTop: 24,
   },
-  list: {gap: 12, marginTop: 18},
 });

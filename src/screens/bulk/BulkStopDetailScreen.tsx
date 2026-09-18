@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 12,
-    backgroundColor: colors.screen,
+    backgroundColor: colors.fieldBg,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',

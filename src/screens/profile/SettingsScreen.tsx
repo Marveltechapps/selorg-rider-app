@@ -3,7 +3,7 @@ import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
-import {EmojiIcon} from '../../components/common/EmojiIcon';
+import {AppIcon, type AppIconName} from '../../components/common/AppIcon';
 import {ScreenHeader} from '../../components/headers/ScreenHeader';
 import {ToggleSwitch} from '../../components/inputs/ToggleSwitch';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
@@ -19,9 +19,13 @@ export function SettingsScreen() {
   const {state, actions} = useRider();
   const cfg = useAppConfig();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [toggleBusy, setToggleBusy] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     const result = await configApi.getPreferences();
     if (result.ok && result.data) {
       const p = result.data;
@@ -33,27 +37,29 @@ export function SettingsScreen() {
         },
         language: normalizeLanguage(p.language || state.language),
       });
+      setLoading(false);
+      return;
     }
+    setLoadError(result.error || 'Could not load settings');
     setLoading(false);
   }, [actions, state.language]);
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
     }, [load]),
   );
 
-  const onPress = (id: string) => {
-    if (id === 'lang') {
-      actions.openLang();
-    } else if (id === 'privacy') {
-      actions.setPrev('profile');
-      nav.navigate('Privacy');
-    } else if (id === 'terms') {
-      actions.setPrev('profile');
-      nav.navigate('Terms');
-    } else if (id === 'push' || id === 'location' || id === 'sound') {
-      void actions.toggleSetting(id);
+  const onToggle = async (id: 'push' | 'location' | 'sound') => {
+    if (toggleBusy) {
+      return;
+    }
+    setToggleBusy(id);
+    setToggleError('');
+    const result = await actions.toggleSetting(id);
+    setToggleBusy(null);
+    if (!result.ok) {
+      setToggleError(result.error || 'Could not update settings. Try again.');
     }
   };
 
@@ -66,48 +72,64 @@ export function SettingsScreen() {
           color={colors.primary}
           size="large"
         />
+      ) : loadError ? (
+        <Pressable onPress={() => void load()} style={styles.errorWrap}>
+          <AppText style={styles.error}>{loadError} · Retry</AppText>
+        </Pressable>
       ) : (
-        <View style={styles.card}>
-          {SETTINGS_ROWS.map((r, i) => {
-            const isToggle = r.kind === 'toggle';
-            const on = isToggle
-              ? state.toggles[r.id as 'push' | 'location' | 'sound']
-              : false;
-            const value: string | undefined =
-              r.id === 'lang'
-                ? cfg.languages.find(l => l.id === state.language)?.native ||
-                  state.language
-                : r.id === 'version'
-                ? cfg.appVersion
-                : undefined;
-            return (
-              <Pressable
-                key={r.id}
-                onPress={() => onPress(r.id)}
-                style={[
-                  styles.row,
-                  i < SETTINGS_ROWS.length - 1 && styles.rowBorder,
-                ]}>
-                <EmojiIcon
-                  glyph={r.icon}
-                  size={15}
-                  tile={{size: 34, radius: 10, bg: colors.screen}}
-                />
-                <AppText style={styles.label}>{r.label}</AppText>
-                {isToggle && (
-                  <ToggleSwitch
-                    value={on}
-                    onToggle={() => void actions.toggleSetting(r.id as never)}
+        <>
+          {!!toggleError && (
+            <Pressable onPress={() => setToggleError('')}>
+              <AppText style={styles.error}>{toggleError}</AppText>
+            </Pressable>
+          )}
+          <View style={styles.card}>
+            {SETTINGS_ROWS.map((r, i) => {
+              const isToggle = r.kind === 'toggle';
+              const on = isToggle
+                ? state.toggles[r.id as 'push' | 'location' | 'sound']
+                : false;
+              const value =
+                r.id === 'version' ? cfg.appVersion : undefined;
+              const rowBusy = toggleBusy === r.id;
+              return (
+                <Pressable
+                  key={r.id}
+                  onPress={() => {
+                    if (isToggle) {
+                      void onToggle(r.id as 'push' | 'location' | 'sound');
+                    }
+                  }}
+                  disabled={!!toggleBusy && isToggle}
+                  style={[
+                    styles.row,
+                    i < SETTINGS_ROWS.length - 1 && styles.rowBorder,
+                  ]}>
+                  <AppIcon
+                    name={r.icon as AppIconName}
+                    size={16}
+                    color={colors.primary}
+                    tile={{size: 34, radius: 10, bg: colors.fieldBg2}}
                   />
-                )}
-                {r.kind === 'value' && (
-                  <AppText style={styles.value}>{value}</AppText>
-                )}
-                {r.kind === 'link' && <AppText style={styles.chev}>›</AppText>}
-              </Pressable>
-            );
-          })}
-        </View>
+                  <AppText style={styles.label}>
+                    {rowBusy ? `${r.label}…` : r.label}
+                  </AppText>
+                  {isToggle && (
+                    <ToggleSwitch
+                      value={on}
+                      onToggle={() =>
+                        void onToggle(r.id as 'push' | 'location' | 'sound')
+                      }
+                    />
+                  )}
+                  {r.kind === 'value' && (
+                    <AppText style={styles.value}>{value}</AppText>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
       )}
     </Screen>
   );
@@ -116,6 +138,14 @@ export function SettingsScreen() {
 const styles = StyleSheet.create({
   body: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24},
   loader: {marginTop: 40},
+  errorWrap: {marginTop: 32},
+  error: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: colors.danger,
+    marginTop: 12,
+    textAlign: 'center',
+  },
   card: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -133,5 +163,4 @@ const styles = StyleSheet.create({
   rowBorder: {borderBottomWidth: 1, borderBottomColor: colors.divider},
   label: {flex: 1, fontWeight: '600', fontSize: 14, color: colors.ink},
   value: {fontWeight: '600', fontSize: 13, color: colors.textFaint},
-  chev: {fontWeight: '700', fontSize: 18, color: '#D1D5DB'},
 });

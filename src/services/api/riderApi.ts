@@ -12,6 +12,7 @@ import type {
   WalletBalanceDto,
   WalletTransactionDto,
 } from '../../types/api';
+import {environment} from '../../config/environment';
 import {request, type ApiResult} from './client';
 
 const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
@@ -58,6 +59,14 @@ export interface RiderApi {
   bookShift(id: string, booked: boolean): Promise<ApiResult<unknown>>;
   startShift(shiftId: string): Promise<ApiResult<unknown>>;
   endShift(shiftId: string): Promise<ApiResult<unknown>>;
+  goOnline(location?: {
+    latitude: number;
+    longitude: number;
+  }): Promise<ApiResult<{isOnline: boolean; onlineSince: string | null; mode: string}>>;
+  goOffline(location?: {
+    latitude: number;
+    longitude: number;
+  }): Promise<ApiResult<{isOnline: boolean; warnings?: string[]}>>;
   getMyShifts(): Promise<ApiResult<unknown>>;
   getDashboardToday(): Promise<ApiResult<DashboardTodayDto>>;
   getIncentiveToday(): Promise<ApiResult<IncentiveTodayDto>>;
@@ -96,9 +105,17 @@ export const riderApi: RiderApi = {
   },
 
   async bookShift(id, booked) {
-    // Design/dummy slot ids (e.g. s1) are not Mongo ObjectIds — keep local-only.
+    // Design/dummy slot ids (e.g. s1) are not Mongo ObjectIds — reject in live mode.
     if (!id || !isObjectId(id)) {
-      return {ok: true, data: null};
+      if (environment.useMockData) {
+        return {ok: true, data: null};
+      }
+      return {
+        ok: false,
+        data: null,
+        error: 'Invalid shift. Refresh the list and try again.',
+        status: 400,
+      };
     }
     if (booked) {
       return request('/picker/shifts/select', {
@@ -113,8 +130,9 @@ export const riderApi: RiderApi = {
   },
 
   async startShift(shiftId) {
-    if (!isObjectId(shiftId)) {
-      return {ok: true, data: null};
+    // Empty / non-ObjectId → shiftless 24h online via go-online.
+    if (!shiftId || !isObjectId(shiftId)) {
+      return riderApi.goOnline();
     }
     return request('/picker/shifts/start', {
       method: 'POST',
@@ -123,12 +141,26 @@ export const riderApi: RiderApi = {
   },
 
   async endShift(shiftId) {
-    if (!isObjectId(shiftId)) {
-      return {ok: true, data: null};
+    if (!shiftId || !isObjectId(shiftId)) {
+      return riderApi.goOffline();
     }
     return request('/picker/shifts/end', {
       method: 'POST',
       body: JSON.stringify({shiftId}),
+    });
+  },
+
+  async goOnline(location) {
+    return request('/picker/shifts/go-online', {
+      method: 'POST',
+      body: JSON.stringify(location ? {location} : {}),
+    });
+  },
+
+  async goOffline(location) {
+    return request('/picker/shifts/go-offline', {
+      method: 'POST',
+      body: JSON.stringify(location ? {location} : {}),
     });
   },
 

@@ -17,12 +17,14 @@ import {activeOrder} from '../../store/selectors';
 import {openDialer} from '../../utils/phone';
 import {
   appendOrderChat,
+  isOrderChatAvailable,
   loadOrderChat,
   sendOrderChat,
   type OrderChatMessage,
 } from '../../services/orderChat';
 import type {RootStackParamList} from '../../types/navigation';
 import {colors, FONT_FAMILY} from '../../theme';
+import {MIN_TOUCH} from '../../theme/layout';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OrderChat'>;
 
@@ -33,15 +35,20 @@ export function OrderChatScreen({navigation, route}: Props) {
   const customerName =
     a?.customerName || route.params.customerName || 'Customer';
   const customerPhone = a?.customerPhone;
+  const chatAvailable = !!orderId && isOrderChatAvailable(orderId);
   const scrollRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<OrderChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!orderId) {
+      if (!orderId || !chatAvailable) {
+        if (!cancelled) {
+          setMessages([]);
+        }
         return;
       }
       const list = await loadOrderChat(orderId, customerName);
@@ -52,7 +59,7 @@ export function OrderChatScreen({navigation, route}: Props) {
     return () => {
       cancelled = true;
     };
-  }, [orderId, customerName]);
+  }, [orderId, customerName, chatAvailable]);
 
   useEffect(() => {
     const t = setTimeout(
@@ -64,12 +71,19 @@ export function OrderChatScreen({navigation, route}: Props) {
 
   const onSend = useCallback(async () => {
     const text = input.trim();
-    if (!text || !orderId || sending) {
+    if (!text || !orderId || sending || !chatAvailable) {
       return;
     }
     setSending(true);
+    setSendError('');
     setInput('');
     const result = await sendOrderChat(orderId, text, customerName);
+    if (result.error) {
+      setSendError(result.error);
+      setInput(text);
+      setSending(false);
+      return;
+    }
     setMessages(result.messages);
     if (result.autoReply) {
       setTimeout(async () => {
@@ -78,17 +92,22 @@ export function OrderChatScreen({navigation, route}: Props) {
       }, 900);
     }
     setSending(false);
-  }, [input, orderId, customerName, sending]);
+  }, [input, orderId, customerName, sending, chatAvailable]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          hitSlop={8}
+          style={styles.backBtn}>
           <AppText style={styles.back}>‹</AppText>
         </Pressable>
         <View style={styles.headerText}>
-          <AppText style={styles.headerTitle}>{customerName}</AppText>
-          <AppText style={styles.headerSub}>
+          <AppText style={styles.headerTitle} numberOfLines={1}>
+            {customerName}
+          </AppText>
+          <AppText style={styles.headerSub} numberOfLines={1}>
             {a?.num ? `${a.num} · Delivery chat` : 'Delivery chat'}
           </AppText>
         </View>
@@ -105,12 +124,23 @@ export function OrderChatScreen({navigation, route}: Props) {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}>
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
         <ScrollView
           ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={styles.thread}
           keyboardShouldPersistTaps="handled">
+          {!chatAvailable && (
+            <View style={styles.unavailable}>
+              <AppText style={styles.unavailableTitle}>
+                Chat unavailable
+              </AppText>
+              <AppText style={styles.unavailableBody}>
+                In-app messaging with the customer is not connected yet. Use
+                the call button to reach them.
+              </AppText>
+            </View>
+          )}
           {messages.map(m => (
             <View
               key={m.id}
@@ -135,13 +165,22 @@ export function OrderChatScreen({navigation, route}: Props) {
           ))}
         </ScrollView>
 
+        {!!sendError && (
+          <AppText style={styles.sendError}>{sendError}</AppText>
+        )}
+
         <View style={styles.inputRow}>
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Message the customer…"
+            placeholder={
+              chatAvailable
+                ? 'Message the customer…'
+                : 'Chat not available — call instead'
+            }
             placeholderTextColor={colors.textFaint}
             style={styles.input}
+            editable={chatAvailable}
             returnKeyType="send"
             onSubmitEditing={() => {
               void onSend();
@@ -153,9 +192,9 @@ export function OrderChatScreen({navigation, route}: Props) {
             }}
             style={[
               styles.sendBtn,
-              (!input.trim() || sending) && styles.sendBtnOff,
+              (!chatAvailable || !input.trim() || sending) && styles.sendBtnOff,
             ]}
-            disabled={!input.trim() || sending}>
+            disabled={!chatAvailable || !input.trim() || sending}>
             <SendIcon size={18} />
           </Pressable>
         </View>
@@ -165,7 +204,7 @@ export function OrderChatScreen({navigation, route}: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: colors.screen},
+  safe: {flex: 1, backgroundColor: colors.white},
   flex: {flex: 1},
   header: {
     flexDirection: 'row',
@@ -177,19 +216,45 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
+  backBtn: {
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
-  headerText: {flex: 1},
+  headerText: {flex: 1, minWidth: 0},
   headerTitle: {fontWeight: '800', fontSize: 16, color: colors.inkStrong},
   headerSub: {fontWeight: '400', fontSize: 11, color: colors.primary},
   headerCall: {
-    width: 40,
-    height: 40,
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
     borderRadius: 12,
     backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  thread: {padding: 16, gap: 10, paddingBottom: 20},
+  thread: {padding: 16, gap: 10, paddingBottom: 20, flexGrow: 1},
+  unavailable: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.neutralTile,
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 8,
+  },
+  unavailableTitle: {
+    fontWeight: '700',
+    fontSize: 15,
+    color: colors.ink,
+    marginBottom: 6,
+  },
+  unavailableBody: {
+    fontWeight: '400',
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textMuted,
+  },
   bubbleRow: {flexDirection: 'row'},
   bubble: {
     maxWidth: '78%',
@@ -205,6 +270,13 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 4,
   },
   bubbleText: {fontWeight: '400', fontSize: 13, lineHeight: 19},
+  sendError: {
+    fontWeight: '500',
+    fontSize: 12,
+    color: colors.danger,
+    paddingHorizontal: 16,
+    paddingBottom: 6,
+  },
   inputRow: {
     flexDirection: 'row',
     gap: 10,
@@ -217,6 +289,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 999,
@@ -228,8 +301,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.fieldBg,
   },
   sendBtn: {
-    width: 44,
-    height: 44,
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
     borderRadius: 22,
     backgroundColor: colors.primary,
     alignItems: 'center',

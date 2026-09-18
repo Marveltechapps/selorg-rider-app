@@ -236,3 +236,87 @@ export const ChatIcon = ({size = 16, color = colors.primary}: IconProps) => (
     />
   </Svg>
 );
+
+export const CloseIcon = ({
+  size = 20,
+  color = colors.ink,
+  strokeWidth = 2.2,
+}: IconProps & {strokeWidth?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M6 6l12 12M18 6 6 18"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const FileDocIcon = ({
+  size = 22,
+  color = colors.ink,
+  strokeWidth = 1.8,
+}: IconProps & {strokeWidth?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M14 3.5V8h4.5"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const UploadArrowIcon = ({
+  size = 14,
+  color = colors.white,
+  strokeWidth = 2.2,
+}: IconProps & {strokeWidth?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 16V6M7.5 10.5 12 6l4.5 4.5M5 18h14"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const ChevronRightIcon = ({
+  size = 18,
+  color = colors.textMuted,
+  strokeWidth = 2,
+}: IconProps & {strokeWidth?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M9 6l6 6-6 6"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const LogoutIcon = ({
+  size = 20,
+  color = colors.danger,
+  strokeWidth = 2,
+}: IconProps & {strokeWidth?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);

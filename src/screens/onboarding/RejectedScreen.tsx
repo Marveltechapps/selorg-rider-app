@@ -1,10 +1,10 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
-import {resetTo} from '../../navigation/navigationRef';
+import {useHardwareBack} from '../../hooks/useHardwareBack';
 import {useRider} from '../../store/RiderContext';
 import {profileApi} from '../../services/api';
 import {colors, radius} from '../../theme';
@@ -15,6 +15,12 @@ export function RejectedScreen() {
   const [reason, setReason] = useState(
     'We could not verify one or more documents. Please re-upload and resubmit.',
   );
+
+  const signOut = useCallback(() => {
+    void actions.logout();
+    return true;
+  }, [actions]);
+  useHardwareBack(signOut);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,13 +40,7 @@ export function RejectedScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <Pressable
-        onPress={() => {
-          actions.logout();
-          resetTo('AuthLanding');
-        }}
-        hitSlop={10}
-        style={styles.backBtn}>
+      <Pressable onPress={signOut} hitSlop={10} style={styles.backBtn}>
         <AppText style={styles.back}>‹</AppText>
       </Pressable>
 

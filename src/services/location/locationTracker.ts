@@ -1,4 +1,4 @@
-import {Alert, PermissionsAndroid, Platform} from 'react-native';
+import {Alert, Linking, PermissionsAndroid, Platform} from 'react-native';
 import Geolocation, {
   type GeolocationResponse,
   type GeolocationError,
@@ -13,6 +13,12 @@ export type GpsPoint = {
   speed?: number;
   heading?: number;
 };
+
+export type LocationPermissionResult =
+  | 'granted'
+  | 'denied'
+  | 'blocked'
+  | 'unavailable';
 
 let watchId: number | null = null;
 let pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -43,25 +49,51 @@ export function setLocationSharingEnabled(enabled: boolean): void {
   }
 }
 
-export async function requestLocationPermission(): Promise<boolean> {
+export async function openDeviceLocationSettings(): Promise<void> {
+  try {
+    await Linking.openSettings();
+  } catch {
+    Alert.alert(
+      'Open Settings',
+      'Enable Location for Selorg Rider in your device Settings.',
+    );
+  }
+}
+
+/**
+ * Request location permission once. Does not loop.
+ * Returns `blocked` when Android NEVER_ASK_AGAIN / iOS restricted.
+ */
+export async function requestLocationPermission(): Promise<LocationPermissionResult> {
   if (Platform.OS !== 'android') {
     return new Promise(resolve => {
       Geolocation.requestAuthorization(
-        () => resolve(true),
-        () => resolve(false),
+        () => resolve('granted'),
+        () => resolve('denied'),
       );
     });
   }
-  const fine = await PermissionsAndroid.request(
-    PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-    {
-      title: 'Location permission',
-      message: 'Selorg uses your location to assign nearby hubs and track active deliveries.',
-      buttonPositive: 'Allow',
-      buttonNegative: 'Deny',
-    },
-  );
-  return fine === PermissionsAndroid.RESULTS.GRANTED;
+  try {
+    const fine = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      {
+        title: 'Location permission',
+        message:
+          'Selorg uses your location to assign nearby hubs and track active deliveries.',
+        buttonPositive: 'Allow',
+        buttonNegative: 'Deny',
+      },
+    );
+    if (fine === PermissionsAndroid.RESULTS.GRANTED) {
+      return 'granted';
+    }
+    if (fine === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+      return 'blocked';
+    }
+    return 'denied';
+  } catch {
+    return 'unavailable';
+  }
 }
 
 function toPoint(pos: GeolocationResponse): GpsPoint {
@@ -173,7 +205,7 @@ export async function startLocationTracking(): Promise<void> {
     return;
   }
   const allowed = await requestLocationPermission();
-  if (!allowed) {
+  if (allowed !== 'granted') {
     return;
   }
   watchId = Geolocation.watchPosition(
@@ -207,12 +239,32 @@ export function stopLocationTracking(): void {
   }
 }
 
+function showBlockedAlert(): void {
+  Alert.alert(
+    'Location required',
+    'Location access is turned off for Selorg Rider. Open Settings to enable it. GPS is not simulated.',
+    [
+      {text: 'Not now', style: 'cancel'},
+      {
+        text: 'Open Settings',
+        onPress: () => {
+          void openDeviceLocationSettings();
+        },
+      },
+    ],
+  );
+}
+
 export async function enableAndReadGps(): Promise<GpsPoint> {
-  const allowed = await requestLocationPermission();
-  if (!allowed) {
+  const status = await requestLocationPermission();
+  if (status === 'blocked') {
+    showBlockedAlert();
+    throw new Error('Location permission permanently denied');
+  }
+  if (status !== 'granted') {
     Alert.alert(
       'Location required',
-      'Allow location access in Settings to continue. GPS is not simulated.',
+      'Allow location access to continue. GPS is not simulated.',
     );
     throw new Error('Location permission denied');
   }

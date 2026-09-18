@@ -37,12 +37,12 @@ export const colors = {
   textFaint2: '#B4BAC2',
   slate: '#4A5565',
 
-  // surfaces
-  screen: '#F7F8FA',
+  // surfaces — pure white app canvas
+  screen: '#FFFFFF',
   card: '#FFFFFF',
-  fieldBg: '#F9FAFB',
-  fieldBg2: '#F3F4F6',
-  chipBg: '#EEF1EE',
+  fieldBg: '#FFFFFF',
+  fieldBg2: '#F7F8FA',
+  chipBg: '#F3F4F6',
   neutralTile: '#E5E7EB',
 
   // hairlines / borders

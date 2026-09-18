@@ -121,7 +121,7 @@ function mapHtml(
   function init() {
     const origin = ${o};
     const dest = ${d};
-    const center = dest || origin || {lat:13.0064,lng:80.2572};
+    const center = dest || origin || {lat:0,lng:0};
     map = new google.maps.Map(document.getElementById('map'), {
       center, zoom: 14, disableDefaultUI: true, gestureHandling: 'greedy',
       styles: [{featureType:'poi',stylers:[{visibility:'off'}]}]

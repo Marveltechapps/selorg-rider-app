@@ -1,9 +1,16 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
-import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {profileApi} from '../../services/api';
 import {appId} from '../../store/selectors';
@@ -17,13 +24,9 @@ const PHASE_LABEL: Record<ReviewPhase, string> = {
   successful: '● Successful',
 };
 
-/** Demo/auto timing: under review → pending → successful. */
-const PENDING_AFTER_MS = 2500;
-const SUCCESS_AFTER_MS = 5500;
 const POLL_MS = 4000;
 
 export function PendingScreen() {
-  const nav = useAppNavigation();
   const {state, actions} = useRider();
   const [checking, setChecking] = useState(false);
   const [applicationId, setApplicationId] = useState(appId(state));
@@ -31,9 +34,30 @@ export function PendingScreen() {
   const [phase, setPhase] = useState<ReviewPhase>('under_review');
   const finishedRef = useRef(false);
 
-  const goBack = () => {
-    void actions.logout();
-  };
+  const confirmLeave = useCallback(() => {
+    Alert.alert(
+      'Leave application review?',
+      'You will be signed out. You can sign in again anytime to check your status.',
+      [
+        {text: 'Stay', style: 'cancel'},
+        {
+          text: 'Sign out',
+          style: 'destructive',
+          onPress: () => {
+            void actions.logout();
+          },
+        },
+      ],
+    );
+  }, [actions]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      confirmLeave();
+      return true;
+    });
+    return () => sub.remove();
+  }, [confirmLeave]);
 
   const finishApproved = useCallback(() => {
     if (finishedRef.current) {
@@ -42,8 +66,8 @@ export function PendingScreen() {
     finishedRef.current = true;
     setPhase('successful');
     actions.approveAccount();
-    nav.navigate('ObDone');
-  }, [actions, nav]);
+    resetTo('ObDone');
+  }, [actions]);
 
   const checkStatus = useCallback(async () => {
     if (finishedRef.current) {
@@ -71,34 +95,24 @@ export function PendingScreen() {
       }
       if (st === 'rejected') {
         finishedRef.current = true;
-        nav.navigate('Rejected');
+        resetTo('Rejected');
         setChecking(false);
         return;
       }
-      // Keep local under_review → pending progression; API only gates approve/reject.
+      if (st === 'under_review') {
+        setPhase('under_review');
+      } else {
+        setPhase('pending');
+      }
     }
     setChecking(false);
-  }, [finishApproved, nav]);
+  }, [finishApproved]);
 
   useEffect(() => {
     let cancelled = false;
     finishedRef.current = false;
 
     void checkStatus();
-
-    const pendingTimer = setTimeout(() => {
-      if (cancelled || finishedRef.current) {
-        return;
-      }
-      setPhase(prev => (prev === 'under_review' ? 'pending' : prev));
-    }, PENDING_AFTER_MS);
-
-    const successTimer = setTimeout(() => {
-      if (cancelled || finishedRef.current) {
-        return;
-      }
-      finishApproved();
-    }, SUCCESS_AFTER_MS);
 
     const poll = setInterval(() => {
       if (!cancelled && !finishedRef.current) {
@@ -108,11 +122,9 @@ export function PendingScreen() {
 
     return () => {
       cancelled = true;
-      clearTimeout(pendingTimer);
-      clearTimeout(successTimer);
       clearInterval(poll);
     };
-  }, [checkStatus, finishApproved]);
+  }, [checkStatus]);
 
   const statusLabel = PHASE_LABEL[phase];
   const statusColor =
@@ -124,7 +136,7 @@ export function PendingScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <Pressable onPress={goBack} hitSlop={10} style={styles.backBtn}>
+      <Pressable onPress={confirmLeave} hitSlop={10} style={styles.backBtn}>
         <AppText style={styles.back}>‹</AppText>
       </Pressable>
 
@@ -145,7 +157,7 @@ export function PendingScreen() {
           {phase === 'successful'
             ? `You're approved, ${state.obName || state.epName || 'there'}. Taking you to the success screen.`
             : phase === 'pending'
-              ? 'Documents are in final checks. This will complete automatically in a moment.'
+              ? 'Documents are in final checks. This screen updates when a decision is ready.'
               : `Thanks for signing up, ${state.obName || state.epName || 'there'}. Our team is verifying your documents and vehicle details.`}
         </AppText>
         <View style={styles.card}>
@@ -155,7 +167,7 @@ export function PendingScreen() {
         </View>
         {phase !== 'successful' && (
           <AppText style={styles.autoHint}>
-            Status updates automatically — no need to wait and refresh.
+            Status updates automatically — you can also check manually below.
           </AppText>
         )}
       </View>

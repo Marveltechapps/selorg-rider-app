@@ -34,6 +34,8 @@ function mapStop(stop: BulkStopDto): BulkOrder & {id: string} {
     eta: stop.eta ?? '',
     items: stop.items ?? 0,
     phone: stop.phone,
+    paymentMode: stop.paymentMode,
+    codAmount: stop.codAmount ?? null,
   };
 }
 
@@ -111,7 +113,7 @@ export interface BulkApi {
     note?: string,
     photoId?: string,
   ): Promise<ApiResult<unknown>>;
-  listBatches(): Promise<BulkBatchListItemDto[]>;
+  listBatches(): Promise<ApiResult<BulkBatchListItemDto[]>>;
   getBatchDetail(batchId: string): Promise<ApiResult<BulkBatchDto>>;
   mapOrders(batch: BulkBatchDto): Array<BulkOrder & {id: string}>;
 }
@@ -160,7 +162,7 @@ export const bulkApi: BulkApi = {
   async markDelivered(stopId, body) {
     return request(`/picker/bulk/stops/${stopId}/deliver`, {
       method: 'POST',
-      body: JSON.stringify(body ?? {photo: true}),
+      body: JSON.stringify(body ?? {}),
       idempotent: true,
     });
   },
@@ -178,9 +180,18 @@ export const bulkApi: BulkApi = {
       '/picker/bulk/batches?status=completed',
     );
     if (!result.ok) {
-      throw new Error(result.error || 'Could not load bulk history');
+      return {
+        ok: false,
+        data: [],
+        error: result.error || 'Could not load bulk history',
+        status: result.status,
+      };
     }
-    return Array.isArray(result.data?.batches) ? result.data.batches : [];
+    return {
+      ok: true,
+      data: Array.isArray(result.data?.batches) ? result.data.batches : [],
+      status: result.status,
+    };
   },
 
   async getBatchDetail(batchId) {

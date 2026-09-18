@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {ActivityIndicator, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
@@ -7,6 +7,8 @@ import {BackChip} from '../../components/headers/GradientHeader';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {EmptyState} from '../../components/feedback/EmptyState';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useHardwareBack} from '../../hooks/useHardwareBack';
+import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
 import {batchToStatePatch, bulkApi} from '../../services/api/bulkApi';
@@ -30,6 +32,13 @@ export function BulkOverviewScreen() {
   const [distance, setDistance] = useState('—');
   const [estTime, setEstTime] = useState('—');
   const [hubName, setHubName] = useState('Koramangala');
+
+  useHardwareBack(
+    useCallback(() => {
+      resetTo('Main', {screen: 'Orders'});
+      return true;
+    }, []),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -94,7 +103,7 @@ export function BulkOverviewScreen() {
           <SafeAreaView edges={['top']}>
             <View style={styles.headerRow}>
               <BackChip
-                onPress={() => nav.navigate('Main', {screen: 'Orders'})}
+                onPress={() => resetTo('Main', {screen: 'Orders'})}
               />
               <AppText style={styles.headerTitle}>Bulk Delivery</AppText>
             </View>
@@ -161,7 +170,7 @@ export function BulkOverviewScreen() {
             variant="purple"
             onPress={() => {
               actions.setBulkStatus('loading');
-              nav.navigate('BulkLoading');
+              nav.replace('BulkLoading');
             }}
           />
         </View>
@@ -171,7 +180,7 @@ export function BulkOverviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {flex: 1, backgroundColor: colors.screen},
+  safe: {flex: 1, backgroundColor: colors.white},
   scroll: {paddingBottom: 16},
   header: {paddingHorizontal: 20, paddingBottom: 20},
   headerRow: {flexDirection: 'row', alignItems: 'center', gap: 12},

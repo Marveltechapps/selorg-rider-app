@@ -51,28 +51,25 @@ export const BULK_EXCEPTION_REASONS = [
 export const SETTINGS_ROWS = [
   {
     id: 'push',
-    icon: '🔔',
+    icon: 'bell' as const,
     label: 'Push notifications',
     kind: 'toggle' as const,
   },
   {
     id: 'location',
-    icon: '📍',
+    icon: 'location' as const,
     label: 'Location sharing',
     kind: 'toggle' as const,
   },
   {
     id: 'sound',
-    icon: '🔊',
+    icon: 'sound' as const,
     label: 'Order sound alerts',
     kind: 'toggle' as const,
   },
-  {id: 'lang', icon: '🌐', label: 'Language', kind: 'value' as const},
-  {id: 'privacy', icon: '🛡', label: 'Privacy Policy', kind: 'link' as const},
-  {id: 'terms', icon: '📜', label: 'Terms of Service', kind: 'link' as const},
   {
     id: 'version',
-    icon: 'ℹ️',
+    icon: 'info' as const,
     label: 'App version',
     kind: 'value' as const,
   },

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, {useCallback} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {AppText} from '../../components/common/AppText';
 import {SuccessScreen} from '../../components/feedback/SuccessScreen';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
+import {useHardwareBack} from '../../hooks/useHardwareBack';
 import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
@@ -12,6 +13,18 @@ export function BulkCompleteScreen() {
   const {state, actions} = useRider();
   const b = selectBulk(state);
   const s = b.summary;
+
+  const exitToHome = useCallback(() => {
+    actions.resetBulkBatch();
+    resetTo('Main', {screen: 'Home'});
+  }, [actions]);
+
+  useHardwareBack(
+    useCallback(() => {
+      exitToHome();
+      return true;
+    }, [exitToHome]),
+  );
 
   return (
     <SuccessScreen
@@ -36,10 +49,7 @@ export function BulkCompleteScreen() {
         <PrimaryButton
           label="Back to Home"
           variant="white"
-          onPress={() => {
-            actions.resetBulkBatch();
-            resetTo('Main');
-          }}
+          onPress={exitToHome}
           style={{backgroundColor: colors.white}}
         />
       }

@@ -5,6 +5,7 @@ import {
 } from '@react-navigation/bottom-tabs';
 import type {MainTabParamList} from '../types/navigation';
 import {BottomTabBar} from '../components/navigation/BottomTabBar';
+import {colors} from '../theme';
 import {HomeScreen} from '../screens/dashboard/HomeScreen';
 import {OrdersScreen} from '../screens/orders/OrdersScreen';
 import {EarningsScreen} from '../screens/earnings/EarningsScreen';
@@ -17,7 +18,10 @@ const renderTabBar = (props: BottomTabBarProps) => <BottomTabBar {...props} />;
 
 export function BottomTabNavigator() {
   return (
-    <Tab.Navigator screenOptions={{headerShown: false}} tabBar={renderTabBar}>
+    <Tab.Navigator
+      screenOptions={{headerShown: false}}
+      sceneContainerStyle={{backgroundColor: colors.white}}
+      tabBar={renderTabBar}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Orders" component={OrdersScreen} />
       <Tab.Screen name="Earnings" component={EarningsScreen} />

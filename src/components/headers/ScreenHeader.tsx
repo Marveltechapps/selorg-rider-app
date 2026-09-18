@@ -2,6 +2,7 @@ import React from 'react';
 import {Pressable, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {AppText} from '../common/AppText';
 import {colors} from '../../theme';
+import {MIN_TOUCH} from '../../theme/layout';
 
 interface ScreenHeaderProps {
   title: string;
@@ -11,7 +12,6 @@ interface ScreenHeaderProps {
   right?: React.ReactNode;
   /** hairline divider under the header */
   bordered?: boolean;
-  /** compact left "‹" glyph vs "‹ Back" style; both use the chevron glyph */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -27,13 +27,24 @@ export function ScreenHeader({
   return (
     <View style={[styles.wrap, bordered && styles.bordered, style]}>
       {onBack && (
-        <Pressable onPress={onBack} hitSlop={10} style={styles.backBtn}>
+        <Pressable
+          onPress={onBack}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={styles.backBtn}>
           <AppText style={styles.backGlyph}>‹</AppText>
         </Pressable>
       )}
       <View style={styles.textCol}>
-        <AppText style={styles.title}>{title}</AppText>
-        {!!subtitle && <AppText style={styles.subtitle}>{subtitle}</AppText>}
+        <AppText style={styles.title} numberOfLines={2}>
+          {title}
+        </AppText>
+        {!!subtitle && (
+          <AppText style={styles.subtitle} numberOfLines={2}>
+            {subtitle}
+          </AppText>
+        )}
       </View>
       {right}
     </View>
@@ -46,6 +57,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 4,
+    minHeight: MIN_TOUCH,
   },
   bordered: {
     paddingHorizontal: 0,
@@ -53,9 +65,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  backBtn: {paddingVertical: 4, paddingHorizontal: 4},
+  backBtn: {
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   backGlyph: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
-  textCol: {flex: 1},
+  textCol: {flex: 1, minWidth: 0},
   title: {fontWeight: '800', fontSize: 20, color: colors.inkStrong},
   subtitle: {
     fontWeight: '400',

@@ -105,7 +105,15 @@ export function OrdersScreen() {
         const profileRes = await profileApi.getProfile();
         hubId = profileRes.ok ? profileRes.data?.hub?.id ?? null : null;
       }
-      const orders = await orderApi.listAvailable('all', hubId);
+      const listed = await orderApi.listAvailable('all', hubId);
+      if (!listed.ok) {
+        actions.patch({
+          ordersLoading: false,
+          ordersError: listed.error || 'Could not load orders',
+        });
+        return;
+      }
+      const orders = listed.data ?? [];
       const prev = stateRef.current;
       const restored =
         orders.find(
@@ -209,13 +217,74 @@ export function OrdersScreen() {
     try {
       const result = await orderApi.accept(id);
       if (result.ok) {
+        const accept = result.data;
+        const pickupName =
+          typeof accept?.pickup === 'string'
+            ? accept.pickup
+            : accept?.pickup?.name;
+        const pickupAddress =
+          typeof accept?.pickup === 'object'
+            ? accept?.pickup?.address || undefined
+            : undefined;
+        const fee = accept?.deliveryFee ?? accept?.payout;
+        const enriched = {
+          ...(fee != null ? {payout: fee, deliveryFee: fee} : {}),
+          ...(pickupName ? {pickup: pickupName} : {}),
+          ...(pickupAddress ? {pickupAddress} : {}),
+          ...(accept?.bay != null && accept.bay !== ''
+            ? {bay: accept.bay}
+            : {}),
+          ...(accept?.bagCode ? {bagCode: accept.bagCode} : {}),
+          ...(accept?.deliver ? {deliver: accept.deliver} : {}),
+          ...(accept?.num
+            ? {
+                num: accept.num.startsWith('#')
+                  ? accept.num
+                  : `#${accept.num}`,
+              }
+            : {}),
+          ...(accept?.raw ? {raw: accept.raw} : {}),
+          riderStage: accept?.riderStage || 'accepted',
+          assignedToMe: true,
+        };
+
+        // Prefer detail for complete rack/bag when accept payload is thin.
+        const detail = await orderApi.getOrderDetail(id);
+        if (detail.ok && detail.data) {
+          const d = detail.data;
+          const dPickup =
+            typeof d.pickup === 'string' ? d.pickup : d.pickup?.name;
+          const dAddr =
+            typeof d.pickup === 'object' ? d.pickup?.address || undefined : undefined;
+          const dFee = d.deliveryFee ?? d.payout;
+          Object.assign(enriched, {
+            ...(dFee != null ? {payout: dFee, deliveryFee: dFee} : {}),
+            ...(dPickup ? {pickup: dPickup} : {}),
+            ...(dAddr ? {pickupAddress: dAddr} : {}),
+            ...(d.bay ? {bay: d.bay} : {}),
+            ...(d.bagCode ? {bagCode: d.bagCode} : {}),
+            ...(typeof d.deliver === 'string' && d.deliver
+              ? {deliver: d.deliver}
+              : d.delivery?.address
+                ? {deliver: d.delivery.address}
+                : {}),
+          });
+        }
+
+        actions.patch({
+          orders: stateRef.current.orders.map(o =>
+            o.id === id ? {...o, ...enriched} : o,
+          ),
+        });
         actions.acceptOrder(id);
         nav.navigate('Accept');
       } else {
         const msg =
           result.appCode === 'ORDER_ALREADY_ASSIGNED'
             ? 'Another rider has already accepted this order.'
-            : result.error || 'Could not accept order';
+            : result.appCode === 'ORDER_OUT_OF_RADIUS'
+              ? 'This order is outside your 5 km delivery radius.'
+              : result.error || 'Could not accept order';
         actions.patch({ordersError: msg});
         Alert.alert('Could not accept', msg);
         void fetchOrders();

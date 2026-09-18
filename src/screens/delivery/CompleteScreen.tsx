@@ -1,17 +1,30 @@
-import React from 'react';
+import React, {useCallback} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {AppText} from '../../components/common/AppText';
 import {SuccessScreen} from '../../components/feedback/SuccessScreen';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
-import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {useHardwareBack} from '../../hooks/useHardwareBack';
+import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
 import {colors} from '../../theme';
 
 export function CompleteScreen() {
-  const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+
+  const exitToOrders = useCallback(() => {
+    actions.finishFlow();
+    resetTo('Main', {screen: 'Orders'});
+  }, [actions]);
+
+  // Block hardware back into proof-of-delivery after success.
+  useHardwareBack(
+    useCallback(() => {
+      exitToOrders();
+      return true;
+    }, [exitToOrders]),
+  );
 
   if (!a) {
     return (
@@ -24,10 +37,7 @@ export function CompleteScreen() {
           <PrimaryButton
             label="Back to Orders"
             variant="white"
-            onPress={() => {
-              actions.finishFlow();
-              nav.navigate('Main', {screen: 'Orders'});
-            }}
+            onPress={exitToOrders}
           />
         }
       />
@@ -53,10 +63,7 @@ export function CompleteScreen() {
         <PrimaryButton
           label="Back to Orders"
           variant="white"
-          onPress={() => {
-            actions.finishFlow();
-            nav.navigate('Main', {screen: 'Orders'});
-          }}
+          onPress={exitToOrders}
         />
       }
     />

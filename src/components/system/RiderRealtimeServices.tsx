@@ -10,7 +10,7 @@ import {registerPushTokenIfAvailable} from '../../services/push/pushService';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {getToken} from '../../services/api/client';
 
-/** Starts real GPS pings, push registration, and order socket after login. */
+/** Starts real GPS pings, heartbeat, push registration, and order socket after login. */
 export function RiderRealtimeServices() {
   const {state} = useRider();
 
@@ -39,6 +39,35 @@ export function RiderRealtimeServices() {
     state.activeId,
     state.bulkBatchId,
   ]);
+
+  useEffect(() => {
+    if (
+      !state.isAuthenticated ||
+      state.accountStatus !== 'approved' ||
+      !state.isOnline
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const {request} = await import('../../services/api/client');
+        if (!cancelled) {
+          await request('/picker/heartbeat', {method: 'POST', body: '{}'});
+        }
+      } catch {
+        // Best-effort presence; next tick retries.
+      }
+    };
+    void tick();
+    const id = setInterval(() => {
+      void tick();
+    }, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [state.isAuthenticated, state.accountStatus, state.isOnline]);
 
   useEffect(() => {
     if (

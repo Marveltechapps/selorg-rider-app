@@ -9,7 +9,7 @@ import {useRider} from '../../store/RiderContext';
 import {riderApi} from '../../services/api/riderApi';
 import {colors, radius} from '../../theme';
 
-/** Home → "Select a shift to start" sheet. */
+/** Home → shift picker, or 24h go-online when no slots are published. */
 export function ShiftSelectSheet() {
   const {state, actions} = useRider();
   const [loading, setLoading] = useState(false);
@@ -44,7 +44,7 @@ export function ShiftSelectSheet() {
     };
   }, [state.shiftSheetOpen, actions]);
 
-  async function handleStart() {
+  async function handleStartShift() {
     if (!state.pickedShiftId) {
       return;
     }
@@ -54,6 +54,7 @@ export function ShiftSelectSheet() {
       const result = await riderApi.startShift(state.pickedShiftId);
       if (result.ok) {
         actions.startShift();
+        actions.closeShiftSheet();
       } else {
         setError(result.error || 'Could not start shift');
       }
@@ -64,20 +65,45 @@ export function ShiftSelectSheet() {
     }
   }
 
+  async function handleGoOnline() {
+    setStarting(true);
+    setError('');
+    try {
+      const result = await actions.goOnline();
+      if (result.ok) {
+        actions.closeShiftSheet();
+      } else {
+        setError(result.error || 'Could not go online');
+      }
+    } catch {
+      setError('Could not go online');
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  const noShifts = !loading && state.shifts.length === 0;
+
   return (
     <BottomSheet
       visible={state.shiftSheetOpen}
       onClose={actions.closeShiftSheet}>
       <SheetHeading
-        title="Select a shift to start"
-        subtitle="Pick the slot you're working now to go online"
+        title={noShifts ? 'Go online' : 'Select a shift to start'}
+        subtitle={
+          noShifts
+            ? 'You can go online any time — 24 hour availability'
+            : "Pick the slot you're working now to go online"
+        }
       />
       {loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={colors.primary} />
         </View>
-      ) : state.shifts.length === 0 ? (
-        <AppText style={styles.empty}>No shifts available right now</AppText>
+      ) : noShifts ? (
+        <AppText style={styles.empty}>
+          No published shifts right now. Tap below to start taking orders.
+        </AppText>
       ) : (
         <View style={styles.list}>
           {state.shifts.map(sl => {
@@ -105,9 +131,9 @@ export function ShiftSelectSheet() {
       )}
       {!!error && <AppText style={styles.error}>{error}</AppText>}
       <PrimaryButton
-        label="Start Working"
-        onPress={handleStart}
-        disabled={!state.pickedShiftId || starting || loading}
+        label={noShifts ? 'Go Online' : 'Start Working'}
+        onPress={noShifts ? handleGoOnline : handleStartShift}
+        disabled={(!noShifts && !state.pickedShiftId) || starting || loading}
         height={52}
         borderRadius={radius.lg}
         style={styles.cta}

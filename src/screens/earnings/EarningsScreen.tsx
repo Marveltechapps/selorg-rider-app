@@ -68,7 +68,9 @@ export function EarningsScreen() {
 
       <GradientHeroCard style={styles.hero}>
         <AppText style={styles.heroKicker}>THIS WEEK</AppText>
-        <AppText style={styles.heroValue}>{w.total}</AppText>
+        <AppText style={styles.heroValue} numberOfLines={1}>
+          {w.total}
+        </AppText>
         <View style={styles.heroStats}>
           <HeroStat value={String(w.orders)} label="Deliveries" />
           <HeroStat value={w.avgPerOrder} label="Avg / order" />
@@ -155,9 +157,13 @@ export function EarningsScreen() {
 
 function HeroStat({value, label}: {value: string; label: string}) {
   return (
-    <View>
-      <AppText style={styles.heroStatValue}>{value}</AppText>
-      <AppText style={styles.heroStatLabel}>{label}</AppText>
+    <View style={styles.heroStat}>
+      <AppText style={styles.heroStatValue} numberOfLines={1}>
+        {value}
+      </AppText>
+      <AppText style={styles.heroStatLabel} numberOfLines={1}>
+        {label}
+      </AppText>
     </View>
   );
 }
@@ -204,19 +210,31 @@ const styles = StyleSheet.create({
     marginTop: 4,
     letterSpacing: -1,
   },
-  heroStats: {flexDirection: 'row', gap: 20, marginTop: 16},
-  heroStatValue: {fontWeight: '700', fontSize: 16, color: colors.white},
-  heroStatLabel: {fontWeight: '400', fontSize: 11, color: colors.onPrimarySoft},
+  heroStats: {flexDirection: 'row', flexWrap: 'wrap', gap: 20, marginTop: 16},
+  heroStat: {minWidth: 0, flexGrow: 1},
+  heroStatValue: {
+    fontWeight: '700',
+    fontSize: 16,
+    color: colors.white,
+    minWidth: 0,
+  },
+  heroStatLabel: {
+    fontWeight: '400',
+    fontSize: 11,
+    color: colors.onPrimarySoft,
+    minWidth: 0,
+  },
   payoutCard: {
     marginTop: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
+    gap: 12,
   },
   payoutTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   payoutSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
-  payoutRight: {alignItems: 'flex-end'},
+  payoutRight: {alignItems: 'flex-end', minWidth: 0, flexShrink: 0},
   payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primary},
   payoutWhen: {fontWeight: '400', fontSize: 11, color: colors.textMuted},
   section: {
@@ -234,9 +252,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     paddingHorizontal: 16,
+    gap: 12,
   },
   rowBorder: {borderBottomWidth: 1, borderBottomColor: colors.divider},
-  rowLabel: {fontWeight: '600', fontSize: 13, color: colors.ink},
+  rowLabel: {
+    fontWeight: '600',
+    fontSize: 13,
+    color: colors.ink,
+    flex: 1,
+    minWidth: 0,
+  },
   rowValue: {fontWeight: '800', fontSize: 15, color: colors.ink},
   dayRow: {
     flexDirection: 'row',
@@ -244,8 +269,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     paddingHorizontal: 16,
+    gap: 12,
   },
-  dayLeft: {flexDirection: 'row', alignItems: 'center', gap: 12},
+  dayLeft: {flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0},
   dayChip: {
     width: 38,
     height: 38,

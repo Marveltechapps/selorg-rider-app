@@ -1,7 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {AppText} from '../common/AppText';
-import {colors, radius, shadow} from '../../theme';
+import {colors, radius} from '../../theme';
 
 export interface SegOption {
   id: string;
@@ -14,7 +14,7 @@ interface SegmentedControlProps {
   onChange: (id: string) => void;
 }
 
-/** Login-method switcher — grey track with a white raised active pill. */
+/** Login-method switcher — light track, soft green active pill (no dark fill). */
 export function SegmentedControl({
   options,
   value,
@@ -28,8 +28,9 @@ export function SegmentedControl({
           <Pressable
             key={o.id}
             onPress={() => onChange(o.id)}
-            style={[styles.pill, on && [styles.pillOn, shadow('sm')]]}>
+            style={[styles.pill, on && styles.pillOn]}>
             <AppText
+              numberOfLines={1}
               style={[
                 styles.label,
                 {
@@ -50,17 +51,21 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
     gap: 4,
-    backgroundColor: colors.chipBg,
-    borderRadius: radius.md,
+    backgroundColor: colors.fieldBg2,
+    borderRadius: radius.lg,
     padding: 4,
   },
   pill: {
     flex: 1,
-    paddingVertical: 9,
+    minWidth: 0,
+    paddingVertical: 10,
     paddingHorizontal: 4,
-    borderRadius: 9,
+    borderRadius: radius.md,
     alignItems: 'center',
+    backgroundColor: 'transparent',
   },
-  pillOn: {backgroundColor: colors.white},
-  label: {fontSize: 13},
+  pillOn: {
+    backgroundColor: colors.white,
+  },
+  label: {fontSize: 13, minWidth: 0},
 });

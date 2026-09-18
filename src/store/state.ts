@@ -63,6 +63,8 @@ export interface RiderState {
   epEmail: string;
   epVehicle: string;
   epHubId: string | null;
+  epHubName: string | null;
+  onlineSince: string | null;
 
   prev: 'home' | 'profile';
 
@@ -163,6 +165,8 @@ export const initialState: RiderState = {
   epEmail: '',
   epVehicle: '',
   epHubId: null,
+  epHubName: null,
+  onlineSince: null,
 
   prev: 'profile',
 

@@ -7,18 +7,19 @@ interface PhoneInputProps {
   value: string;
   onChangeText: (v: string) => void;
   placeholder?: string;
+  invalid?: boolean;
 }
 
-/** "+91" prefix + divider + numeric field (Login / phone method). */
+/** "+91" prefix + numeric field (Login / phone method). */
 export function PhoneInput({
   value,
   onChangeText,
   placeholder = '10-digit number',
+  invalid,
 }: PhoneInputProps) {
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, invalid && styles.invalid]}>
       <AppText style={styles.prefix}>+91</AppText>
-      <View style={styles.divider} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -27,6 +28,8 @@ export function PhoneInput({
         placeholder={placeholder}
         placeholderTextColor={colors.textFaint}
         maxLength={10}
+        underlineColorAndroid="transparent"
+        selectionColor={colors.primary}
         style={styles.input}
       />
     </View>
@@ -37,27 +40,28 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     borderWidth: 1.5,
     borderColor: colors.inputBorder,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
-    backgroundColor: colors.fieldBg,
+    backgroundColor: colors.white,
   },
+  invalid: {borderColor: colors.danger},
   prefix: {
     fontFamily: FONT_FAMILY,
     fontWeight: '700',
     fontSize: 15,
-    color: colors.inkStrong,
+    color: colors.textSecondary,
   },
-  divider: {width: 1, height: 22, backgroundColor: colors.neutralTile},
   input: {
     flex: 1,
     fontFamily: FONT_FAMILY,
     fontWeight: '600',
     fontSize: 16,
-    color: colors.inkStrong,
+    color: colors.ink,
     paddingVertical: 14,
     letterSpacing: 1,
+    backgroundColor: 'transparent',
   },
 });

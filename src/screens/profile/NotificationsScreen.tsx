@@ -14,11 +14,14 @@ export function NotificationsScreen() {
   const [items, setItems] = useState<NotificationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [marking, setMarking] = useState(false);
+  const [readingId, setReadingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setActionError('');
     const result = await notificationApi.list();
     if (!result.ok) {
       setItems([]);
@@ -37,27 +40,37 @@ export function NotificationsScreen() {
   );
 
   const onRead = async (id: string, already: boolean) => {
-    if (already) {
+    if (already || readingId || marking) {
       return;
     }
+    setReadingId(id);
+    setActionError('');
     const result = await notificationApi.markRead(id);
-    if (result.ok) {
-      setItems(prev =>
-        prev.map(n => (n.id === id ? {...n, read: true} : n)),
-      );
+    setReadingId(null);
+    if (!result.ok) {
+      setActionError(result.error || 'Could not mark as read. Try again.');
+      return;
     }
+    setItems(prev =>
+      prev.map(n => (n.id === id ? {...n, read: true} : n)),
+    );
   };
 
   const onReadAll = async () => {
-    if (marking || items.every(n => n.read)) {
+    if (marking || readingId || items.every(n => n.read)) {
       return;
     }
     setMarking(true);
+    setActionError('');
     const result = await notificationApi.markAllRead();
     setMarking(false);
-    if (result.ok) {
-      setItems(prev => prev.map(n => ({...n, read: true})));
+    if (!result.ok) {
+      setActionError(
+        result.error || 'Could not mark all as read. Try again.',
+      );
+      return;
     }
+    setItems(prev => prev.map(n => ({...n, read: true})));
   };
 
   return (
@@ -67,7 +80,7 @@ export function NotificationsScreen() {
         onBack={() => nav.goBack()}
         right={
           items.some(n => !n.read) ? (
-            <Pressable onPress={() => void onReadAll()} disabled={marking}>
+            <Pressable onPress={() => void onReadAll()} disabled={marking || !!readingId}>
               <AppText style={styles.markAll}>
                 {marking ? 'Updating…' : 'Mark all read'}
               </AppText>
@@ -75,6 +88,14 @@ export function NotificationsScreen() {
           ) : undefined
         }
       />
+      {!!actionError && (
+        <Pressable
+          onPress={() => {
+            setActionError('');
+          }}>
+          <AppText style={styles.actionError}>{actionError}</AppText>
+        </Pressable>
+      )}
       {loading ? (
         <ActivityIndicator style={styles.loader} color={colors.primary} />
       ) : error ? (
@@ -89,12 +110,18 @@ export function NotificationsScreen() {
             <Pressable
               key={n.id}
               onPress={() => void onRead(n.id, n.read)}
+              disabled={!!readingId || marking}
               style={[styles.row, !n.read && styles.unread]}>
               <View style={styles.dotWrap}>
                 <View
                   style={[
                     styles.dot,
-                    {backgroundColor: n.read ? colors.neutralTile : colors.primary},
+                    {
+                      backgroundColor:
+                        n.read || readingId === n.id
+                          ? colors.neutralTile
+                          : colors.primary,
+                    },
                   ]}
                 />
               </View>
@@ -102,7 +129,9 @@ export function NotificationsScreen() {
                 <AppText style={styles.title}>{n.title}</AppText>
                 {!!n.body && <AppText style={styles.bodyText}>{n.body}</AppText>}
                 <AppText style={styles.time}>
-                  {n.time || n.createdAt || ''}
+                  {readingId === n.id
+                    ? 'Marking read…'
+                    : n.time || n.createdAt || ''}
                 </AppText>
               </View>
             </Pressable>
@@ -117,6 +146,13 @@ const styles = StyleSheet.create({
   body: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24},
   markAll: {fontWeight: '700', fontSize: 12, color: colors.primary},
   loader: {marginTop: 40},
+  actionError: {
+    fontWeight: '600',
+    fontSize: 12,
+    color: colors.danger,
+    marginTop: 10,
+    textAlign: 'center',
+  },
   empty: {
     fontWeight: '500',
     fontSize: 13,
@@ -134,11 +170,19 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-  unread: {backgroundColor: colors.primaryTint06, borderColor: 'rgba(35,114,39,.25)'},
+  unread: {
+    backgroundColor: colors.primaryTint06,
+    borderColor: 'rgba(35,114,39,.25)',
+  },
   dotWrap: {paddingTop: 6},
   dot: {width: 8, height: 8, borderRadius: 4},
   text: {flex: 1},
   title: {fontWeight: '700', fontSize: 14, color: colors.ink},
-  bodyText: {fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 2},
+  bodyText: {
+    fontWeight: '400',
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
   time: {fontWeight: '400', fontSize: 11, color: colors.textFaint, marginTop: 6},
 });

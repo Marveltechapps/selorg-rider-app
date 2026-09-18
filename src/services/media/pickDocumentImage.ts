@@ -3,6 +3,7 @@ import {
   launchCamera,
   launchImageLibrary,
   type Asset,
+  type CameraType,
   type ImageLibraryOptions,
   type PhotoQuality,
 } from 'react-native-image-picker';
@@ -41,6 +42,10 @@ export type PickedDocumentImage = {
   uri: string;
   fileName?: string;
   mimeType?: string;
+};
+
+type PickOptions = {
+  cameraType?: CameraType;
 };
 
 function extOf(name?: string): string {
@@ -91,17 +96,20 @@ function validateAsset(asset?: Asset | null): PickedDocumentImage | null {
   };
 }
 
-async function fromCamera(): Promise<PickedDocumentImage | null> {
+/** Launch camera and return the captured image, or null if cancelled. */
+export async function pickFromCamera(
+  cameraType: CameraType = 'back',
+): Promise<PickedDocumentImage | null> {
   const result = await launchCamera({
     ...PICKER_OPTS,
     saveToPhotos: false,
-    cameraType: 'back',
+    cameraType,
   });
   if (result.didCancel || result.errorCode) {
     if (result.errorCode === 'permission') {
       Alert.alert(
         'Permission needed',
-        'Allow camera access in Settings to photograph your documents.',
+        'Allow camera access in Settings to take a photo.',
       );
     } else if (result.errorMessage) {
       Alert.alert('Camera', result.errorMessage);
@@ -111,13 +119,14 @@ async function fromCamera(): Promise<PickedDocumentImage | null> {
   return validateAsset(result.assets?.[0]);
 }
 
-async function fromGallery(): Promise<PickedDocumentImage | null> {
+/** Open gallery and return the selected image, or null if cancelled. */
+export async function pickFromGallery(): Promise<PickedDocumentImage | null> {
   const result = await launchImageLibrary(PICKER_OPTS);
   if (result.didCancel || result.errorCode) {
     if (result.errorCode === 'permission') {
       Alert.alert(
         'Permission needed',
-        'Allow photo library access in Settings to upload documents.',
+        'Allow photo library access in Settings to choose a photo.',
       );
     } else if (result.errorMessage) {
       Alert.alert('Gallery', result.errorMessage);
@@ -130,19 +139,21 @@ async function fromGallery(): Promise<PickedDocumentImage | null> {
 /** Shows Camera / Gallery chooser and returns the selected image, or null if cancelled. */
 export function pickDocumentImage(
   title = 'Upload document',
+  opts?: PickOptions,
 ): Promise<PickedDocumentImage | null> {
+  const cameraType = opts?.cameraType || 'back';
   return new Promise(resolve => {
     const buttons = [
       {
         text: 'Take photo',
         onPress: () => {
-          void fromCamera().then(resolve);
+          void pickFromCamera(cameraType).then(resolve);
         },
       },
       {
         text: 'Choose from gallery',
         onPress: () => {
-          void fromGallery().then(resolve);
+          void pickFromGallery().then(resolve);
         },
       },
       {

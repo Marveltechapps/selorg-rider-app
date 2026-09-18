@@ -196,6 +196,9 @@ function friendlyMessage(status: number, msg?: string, appCode?: string, details
   if (appCode === 'ORDER_ALREADY_ASSIGNED') {
     return 'Another rider has already accepted this order.';
   }
+  if (appCode === 'ORDER_OUT_OF_RADIUS') {
+    return 'This order is outside your 5 km delivery radius.';
+  }
   if (status === 401) {
     return 'Session expired. Please sign in again.';
   }

@@ -51,6 +51,8 @@ export interface RiderProfileDto {
   phone: string | null;
   photoUrl?: string | null;
   status: string;
+  isOnline?: boolean;
+  onlineSince?: string | null;
   vehicle?: {
     type?: string;
     registrationNumber?: string;
@@ -130,8 +132,11 @@ export interface OrderListItemDto {
   num: string;
   raw?: string;
   payout: number;
+  deliveryFee?: number;
   pickup: string;
+  pickupAddress?: string | null;
   bay?: string;
+  bagCode?: string | null;
   deliver: string;
   distanceKm?: number;
   distance?: string;
@@ -151,6 +156,7 @@ export interface OrderDetailDto {
   num: string;
   raw?: string;
   payout: number;
+  deliveryFee?: number;
   /** String label or structured hub object from backend. */
   pickup?:
     | string
@@ -196,6 +202,22 @@ export interface OrderStatusUpdateDto {
   riderStage?: string;
   status?: string;
   updatedAt?: string;
+  num?: string;
+  raw?: string;
+  payout?: number;
+  deliveryFee?: number;
+  distanceKm?: number | null;
+  bay?: string | null;
+  bagCode?: string | null;
+  pickup?:
+    | string
+    | {
+        name?: string;
+        address?: string | null;
+        latitude?: number | null;
+        longitude?: number | null;
+      };
+  deliver?: string;
   cancellation?: {reason?: string; note?: string; reassigned?: boolean};
 }
 
@@ -324,6 +346,8 @@ export interface BulkStopDto {
   phase?: string;
   bagLoaded?: boolean;
   phone?: string;
+  paymentMode?: string;
+  codAmount?: number | null;
 }
 
 export interface BulkBatchDto {

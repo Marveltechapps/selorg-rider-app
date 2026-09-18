@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {colors, radius} from '../../theme';
+import {useLayout} from '../../theme/layout';
 
 interface BottomSheetProps {
   visible: boolean;
@@ -31,6 +32,8 @@ export function BottomSheet({
   contentStyle,
 }: BottomSheetProps) {
   const anim = React.useRef(new Animated.Value(0)).current;
+  const {height, isTablet, contentMaxWidth} = useLayout();
+  const maxSheet = Math.round(height * 0.9);
 
   React.useEffect(() => {
     if (visible) {
@@ -59,14 +62,25 @@ export function BottomSheet({
       <View style={styles.root}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <Animated.View
-          style={[styles.sheet, {opacity: anim, transform: [{translateY}]}]}>
+          style={[
+            styles.sheet,
+            {
+              opacity: anim,
+              transform: [{translateY}],
+              maxHeight: maxSheet,
+              maxWidth: isTablet ? contentMaxWidth : undefined,
+              alignSelf: isTablet ? 'center' : 'stretch',
+              width: isTablet ? '100%' : undefined,
+            },
+          ]}>
           <SafeAreaView edges={['bottom']}>
             <View style={styles.grabber} />
             {scroll ? (
               <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={contentStyle}
-                style={styles.scroll}>
+                style={{maxHeight: maxSheet - 48}}
+                keyboardShouldPersistTaps="handled">
                 {children}
               </ScrollView>
             ) : (
@@ -89,7 +103,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 26,
   },
-  scroll: {maxHeight: '100%'},
   grabber: {
     width: 40,
     height: 4,

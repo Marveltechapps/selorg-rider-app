@@ -29,6 +29,11 @@ function welcomeMessage(customerName?: string): OrderChatMessage {
   };
 }
 
+/** Live customer chat has no picker HTTP API yet — only local mock demo is interactive. */
+export function isOrderChatAvailable(orderId: string): boolean {
+  return environment.useMockData || isDummyOrderId(orderId);
+}
+
 async function read(orderId: string): Promise<OrderChatMessage[] | null> {
   const raw = await storageService.get(storageKey(orderId));
   if (!raw) {
@@ -53,6 +58,9 @@ export async function loadOrderChat(
   orderId: string,
   customerName?: string,
 ): Promise<OrderChatMessage[]> {
+  if (!isOrderChatAvailable(orderId)) {
+    return [];
+  }
   const existing = await read(orderId);
   if (existing && existing.length > 0) {
     return existing;
@@ -62,18 +70,25 @@ export async function loadOrderChat(
   return initial;
 }
 
-function shouldAutoReply(orderId: string): boolean {
-  return environment.useMockData || isDummyOrderId(orderId);
-}
-
 export async function sendOrderChat(
   orderId: string,
   text: string,
   customerName?: string,
-): Promise<{messages: OrderChatMessage[]; autoReply?: OrderChatMessage}> {
+): Promise<{
+  messages: OrderChatMessage[];
+  autoReply?: OrderChatMessage;
+  error?: string;
+}> {
   const trimmed = text.trim();
   if (!trimmed) {
     return {messages: await loadOrderChat(orderId, customerName)};
+  }
+  if (!isOrderChatAvailable(orderId)) {
+    return {
+      messages: [],
+      error:
+        'In-app customer chat is not available yet. Please call the customer.',
+    };
   }
   const messages = await loadOrderChat(orderId, customerName);
   const mine: OrderChatMessage = {
@@ -84,19 +99,14 @@ export async function sendOrderChat(
   };
   messages.push(mine);
 
-  let autoReply: OrderChatMessage | undefined;
-  if (shouldAutoReply(orderId)) {
-    const priorReplies = messages.filter(m => !m.me && m.id !== 'welcome')
-      .length;
-    const replyText =
-      CUSTOMER_REPLIES[priorReplies % CUSTOMER_REPLIES.length];
-    autoReply = {
-      id: `them-${Date.now()}`,
-      me: false,
-      text: replyText,
-      createdAt: new Date().toISOString(),
-    };
-  }
+  const priorReplies = messages.filter(m => !m.me && m.id !== 'welcome').length;
+  const replyText = CUSTOMER_REPLIES[priorReplies % CUSTOMER_REPLIES.length];
+  const autoReply: OrderChatMessage = {
+    id: `them-${Date.now()}`,
+    me: false,
+    text: replyText,
+    createdAt: new Date().toISOString(),
+  };
 
   await write(orderId, messages);
   return {messages, autoReply};
@@ -106,6 +116,9 @@ export async function appendOrderChat(
   orderId: string,
   message: OrderChatMessage,
 ): Promise<OrderChatMessage[]> {
+  if (!isOrderChatAvailable(orderId)) {
+    return [];
+  }
   const messages = (await read(orderId)) || [];
   messages.push(message);
   await write(orderId, messages);

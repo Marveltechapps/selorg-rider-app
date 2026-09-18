@@ -1,4 +1,5 @@
 import type {NavigatorScreenParams} from '@react-navigation/native';
+import type {KycDocumentType} from '../services/api/profileApi';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -50,6 +51,7 @@ export type RootStackParamList = {
 
   // profile area
   Docs: undefined;
+  UploadDocument: {type: KycDocumentType};
   Shifts: undefined;
   FloatCash: undefined;
   Wallet: undefined;

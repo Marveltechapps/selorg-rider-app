@@ -37,7 +37,11 @@ export function HistoryScreen() {
     try {
       if (filter === 'bulk') {
         setStandard([]);
-        setBulk(mapBulkHistory(await bulkApi.listBatches()));
+        const batches = await bulkApi.listBatches();
+        if (!batches.ok) {
+          throw new Error(batches.error || 'Could not load bulk history');
+        }
+        setBulk(mapBulkHistory(batches.data ?? []));
       } else if (filter === 'standard') {
         setBulk([]);
         setStandard(await riderApi.getHistory('standard'));
@@ -46,8 +50,11 @@ export function HistoryScreen() {
           riderApi.getHistory('standard'),
           bulkApi.listBatches(),
         ]);
+        if (!batches.ok) {
+          throw new Error(batches.error || 'Could not load bulk history');
+        }
         setStandard(std);
-        setBulk(mapBulkHistory(batches));
+        setBulk(mapBulkHistory(batches.data ?? []));
       }
     } catch (err) {
       setStandard([]);

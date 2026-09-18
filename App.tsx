@@ -8,10 +8,11 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RiderProvider} from './src/store/RiderContext';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import {RiderRealtimeServices} from './src/components/system/RiderRealtimeServices';
+import {colors} from './src/theme';
 
 function App(): React.JSX.Element {
   return (
-    <GestureHandlerRootView style={{flex: 1}}>
+    <GestureHandlerRootView style={{flex: 1, backgroundColor: colors.screen}}>
       <SafeAreaProvider>
         <RiderProvider>
           <RiderRealtimeServices />
