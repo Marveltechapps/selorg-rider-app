@@ -2,12 +2,16 @@ import React, {useEffect, useRef} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import type {LinkingOptions} from '@react-navigation/native';
 import type {RootStackParamList} from '../types/navigation';
-import {navigationRef, resetTo} from './navigationRef';
+import {navigationRef, resetTo, navigate} from './navigationRef';
 import {BottomTabNavigator} from './BottomTabNavigator';
 import {GlobalSheets} from '../components/bottomSheets';
 import {useRider} from '../store/RiderContext';
 import {colors} from '../theme';
+import {getMessagingInstance} from '../services/push/pushService';
+import {orderApi} from '../services/api/orderApi';
+import type {IncomingOrderPayload} from '../types';
 
 import {AuthLandingScreen} from '../screens/auth/AuthLandingScreen';
 import {LoginScreen} from '../screens/auth/LoginScreen';
@@ -20,6 +24,7 @@ import {NavScreen} from '../screens/delivery/NavScreen';
 import {OrderChatScreen} from '../screens/delivery/OrderChatScreen';
 import {PhotoScreen} from '../screens/delivery/PhotoScreen';
 import {CompleteScreen} from '../screens/delivery/CompleteScreen';
+import {IncomingOrderScreen} from '../screens/delivery/IncomingOrderScreen';
 
 import {BulkOverviewScreen} from '../screens/bulk/BulkOverviewScreen';
 import {BulkLoadingScreen} from '../screens/bulk/BulkLoadingScreen';
@@ -53,10 +58,47 @@ import {TermsScreen} from '../screens/profile/TermsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['riderapp://'],
+  config: {
+    screens: {
+      IncomingOrder: 'order/incoming',
+      Accept: 'order/accept',
+      Main: {
+        screens: {
+          Home: 'home',
+          Orders: 'orders',
+        },
+      },
+    },
+  },
+};
+
+function normalizeIncomingPayload(
+  raw: Record<string, unknown>,
+): IncomingOrderPayload | null {
+  const orderId = String(raw.orderId ?? '').trim();
+  if (!orderId) {
+    return null;
+  }
+  return {
+    orderId,
+    orderNum: String(raw.orderNum ?? orderId),
+    pickup: String(raw.pickup ?? ''),
+    deliver: String(raw.deliver ?? ''),
+    payout: Number(raw.payout ?? 0),
+    distance: String(raw.distance ?? ''),
+    time: String(raw.time ?? ''),
+    items: Number(raw.items ?? 0),
+    expiresAt: Date.now() + 30_000,
+  };
+}
+
 export function RootNavigator() {
-  const {state} = useRider();
+  const {state, actions} = useRider();
   const restored = useRef(false);
 
+  // ─── Cold-start session restore ───────────────────────────────────────────
   useEffect(() => {
     if (!state.sessionReady || restored.current) {
       return;
@@ -66,21 +108,94 @@ export function RootNavigator() {
       return;
     }
     restored.current = true;
-    // Pending/under-review skips the review screen and opens Home (Main)
     const route =
       state.accountStatus === 'approved' || state.accountStatus === 'pending'
         ? 'Main'
         : 'ObWelcome';
-    // Wait a tick so NavigationContainer is ready
     const t = setTimeout(() => resetTo(route), 0);
     return () => clearTimeout(t);
   }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
 
-  // Keep NavigationContainer mounted under the splash. Unmounting it whenever
-  // sessionReady flips remounts Auth/Login and feels like a page reload.
+  // ─── FCM cold-start: getInitialNotification ───────────────────────────────
+  useEffect(() => {
+    if (!state.sessionReady || !state.isAuthenticated || state.accountStatus !== 'approved') {
+      return;
+    }
+    const messaging = getMessagingInstance();
+    if (!messaging) {
+      return;
+    }
+    messaging.getInitialNotification().then(async message => {
+      const data = message?.data ?? {};
+      if (data.type !== 'order:assigned' || !data.orderId) {
+        return;
+      }
+      const orderId = String(data.orderId);
+      // Re-fetch to confirm order is still pending.
+      const detail = await orderApi.getOrderDetail(orderId).catch(() => null);
+      if (!detail?.ok || !detail.data) {
+        return;
+      }
+      const d = detail.data;
+      const payload = normalizeIncomingPayload({
+        orderId,
+        orderNum: d.num ?? orderId,
+        pickup: typeof d.pickup === 'string' ? d.pickup : (d.pickup as {name?: string})?.name ?? '',
+        deliver:
+          typeof d.delivery === 'string'
+            ? d.delivery
+            : (d.delivery as {address?: string})?.address ?? d.deliver ?? '',
+        payout: d.payout ?? 0,
+        distance: d.distance ?? '',
+        time: d.time ?? '',
+        items: d.items ?? 0,
+      });
+      if (payload) {
+        actions.showIncomingOrder(payload);
+        navigate('IncomingOrder');
+      }
+    });
+  }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
+
+  // ─── Pending notification stored by background/tap handlers ──────────────
+  useEffect(() => {
+    const orderId = state.pendingNotificationOrderId;
+    if (!orderId || !state.isAuthenticated || state.accountStatus !== 'approved') {
+      return;
+    }
+    actions.setPendingNotificationOrderId(null);
+    void orderApi.getOrderDetail(orderId).then(detail => {
+      if (!detail.ok || !detail.data) {
+        return;
+      }
+      const d = detail.data;
+      const payload = normalizeIncomingPayload({
+        orderId,
+        orderNum: d.num ?? orderId,
+        pickup: typeof d.pickup === 'string' ? d.pickup : (d.pickup as {name?: string})?.name ?? '',
+        deliver:
+          typeof d.delivery === 'string'
+            ? d.delivery
+            : (d.delivery as {address?: string})?.address ?? d.deliver ?? '',
+        payout: d.payout ?? 0,
+        distance: d.distance ?? '',
+        time: d.time ?? '',
+        items: d.items ?? 0,
+      });
+      if (payload) {
+        actions.showIncomingOrder(payload);
+        navigate('IncomingOrder');
+      }
+    });
+  }, [
+    state.pendingNotificationOrderId,
+    state.isAuthenticated,
+    state.accountStatus,
+  ]);
+
   return (
     <>
-      <NavigationContainer ref={navigationRef}>
+      <NavigationContainer ref={navigationRef} linking={linking}>
         <Stack.Navigator
           initialRouteName="AuthLanding"
           screenOptions={{headerShown: false, animation: 'slide_from_right'}}>
@@ -97,6 +212,17 @@ export function RootNavigator() {
           <Stack.Screen name="OrderChat" component={OrderChatScreen} />
           <Stack.Screen name="Photo" component={PhotoScreen} />
           <Stack.Screen name="Complete" component={CompleteScreen} />
+
+          {/* Full-screen incoming order modal — shown over any screen */}
+          <Stack.Screen
+            name="IncomingOrder"
+            component={IncomingOrderScreen}
+            options={{
+              presentation: 'fullScreenModal',
+              animation: 'slide_from_bottom',
+              gestureEnabled: false,
+            }}
+          />
 
           <Stack.Screen name="BulkOverview" component={BulkOverviewScreen} />
           <Stack.Screen name="BulkLoading" component={BulkLoadingScreen} />

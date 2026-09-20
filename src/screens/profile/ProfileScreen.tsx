@@ -11,6 +11,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
 import {profileApi} from '../../services/api';
+import {riderApi} from '../../services/api/riderApi';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
 import {environment} from '../../config/environment';
 import {colors, radius, shadow} from '../../theme';
@@ -33,36 +34,42 @@ export function ProfileScreen() {
   const [trips, setTrips] = useState('—');
   const [onTime, setOnTime] = useState('—');
   const [rating, setRating] = useState('—');
+  const [acceptanceRate, setAcceptanceRate] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [kycVerified, setKycVerified] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState('');
 
   const loadProfile = useCallback(async () => {
-    const result = await profileApi.getProfile();
-    if (!result.ok || !result.data) {
-      return;
+    const [result, dashRes] = await Promise.all([
+      profileApi.getProfile(),
+      riderApi.getDashboardToday(),
+    ]);
+    if (result.ok && result.data) {
+      const p = result.data;
+      actions.patch({
+        epName: p.name || '',
+        epEmail: p.email || '',
+        epVehicle:
+          p.vehicle?.registrationNumber ||
+          p.vehicle?.label ||
+          '',
+        floatingCash: p.floatCash ?? 0,
+      });
+      setPhotoUrl(p.photoUrl || null);
+      setKycVerified(!!p.kycVerified);
+      if (p.stats?.totalTrips != null) {
+        setTrips(p.stats.totalTrips.toLocaleString('en-IN'));
+      }
+      if (p.stats?.onTimePercent != null) {
+        setOnTime(`${p.stats.onTimePercent}%`);
+      }
+      if (p.stats?.rating != null) {
+        setRating(String(p.stats.rating));
+      }
     }
-    const p = result.data;
-    actions.patch({
-      epName: p.name || '',
-      epEmail: p.email || '',
-      epVehicle:
-        p.vehicle?.registrationNumber ||
-        p.vehicle?.label ||
-        '',
-      floatingCash: p.floatCash ?? 0,
-    });
-    setPhotoUrl(p.photoUrl || null);
-    setKycVerified(!!p.kycVerified);
-    if (p.stats?.totalTrips != null) {
-      setTrips(p.stats.totalTrips.toLocaleString('en-IN'));
-    }
-    if (p.stats?.onTimePercent != null) {
-      setOnTime(`${p.stats.onTimePercent}%`);
-    }
-    if (p.stats?.rating != null) {
-      setRating(String(p.stats.rating));
+    if (dashRes.ok && dashRes.data?.acceptanceRate != null) {
+      setAcceptanceRate(`${dashRes.data.acceptanceRate}%`);
     }
   }, [actions]);
 
@@ -217,6 +224,7 @@ export function ProfileScreen() {
           <View style={styles.tiles}>
             <StatTile value={trips} label="Total trips" />
             <StatTile value={onTime} label="On-time" />
+            <StatTile value={acceptanceRate ?? '—'} label="Acceptance" />
             <StatTile
               value={`₹${state.floatingCash.toLocaleString('en-IN')}`}
               label="Float cash"

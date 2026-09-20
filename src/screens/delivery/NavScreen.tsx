@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {Alert, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {ChatIcon, PhoneIcon} from '../../components/common/Icons';
@@ -12,6 +12,8 @@ import {activeOrder} from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
 import {applyDetailCoords, deliverDestination} from '../../utils/mapCoords';
 import {openDialer} from '../../utils/phone';
+import {openMapsNavigation} from '../../utils/openMaps';
+import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {colors} from '../../theme';
 import type {LatLng} from 'react-native-maps';
 
@@ -32,6 +34,7 @@ export function NavScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const {callState, requestCall} = useMaskedCall();
   const [destination, setDestination] = useState<LatLng | null>(
     toLatLng(a?.deliverCoords),
   );
@@ -92,6 +95,18 @@ export function NavScreen() {
     routeLabel ||
     (a.time ? `${a.distance} · ${a.time}` : a.distance || '—');
 
+  const handleSOS = () => {
+    Alert.alert(
+      'Emergency SOS',
+      'Call emergency services or Selorg support?',
+      [
+        {text: 'Emergency (112)', style: 'destructive', onPress: () => void openDialer('112')},
+        {text: 'Selorg Support', onPress: () => void openDialer('18001234567')},
+        {text: 'Cancel', style: 'cancel'},
+      ],
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.flex}>
@@ -111,10 +126,21 @@ export function NavScreen() {
             style={styles.backBtn}>
             <AppText style={styles.backGlyph}>‹</AppText>
           </Pressable>
+          <Pressable onPress={handleSOS} style={styles.sosBtn}>
+            <AppText style={styles.sosBtnText}>SOS</AppText>
+          </Pressable>
           <View style={styles.statusPill}>
             <AppText style={styles.statusPillText}>Out for delivery</AppText>
           </View>
           <View style={styles.floatCard}>
+            {!!a.deliveryNote && (
+              <View style={styles.instrBanner}>
+                <AppText style={styles.instrEmoji}>📝</AppText>
+                <AppText style={styles.instrText} numberOfLines={2}>
+                  {a.deliveryNote}
+                </AppText>
+              </View>
+            )}
             <View style={styles.floatTop}>
               <View style={styles.floatIcon}>
                 <AppText style={styles.floatEmoji}>📍</AppText>
@@ -124,16 +150,22 @@ export function NavScreen() {
                   {a.deliver || 'Delivery address'}
                 </AppText>
                 <AppText style={styles.floatSub}>{etaText}</AppText>
+                {!!a.customerMaskedPhone && (
+                  <AppText style={styles.maskedPhone}>
+                    {a.customerName ? `${a.customerName} · ` : ''}{a.customerMaskedPhone}
+                  </AppText>
+                )}
               </View>
             </View>
             <View style={styles.callRow}>
               <Pressable
-                onPress={() => {
-                  void openDialer(a.customerPhone);
-                }}
-                style={styles.callBtn}>
-                <PhoneIcon size={15} color={colors.primary} />
-                <AppText style={styles.callBtnText}>Call</AppText>
+                onPress={() => void requestCall(a.id)}
+                disabled={callState === 'connecting'}
+                style={[styles.callBtn, callState === 'connecting' && styles.callBtnBusy]}>
+                <PhoneIcon size={15} color={callState === 'connecting' ? colors.textFaint : colors.primary} />
+                <AppText style={[styles.callBtnText, callState === 'connecting' && styles.callBtnTextBusy]}>
+                  {callState === 'connecting' ? 'Calling…' : 'Call'}
+                </AppText>
               </Pressable>
               <Pressable
                 onPress={() =>
@@ -146,6 +178,20 @@ export function NavScreen() {
                 <ChatIcon size={15} color={colors.primary} />
                 <AppText style={styles.callBtnText}>Chat</AppText>
               </Pressable>
+              {destination && (
+                <Pressable
+                  onPress={() =>
+                    void openMapsNavigation({
+                      latitude: destination.latitude,
+                      longitude: destination.longitude,
+                      label: a.deliver,
+                    })
+                  }
+                  style={styles.callBtn}>
+                  <AppText style={styles.mapsEmoji}>🗺</AppText>
+                  <AppText style={styles.callBtnText}>Maps</AppText>
+                </Pressable>
+              )}
             </View>
           </View>
         </LiveMap>
@@ -228,6 +274,33 @@ const styles = StyleSheet.create({
   floatText: {flex: 1},
   floatTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   floatSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
+  maskedPhone: {fontWeight: '600', fontSize: 11, color: colors.textSecondary, marginTop: 3},
+  sosBtn: {
+    position: 'absolute',
+    top: 14,
+    left: 62,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+    elevation: 4,
+  },
+  sosBtnText: {fontWeight: '800', fontSize: 12, color: colors.white, letterSpacing: 0.6},
+  instrBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: colors.warnBg,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+  },
+  instrEmoji: {fontSize: 14, marginTop: 1},
+  instrText: {flex: 1, fontWeight: '500', fontSize: 12, color: colors.ink, lineHeight: 18},
+  mapsEmoji: {fontSize: 14},
   callRow: {flexDirection: 'row', gap: 10, marginTop: 12},
   callBtn: {
     flex: 1,
@@ -242,6 +315,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   callBtnText: {fontWeight: '700', fontSize: 13, color: colors.primary},
+  callBtnBusy: {opacity: 0.55},
+  callBtnTextBusy: {color: colors.textFaint},
   footer: {
     padding: 16,
     backgroundColor: colors.white,

@@ -6,7 +6,7 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {BULK_STATUS_META, selectBulk} from '../../store/selectors';
-import {openDialer} from '../../utils/phone';
+import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {colors, radius} from '../../theme';
 
 export function BulkStopDetailScreen() {
@@ -14,6 +14,7 @@ export function BulkStopDetailScreen() {
   const {state, actions} = useRider();
   const b = selectBulk(state);
   const d = b.detailStop;
+  const {callState, requestCall} = useMaskedCall();
   if (!d) {
     return null;
   }
@@ -57,11 +58,12 @@ export function BulkStopDetailScreen() {
 
         <View style={styles.actions}>
           <Pressable
-            onPress={() => {
-              void openDialer(d.phone);
-            }}
-            style={styles.callBtn}>
-            <AppText style={styles.callBtnText}>📞 Call</AppText>
+            onPress={() => void requestCall(d.id)}
+            disabled={callState === 'connecting'}
+            style={[styles.callBtn, callState === 'connecting' && {opacity: 0.55}]}>
+            <AppText style={styles.callBtnText}>
+              {callState === 'connecting' ? '⏳ Calling…' : '📞 Call'}
+            </AppText>
           </Pressable>
           <Pressable
             onPress={() => actions.openException(d.idx)}

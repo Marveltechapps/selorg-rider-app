@@ -9,19 +9,27 @@ import {riderApi, type EarningsSummary} from '../../services/api';
 import type {EarningsDay} from '../../types';
 import {colors} from '../../theme';
 
+type Period = 'today' | 'week' | 'month';
+const PERIODS: {id: Period; label: string}[] = [
+  {id: 'today', label: 'Today'},
+  {id: 'week', label: 'This week'},
+  {id: 'month', label: 'This month'},
+];
+
 export function EarningsScreen() {
+  const [period, setPeriod] = useState<Period>('week');
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
   const [daily, setDaily] = useState<EarningsDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (p: Period = 'week') => {
     setLoading(true);
     setError('');
     try {
       const [s, d] = await Promise.all([
-        riderApi.getEarningsSummary(),
-        riderApi.getDailyBreakdown(),
+        riderApi.getEarningsSummary(p),
+        riderApi.getDailyBreakdown(p),
       ]);
       setSummary(s);
       setDaily(d);
@@ -34,13 +42,18 @@ export function EarningsScreen() {
     }
   }, []);
 
+  const handlePeriod = (p: Period) => {
+    setPeriod(p);
+    void load(p);
+  };
+
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load]),
+      void load(period);
+    }, [load, period]),
   );
 
-  if (loading && !summary) {
+  if (loading && !summary && !error) {
     return (
       <Screen contentContainerStyle={styles.center}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -66,8 +79,30 @@ export function EarningsScreen() {
     <Screen contentContainerStyle={styles.body}>
       <AppText style={styles.title}>Earnings</AppText>
 
+      <View style={styles.periodRow}>
+        {PERIODS.map(p => (
+          <Pressable
+            key={p.id}
+            onPress={() => handlePeriod(p.id)}
+            style={[
+              styles.periodChip,
+              period === p.id && styles.periodChipActive,
+            ]}>
+            <AppText
+              style={[
+                styles.periodChipText,
+                period === p.id && styles.periodChipTextActive,
+              ]}>
+              {p.label}
+            </AppText>
+          </Pressable>
+        ))}
+      </View>
+
       <GradientHeroCard style={styles.hero}>
-        <AppText style={styles.heroKicker}>THIS WEEK</AppText>
+        <AppText style={styles.heroKicker}>
+          {PERIODS.find(p => p.id === period)?.label.toUpperCase() ?? 'THIS WEEK'}
+        </AppText>
         <AppText style={styles.heroValue}>{w.total}</AppText>
         <View style={styles.heroStats}>
           <HeroStat value={String(w.orders)} label="Deliveries" />
@@ -163,7 +198,29 @@ function HeroStat({value, label}: {value: string; label: string}) {
 }
 
 const styles = StyleSheet.create({
-  body: {padding: 16, paddingBottom: 24},
+  body: {padding: 16, paddingBottom: 24, gap: 0},
+  periodRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  periodChip: {
+    flex: 1,
+    height: 36,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  periodChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  periodChipText: {fontWeight: '700', fontSize: 12, color: colors.textSecondary},
+  periodChipTextActive: {color: colors.white},
   center: {
     flex: 1,
     alignItems: 'center',

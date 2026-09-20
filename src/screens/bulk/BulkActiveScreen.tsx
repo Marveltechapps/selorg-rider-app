@@ -18,7 +18,7 @@ import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
 import {bulkApi} from '../../services/api/bulkApi';
 import {hubLatLng} from '../../utils/mapCoords';
-import {openDialer} from '../../utils/phone';
+import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {colors} from '../../theme';
 
 export function BulkActiveScreen() {
@@ -27,6 +27,7 @@ export function BulkActiveScreen() {
   const {state, actions} = useRider();
   const b = selectBulk(state);
   const cur = b.current;
+  const {callState, requestCall} = useMaskedCall();
 
   const phaseAction = async () => {
     if (state.bulkStopPhase === 'arrived') {
@@ -111,12 +112,11 @@ export function BulkActiveScreen() {
                   <AppText style={styles.pillText}>⏱ {cur.eta}</AppText>
                 </View>
                 <Pressable
-                  onPress={() => {
-                    void openDialer(cur.phone);
-                  }}
+                  onPress={() => void requestCall(cur.id)}
+                  disabled={callState === 'connecting'}
                   style={styles.pill}>
-                  <AppText style={[styles.pillText, {color: colors.primary}]}>
-                    📞 Call
+                  <AppText style={[styles.pillText, {color: callState === 'connecting' ? colors.textFaint : colors.primary}]}>
+                    {callState === 'connecting' ? '⏳ Calling…' : '📞 Call'}
                   </AppText>
                 </Pressable>
               </View>

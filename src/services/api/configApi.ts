@@ -67,4 +67,14 @@ export const configApi = {
       body: JSON.stringify({token, platform, deviceId, appVersion}),
     });
   },
+
+  unregisterPushToken(
+    token: string,
+    deviceId?: string,
+  ): Promise<ApiResult<{removed: boolean}>> {
+    return request('/picker/push-token', {
+      method: 'DELETE',
+      body: JSON.stringify({token, deviceId}),
+    });
+  },
 };

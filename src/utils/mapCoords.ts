@@ -97,15 +97,24 @@ export function applyDetailCoords(
   const deliverCoords =
     deliverDestination(order, detail) ?? order.deliverCoords;
   const customer = detail.customer;
-  const customerPhone =
-    customer?.phone || order.customerPhone || undefined;
   const customerName =
     customer?.name || order.customerName || undefined;
+  const customerMaskedPhone =
+    customer?.maskedPhone || customer?.phoneMasked || order.customerMaskedPhone || undefined;
+  const deliveryNote =
+    (detail.delivery as {note?: string} | undefined)?.note ||
+    detail.deliveryNote ||
+    order.deliveryNote ||
+    undefined;
+  const tip = detail.tip ?? order.tip ?? null;
+
   return {
     ...order,
     ...(pickupCoords ? {pickupCoords} : {}),
     ...(deliverCoords ? {deliverCoords} : {}),
     ...(customerName ? {customerName} : {}),
-    ...(customerPhone ? {customerPhone} : {}),
+    ...(customerMaskedPhone ? {customerMaskedPhone} : {}),
+    ...(deliveryNote ? {deliveryNote} : {}),
+    ...(tip != null ? {tip} : {}),
   };
 }

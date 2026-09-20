@@ -43,6 +43,14 @@ export function CompleteScreen() {
         <View style={styles.card}>
           <AppText style={styles.earnLabel}>You earned</AppText>
           <AppText style={styles.earnValue}>₹{a.payout}</AppText>
+          {a.tip != null && a.tip > 0 && (
+            <View style={styles.tipRow}>
+              <AppText style={styles.tipEmoji}>🎁</AppText>
+              <AppText style={styles.tipText}>
+                Includes ₹{a.tip} tip from customer
+              </AppText>
+            </View>
+          )}
           <View style={styles.stats}>
             <Stat value={a.time || '—'} label="Trip time" />
             <Stat value={a.distance || '—'} label="Distance" />
@@ -80,6 +88,19 @@ const styles = StyleSheet.create({
     marginTop: 26,
     width: '100%',
   },
+  tipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    alignSelf: 'flex-start',
+  },
+  tipEmoji: {fontSize: 13},
+  tipText: {fontWeight: '600', fontSize: 12, color: colors.white},
   earnLabel: {fontWeight: '400', fontSize: 12, color: colors.onPrimarySoft},
   earnValue: {
     fontWeight: '800',

@@ -42,6 +42,10 @@ function mapOrder(dto: OrderListItemDto): Order {
     priority: !!dto.priority,
     riderStage: dto.riderStage,
     assignedToMe: !!dto.assignedToMe,
+    paymentMode: dto.paymentMode === 'cod' ? 'cod' : dto.paymentMode === 'prepaid' ? 'prepaid' : undefined,
+    codAmount: dto.codAmount ?? null,
+    deliveryNote: dto.deliveryNote ?? undefined,
+    tip: dto.tip ?? null,
   };
 }
 
@@ -85,6 +89,7 @@ export interface OrderApi {
       photo?: boolean;
       photoId?: string;
       codCollected?: number;
+      noContactDelivery?: boolean;
       location?: {latitude: number; longitude: number};
     },
   ): Promise<ApiResult<CompleteDeliveryDto>>;
@@ -93,6 +98,7 @@ export interface OrderApi {
     reason: string,
     note?: string,
   ): Promise<ApiResult<OrderStatusUpdateDto>>;
+  requestCall(orderId: string): Promise<ApiResult<{callSid: string; status: string}>>;
 }
 
 export const orderApi: OrderApi = {
@@ -128,10 +134,6 @@ export const orderApi: OrderApi = {
         itemsList: dummyBagItems(orderId),
         customer: {
           name: order.customerName || 'Customer',
-          phone: order.customerPhone,
-          phoneMasked: order.customerPhone
-            ? `+91 ${order.customerPhone.slice(0, 2)}XXX XX${order.customerPhone.slice(-3)}`
-            : undefined,
         },
         delivery: order.deliverCoords
           ? {
@@ -259,6 +261,9 @@ export const orderApi: OrderApi = {
     if (opts?.codCollected != null) {
       body.codCollected = opts.codCollected;
     }
+    if (opts?.noContactDelivery) {
+      body.noContactDelivery = true;
+    }
     if (opts?.location) {
       body.location = opts.location;
     }
@@ -289,6 +294,16 @@ export const orderApi: OrderApi = {
         body: JSON.stringify({status: 'cancelled', reason, note}),
         idempotent: true,
       },
+    );
+  },
+
+  async requestCall(orderId) {
+    if (isMockOrder(orderId)) {
+      return {ok: false, error: 'CALL_MASKING_UNAVAILABLE', appCode: 'CALL_MASKING_UNAVAILABLE'};
+    }
+    return request<{callSid: string; status: string}>(
+      `/picker/shared-orders/${orderId}/call-customer`,
+      {method: 'POST'},
     );
   },
 };

@@ -9,7 +9,7 @@ export const activeOrder = (s: RiderState): Order | null => {
   if (!s.activeId) {
     return s.orders[0] ?? null;
   }
-  return s.orders.find(o => o.id === s.activeId) ?? s.orders[0] ?? null;
+  return s.orders.find(o => o.id === s.activeId) ?? null;
 };
 
 export const availableOrders = (s: RiderState): Order[] =>
@@ -26,7 +26,7 @@ export const checkedCount = (s: RiderState): number =>
   Object.values(s.checked).filter(Boolean).length;
 
 export const allItemsChecked = (s: RiderState): boolean =>
-  s.bagItems.length > 0 && checkedCount(s) === s.bagItems.length;
+  s.bagItems.length === 0 || checkedCount(s) === s.bagItems.length;
 
 export const FLOW_LABELS: Record<string, string> = {
   accept: 'Accepted · Head to store',

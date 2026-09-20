@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
+  DeviceEventEmitter,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,7 +15,7 @@ import {AppText} from '../../components/common/AppText';
 import {PhoneIcon, SendIcon} from '../../components/common/Icons';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
-import {openDialer} from '../../utils/phone';
+import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {
   appendOrderChat,
   loadOrderChat,
@@ -32,7 +33,7 @@ export function OrderChatScreen({navigation, route}: Props) {
   const orderId = route.params.orderId || a?.id || '';
   const customerName =
     a?.customerName || route.params.customerName || 'Customer';
-  const customerPhone = a?.customerPhone;
+  const {callState, requestCall} = useMaskedCall();
   const scrollRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<OrderChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -62,6 +63,28 @@ export function OrderChatScreen({navigation, route}: Props) {
     return () => clearTimeout(t);
   }, [messages.length]);
 
+  // Real-time: customer message arrives via Socket.IO → DeviceEventEmitter
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(
+      'delivery:chat_message',
+      (raw: {messageId: string; senderType: string; body: string; createdAt: string; orderId: string}) => {
+        if (raw.orderId !== orderId || raw.senderType === 'rider') {
+          return;
+        }
+        const incoming: OrderChatMessage = {
+          id: raw.messageId,
+          me: false,
+          text: raw.body,
+          createdAt: raw.createdAt,
+        };
+        setMessages(prev =>
+          prev.find(m => m.id === incoming.id) ? prev : [...prev, incoming],
+        );
+      },
+    );
+    return () => sub.remove();
+  }, [orderId]);
+
   const onSend = useCallback(async () => {
     const text = input.trim();
     if (!text || !orderId || sending) {
@@ -89,16 +112,17 @@ export function OrderChatScreen({navigation, route}: Props) {
         <View style={styles.headerText}>
           <AppText style={styles.headerTitle}>{customerName}</AppText>
           <AppText style={styles.headerSub}>
-            {a?.num ? `${a.num} · Delivery chat` : 'Delivery chat'}
+            {[a?.num, a?.customerMaskedPhone, 'Delivery chat']
+              .filter(Boolean)
+              .join(' · ')}
           </AppText>
         </View>
         <Pressable
-          onPress={() => {
-            void openDialer(customerPhone);
-          }}
+          onPress={() => void requestCall(orderId)}
+          disabled={callState === 'connecting'}
           style={styles.headerCall}
           hitSlop={8}>
-          <PhoneIcon size={18} color={colors.primary} />
+          <PhoneIcon size={18} color={callState === 'connecting' ? colors.textFaint : colors.primary} />
         </Pressable>
       </View>
 

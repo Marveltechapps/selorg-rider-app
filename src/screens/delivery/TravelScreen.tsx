@@ -4,6 +4,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {LiveMap} from '../../components/feedback/LiveMap';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
+import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
@@ -12,6 +13,7 @@ import {
   applyDetailCoords,
   pickupDestination,
 } from '../../utils/mapCoords';
+import {openMapsNavigation} from '../../utils/openMaps';
 import {colors} from '../../theme';
 
 export function TravelScreen() {
@@ -34,14 +36,14 @@ export function TravelScreen() {
         return;
       }
       const enriched = applyDetailCoords(a, detail.data);
+      actions.patch({
+        orders: state.orders.map(o =>
+          o.id === a.id ? {...o, ...enriched} : o,
+        ),
+      });
       const next = pickupDestination(enriched, state.epHubId || state.obHub);
       if (next) {
         setDestination(next);
-        actions.patch({
-          orders: state.orders.map(o =>
-            o.id === a.id ? {...o, ...enriched} : o,
-          ),
-        });
       }
     })();
     return () => {
@@ -102,6 +104,20 @@ export function TravelScreen() {
               nav.navigate('Bag');
             }}
           />
+          {destination && (
+            <OutlineButton
+              label="🗺  Open in Maps"
+              height={44}
+              borderRadius={999}
+              onPress={() =>
+                void openMapsNavigation({
+                  latitude: destination.latitude,
+                  longitude: destination.longitude,
+                  label: a.pickup,
+                })
+              }
+            />
+          )}
         </View>
       </View>
     </SafeAreaView>

@@ -10,6 +10,7 @@ import type {
   ContactVia,
   FloatTxn,
   FlowScreen,
+  IncomingOrderPayload,
   LoginMethod,
   Order,
   OrderItem,
@@ -33,6 +34,7 @@ export interface RiderState {
   authBusy: boolean;
 
   isOnline: boolean;
+  isOnBreak: boolean;
   shiftSheetOpen: boolean;
   activeShiftId: string | null;
   pickedShiftId: string | null;
@@ -99,7 +101,6 @@ export interface RiderState {
     dist: string;
     eta: string;
     items: number;
-    phone?: string;
   }>;
   bulkBatchStatus: BulkBatchStatus;
   bulkLoaded: Record<string, boolean>;
@@ -116,6 +117,11 @@ export interface RiderState {
   bulkReturnTo: 'BulkActive' | 'BulkOverview' | 'BulkAllStops';
 
   historyFilter: 'all' | 'standard' | 'bulk';
+
+  incomingOrder: IncomingOrderPayload | null;
+  incomingOrderQueue: IncomingOrderPayload[];
+  seenOrderIds: string[];
+  pendingNotificationOrderId: string | null;
 }
 
 export const initialState: RiderState = {
@@ -133,6 +139,7 @@ export const initialState: RiderState = {
   authBusy: false,
 
   isOnline: false,
+  isOnBreak: false,
   shiftSheetOpen: false,
   activeShiftId: null,
   pickedShiftId: null,
@@ -206,4 +213,9 @@ export const initialState: RiderState = {
   bulkReturnTo: 'BulkActive',
 
   historyFilter: 'all',
+
+  incomingOrder: null,
+  incomingOrderQueue: [],
+  seenOrderIds: [],
+  pendingNotificationOrderId: null,
 };

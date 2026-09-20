@@ -103,8 +103,14 @@ export function CancelOrderSheet() {
         <>
           <SheetHeading
             title={`Cancel order ${num}?`}
-            subtitle="Choose a reason. Frequent cancellations may affect your rating."
+            subtitle="Choose a reason below."
           />
+          <View style={styles.warnBanner}>
+            <AppText style={styles.warnEmoji}>⚠️</AppText>
+            <AppText style={styles.warnText}>
+              Cancelling reduces your acceptance rate and may disqualify you from daily bonuses.
+            </AppText>
+          </View>
           <View style={styles.list}>
             {reasons.map(r => (
               <RadioRow
@@ -191,6 +197,19 @@ export function CancelOrderSheet() {
 }
 
 const styles = StyleSheet.create({
+  warnBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  warnEmoji: {fontSize: 14, marginTop: 1},
+  warnText: {flex: 1, fontWeight: '500', fontSize: 12, color: '#92400E', lineHeight: 18},
   list: {gap: 9, marginTop: 16},
   note: {
     borderWidth: 1.5,

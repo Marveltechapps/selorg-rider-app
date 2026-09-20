@@ -1,6 +1,4 @@
-import {environment} from '../config/environment';
-import {isDummyOrderId} from '../mock/orders';
-import {storageService} from './storage/storageService';
+import {request} from './api/client';
 
 export interface OrderChatMessage {
   id: string;
@@ -9,105 +7,68 @@ export interface OrderChatMessage {
   createdAt: string;
 }
 
-const CUSTOMER_REPLIES = [
-  "I'm home — please call when you reach.",
-  'Okay, coming down in 2 minutes.',
-  'Please leave it at the gate, thanks.',
-];
-
-function storageKey(orderId: string): string {
-  return `order_chat_${orderId}`;
+interface DeliveryMessageDto {
+  messageId: string;
+  orderId: string;
+  senderType: 'rider' | 'customer';
+  senderId: string;
+  body: string;
+  createdAt: string;
 }
 
-function welcomeMessage(customerName?: string): OrderChatMessage {
-  const who = customerName?.trim() || 'your customer';
+function toLocal(dto: DeliveryMessageDto): OrderChatMessage {
   return {
-    id: 'welcome',
-    me: false,
-    text: `Hi, this is ${who}. Message me here if you need help finding the drop.`,
-    createdAt: new Date().toISOString(),
+    id: dto.messageId,
+    me: dto.senderType === 'rider',
+    text: dto.body,
+    createdAt: typeof dto.createdAt === 'string' ? dto.createdAt : new Date(dto.createdAt).toISOString(),
   };
-}
-
-async function read(orderId: string): Promise<OrderChatMessage[] | null> {
-  const raw = await storageService.get(storageKey(orderId));
-  if (!raw) {
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(raw) as OrderChatMessage[];
-    return Array.isArray(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-async function write(
-  orderId: string,
-  messages: OrderChatMessage[],
-): Promise<void> {
-  await storageService.set(storageKey(orderId), JSON.stringify(messages));
 }
 
 export async function loadOrderChat(
   orderId: string,
-  customerName?: string,
+  _customerName?: string,
 ): Promise<OrderChatMessage[]> {
-  const existing = await read(orderId);
-  if (existing && existing.length > 0) {
-    return existing;
+  const result = await request<DeliveryMessageDto[]>(
+    `/picker/shared-orders/${orderId}/chat`,
+  );
+  if (!result.ok || !result.data) {
+    return [];
   }
-  const initial = [welcomeMessage(customerName)];
-  await write(orderId, initial);
-  return initial;
-}
-
-function shouldAutoReply(orderId: string): boolean {
-  return environment.useMockData || isDummyOrderId(orderId);
+  return result.data.map(toLocal);
 }
 
 export async function sendOrderChat(
   orderId: string,
   text: string,
-  customerName?: string,
+  _customerName?: string,
 ): Promise<{messages: OrderChatMessage[]; autoReply?: OrderChatMessage}> {
   const trimmed = text.trim();
   if (!trimmed) {
-    return {messages: await loadOrderChat(orderId, customerName)};
+    return {messages: await loadOrderChat(orderId)};
   }
-  const messages = await loadOrderChat(orderId, customerName);
-  const mine: OrderChatMessage = {
-    id: `me-${Date.now()}`,
-    me: true,
-    text: trimmed,
-    createdAt: new Date().toISOString(),
-  };
-  messages.push(mine);
-
-  let autoReply: OrderChatMessage | undefined;
-  if (shouldAutoReply(orderId)) {
-    const priorReplies = messages.filter(m => !m.me && m.id !== 'welcome')
-      .length;
-    const replyText =
-      CUSTOMER_REPLIES[priorReplies % CUSTOMER_REPLIES.length];
-    autoReply = {
-      id: `them-${Date.now()}`,
-      me: false,
-      text: replyText,
-      createdAt: new Date().toISOString(),
-    };
+  const clientMessageId = `me-${Date.now()}`;
+  const result = await request<DeliveryMessageDto>(
+    `/picker/shared-orders/${orderId}/chat`,
+    {
+      method: 'POST',
+      body: JSON.stringify({body: trimmed, clientMessageId}),
+    },
+  );
+  const messages = await loadOrderChat(orderId);
+  if (!result.ok) {
+    return {messages};
   }
-
-  await write(orderId, messages);
-  return {messages, autoReply};
+  return {messages};
 }
 
 export async function appendOrderChat(
   orderId: string,
   message: OrderChatMessage,
 ): Promise<OrderChatMessage[]> {
-  const messages = (await read(orderId)) || [];
-  messages.push(message);
-  await write(orderId, messages);
+  const messages = await loadOrderChat(orderId);
+  if (!messages.find(m => m.id === message.id)) {
+    messages.push(message);
+  }
   return messages;
 }

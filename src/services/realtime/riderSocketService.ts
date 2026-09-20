@@ -4,6 +4,9 @@ import {getToken} from '../api/client';
 
 type Listener = (payload: unknown) => void;
 
+const HEARTBEAT_INTERVAL_MS = 25_000;
+const HEARTBEAT_TIMEOUT_MS = 8_000;
+
 function socketOrigin(): string {
   try {
     const base = environment.apiBaseUrl.replace(/\/api\/v1\/?$/i, '');
@@ -14,18 +17,31 @@ function socketOrigin(): string {
 }
 
 /**
- * Rider order realtime — listens for handover / dispatch events on `/picker-socket.io`.
+ * Rider order realtime — listens for handover / dispatch / assignment events.
+ *
+ * Improvements vs original:
+ * - Exponential backoff with jitter (1 s → 2 → 4 → … → 30 s max)
+ * - Application-level heartbeat (ping/pong) to detect silent connection drops
+ * - Re-subscribes hub room and re-emits auth on every reconnect
+ * - Fires a synthetic 'reconnect' event so callers can re-fetch missed orders
+ * - `updateToken()` lets a fresh JWT be pushed to the socket after token refresh
  */
 class RiderSocketService {
   private socket: Socket | null = null;
   private listeners = new Map<string, Set<Listener>>();
   private connected = false;
+  private hubKey: string | null = null;
+
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private pongTimeout: ReturnType<typeof setTimeout> | null = null;
 
   connect(token?: string | null, hubKey?: string | null): void {
     const authToken = token || getToken();
     if (!authToken || environment.useMockData) {
       return;
     }
+    this.hubKey = hubKey ?? this.hubKey;
+
     if (this.socket?.connected) {
       if (hubKey) {
         this.socket.emit('subscribe:hub', hubKey);
@@ -34,33 +50,60 @@ class RiderSocketService {
     }
     this.disconnect();
 
-    // Connects to the main Socket.IO server (default `/socket.io` path). The
-    // backend authenticates via the JWT in `auth.token` and puts pickers into
-    // a `rider:{userId}` room automatically.
     this.socket = io(socketOrigin(), {
       transports: ['websocket', 'polling'],
-      auth: {token: authToken, hubKey: hubKey || undefined},
+      auth: {token: authToken, hubKey: this.hubKey || undefined},
       autoConnect: true,
       reconnection: true,
-      reconnectionDelay: 2000,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 30_000,
+      randomizationFactor: 0.4,
       reconnectionAttempts: Infinity,
     });
 
     this.socket.on('connect', () => {
       this.connected = true;
-      if (hubKey) {
-        this.socket?.emit('subscribe:hub', hubKey);
+      if (this.hubKey) {
+        this.socket?.emit('subscribe:hub', this.hubKey);
       }
+      this.startHeartbeat();
     });
+
     this.socket.on('disconnect', () => {
       this.connected = false;
+      this.stopHeartbeat();
+    });
+
+    // On reconnect: re-send current auth token so the server can re-validate.
+    this.socket.on('connect_error', () => {
+      this.connected = false;
+    });
+
+    this.socket.io.on('reconnect', () => {
+      const freshToken = getToken();
+      if (freshToken && this.socket) {
+        this.socket.auth = {
+          token: freshToken,
+          hubKey: this.hubKey || undefined,
+        };
+      }
+      // Fan out synthetic reconnect so screens can re-fetch any missed orders.
+      this.listeners.get('reconnect')?.forEach(cb => cb(null));
+    });
+
+    // Pong handler for our application-level heartbeat.
+    this.socket.on('pong', () => {
+      if (this.pongTimeout) {
+        clearTimeout(this.pongTimeout);
+        this.pongTimeout = null;
+      }
     });
 
     const fan = (event: string) => (payload: unknown) => {
       this.listeners.get(event)?.forEach(cb => cb(payload));
     };
+
     [
-      // Legacy hub-dispatch events (kept for backward compat).
       'order:ready_for_dispatch',
       'order.handed_over',
       'order.hhd_scanned',
@@ -68,13 +111,20 @@ class RiderSocketService {
       'order.rider_accepted',
       'order.out_for_delivery',
       'realtime:ready',
-      // New unified realtime events emitted by services/realtime.service.ts.
       'order:assigned',
       'order:status',
     ].forEach(event => this.socket?.on(event, fan(event)));
   }
 
+  /** Push a fresh JWT without dropping the connection. */
+  updateToken(token: string): void {
+    if (this.socket) {
+      this.socket.auth = {token, hubKey: this.hubKey || undefined};
+    }
+  }
+
   disconnect(): void {
+    this.stopHeartbeat();
     if (this.socket) {
       this.socket.removeAllListeners();
       this.socket.disconnect();
@@ -93,6 +143,32 @@ class RiderSocketService {
     }
     this.listeners.get(event)!.add(cb);
     return () => this.listeners.get(event)?.delete(cb);
+  }
+
+  private startHeartbeat(): void {
+    this.stopHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      if (!this.socket?.connected) {
+        return;
+      }
+      this.socket.emit('ping');
+      this.pongTimeout = setTimeout(() => {
+        // No pong received — force a reconnect.
+        this.socket?.disconnect();
+        this.socket?.connect();
+      }, HEARTBEAT_TIMEOUT_MS);
+    }, HEARTBEAT_INTERVAL_MS);
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.pongTimeout) {
+      clearTimeout(this.pongTimeout);
+      this.pongTimeout = null;
+    }
   }
 }
 

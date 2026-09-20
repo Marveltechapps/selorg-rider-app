@@ -75,6 +75,9 @@ export interface DashboardTodayDto {
   onlineHours?: number;
   slotsCompleted?: number;
   earnings?: number;
+  earningsPerHour?: number;
+  distanceKmToday?: number;
+  acceptanceRate?: number;
   availableOrdersCount?: number;
   activeOrderId?: string | null;
   activeBatchId?: string | null;
@@ -180,7 +183,7 @@ export interface OrderDetailDto {
     name?: string;
     phoneMasked?: string;
     maskedPhone?: string;
-    phone?: string;
+    // phone is intentionally absent — real number never sent to rider app
   };
   delivery?: {
     address?: string;
@@ -188,7 +191,11 @@ export interface OrderDetailDto {
     lng?: number;
     latitude?: number | null;
     longitude?: number | null;
+    note?: string;
   };
+  deliveryNote?: string;
+  tip?: number | null;
+  noContactDelivery?: boolean;
 }
 
 export interface OrderStatusUpdateDto {
@@ -205,6 +212,7 @@ export interface CompleteDeliveryDto {
   deliveredAt?: string;
   summary?: {
     payout?: number;
+    tip?: number;
     tripMinutes?: number;
     distanceKm?: number;
     tripsToday?: number;
@@ -323,7 +331,7 @@ export interface BulkStopDto {
   status?: string;
   phase?: string;
   bagLoaded?: boolean;
-  phone?: string;
+  maskedPhone?: string;
 }
 
 export interface BulkBatchDto {

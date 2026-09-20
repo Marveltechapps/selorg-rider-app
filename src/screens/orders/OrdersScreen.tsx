@@ -166,6 +166,9 @@ export function OrdersScreen() {
         riderSocketService.on('order.handed_over', refresh),
         riderSocketService.on('order.hhd_scanned', refresh),
         riderSocketService.on('order.picked', refresh),
+        riderSocketService.on('order:assigned', refresh),
+        riderSocketService.on('order:status', refresh),
+        riderSocketService.on('reconnect', refresh),
       ];
       return () => {
         clearInterval(iv);

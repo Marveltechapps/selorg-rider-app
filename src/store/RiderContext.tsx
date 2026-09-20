@@ -31,12 +31,13 @@ import {
   enableAndReadGps,
   setLocationSharingEnabled,
 } from '../services/location/locationTracker';
-import {registerPushTokenIfAvailable} from '../services/push/pushService';
+import {registerPushTokenIfAvailable, unregisterPushToken} from '../services/push/pushService';
 import type {
   BulkExceptionReasonId,
   CancelReasonId,
   ContactVia,
   FlowScreen,
+  IncomingOrderPayload,
   LoginMethod,
   PayMethod,
 } from '../types';
@@ -115,6 +116,7 @@ interface RiderActions {
   verifyOtp(intentOverride?: 'login' | 'signup' | null): Promise<{ok: boolean; error?: string; route?: string}>;
 
   goOffline(): Promise<void>;
+  toggleBreak(): void;
   openShiftSheet(): void;
   closeShiftSheet(): void;
   pickShift(id: string): void;
@@ -170,6 +172,10 @@ interface RiderActions {
   setLanguage(id: string): Promise<void>;
 
   setHistoryFilter(f: 'all' | 'standard' | 'bulk'): void;
+
+  showIncomingOrder(payload: IncomingOrderPayload): void;
+  dismissIncomingOrder(): void;
+  setPendingNotificationOrderId(id: string | null): void;
 
   toggleVehicleMode(): Promise<void>;
   setBulkStatus(s: RiderState['bulkBatchStatus']): void;
@@ -538,6 +544,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
       },
+      toggleBreak: () => dispatch({type: 'TOGGLE_BREAK'}),
       openShiftSheet: () =>
         p({
           shiftSheetOpen: true,
@@ -604,7 +611,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       resubmitDocs: () => dispatch({type: 'RESUBMIT_DOCS'}),
       enterApp: () => dispatch({type: 'ENTER_APP'}),
       logout: async () => {
-        await authApi.logout();
+        await Promise.allSettled([authApi.logout(), unregisterPushToken()]);
         dispatch({type: 'LOGOUT'});
         resetTo('AuthLanding');
       },
@@ -691,6 +698,12 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       },
 
       setHistoryFilter: f => p({historyFilter: f}),
+
+      showIncomingOrder: payload =>
+        dispatch({type: 'SHOW_INCOMING_ORDER', payload}),
+      dismissIncomingOrder: () => dispatch({type: 'DISMISS_INCOMING_ORDER'}),
+      setPendingNotificationOrderId: id =>
+        p({pendingNotificationOrderId: id}),
 
       toggleVehicleMode: async () => {
         const s = stateRef.current;

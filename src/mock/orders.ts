@@ -100,7 +100,6 @@ function orderForHub(hubId: string): Order {
     },
     items: SHARED_ITEMS.length,
     customerName: 'Priya S',
-    customerPhone: '9876543210',
     ...extras,
   };
 }

@@ -48,6 +48,9 @@ export type RootStackParamList = {
   Pending: undefined;
   Rejected: undefined;
 
+  // incoming order modal
+  IncomingOrder: undefined;
+
   // profile area
   Docs: undefined;
   Shifts: undefined;

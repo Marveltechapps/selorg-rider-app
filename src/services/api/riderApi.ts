@@ -61,8 +61,8 @@ export interface RiderApi {
   getMyShifts(): Promise<ApiResult<unknown>>;
   getDashboardToday(): Promise<ApiResult<DashboardTodayDto>>;
   getIncentiveToday(): Promise<ApiResult<IncentiveTodayDto>>;
-  getEarningsSummary(): Promise<EarningsSummary>;
-  getDailyBreakdown(): Promise<EarningsDay[]>;
+  getEarningsSummary(period?: 'today' | 'week' | 'month'): Promise<EarningsSummary>;
+  getDailyBreakdown(period?: 'today' | 'week' | 'month'): Promise<EarningsDay[]>;
   getHistory(
     type?: 'all' | 'standard' | 'bulk',
   ): Promise<Array<HistoryEntry & {id?: string; type?: string}>>;
@@ -144,9 +144,9 @@ export const riderApi: RiderApi = {
     return request<IncentiveTodayDto>('/picker/incentives/today');
   },
 
-  async getEarningsSummary() {
+  async getEarningsSummary(period = 'week') {
     const result = await request<EarningsBreakdownDto>(
-      '/picker/wallet/earnings-breakdown?period=week',
+      `/picker/wallet/earnings-breakdown?period=${period}`,
     );
     if (!result.ok || !result.data) {
       throw new Error(result.error || 'Could not load earnings');
@@ -183,9 +183,10 @@ export const riderApi: RiderApi = {
     };
   },
 
-  async getDailyBreakdown() {
+  async getDailyBreakdown(period = 'week') {
+    const limit = period === 'today' ? 1 : period === 'month' ? 31 : 7;
     const result = await request<{history: EarningsHistoryDayDto[]}>(
-      '/picker/wallet/history?period=week&limit=7',
+      `/picker/wallet/history?period=${period}&limit=${limit}`,
     );
     if (!result.ok) {
       throw new Error(result.error || 'Could not load earnings history');

@@ -39,4 +39,5 @@ export const STORAGE_KEYS = {
   token: 'token',
   user: 'user',
   deviceId: 'deviceId',
+  pendingNotificationOrderId: 'pendingNotificationOrderId',
 } as const;

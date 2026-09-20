@@ -60,10 +60,14 @@ export interface Order {
   /** Customer drop coordinates (for Nav map). */
   deliverCoords?: LatLngPoint;
   customerName?: string;
-  /** Unmasked number for Call / Chat once the order is assigned. */
-  customerPhone?: string;
+  /** Masked for display only — e.g. "+91 XXXXXX4321". Never the real number. */
+  customerMaskedPhone?: string;
   riderStage?: string;
   assignedToMe?: boolean;
+  paymentMode?: 'cod' | 'prepaid';
+  codAmount?: number | null;
+  deliveryNote?: string;
+  tip?: number | null;
 }
 
 export interface OrderItem {
@@ -186,3 +190,16 @@ export type BulkExceptionReasonId =
   | 'refused'
   | 'address'
   | 'other';
+
+export interface IncomingOrderPayload {
+  orderId: string;
+  orderNum: string;
+  pickup: string;
+  deliver: string;
+  payout: number;
+  distance: string;
+  time: string;
+  items: number;
+  expiresAt: number;
+  paymentMode?: 'cod' | 'prepaid';
+}

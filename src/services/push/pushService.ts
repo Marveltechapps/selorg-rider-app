@@ -21,12 +21,24 @@ async function deviceId(): Promise<string> {
   return id;
 }
 
+type MessagingInstance = {
+  requestPermission(): Promise<number>;
+  getToken(): Promise<string>;
+  onTokenRefresh(cb: (token: string) => void): () => void;
+  onMessage(cb: (message: RemoteMessage) => () => void): () => void;
+  setBackgroundMessageHandler(cb: (message: RemoteMessage) => Promise<void>): void;
+  getInitialNotification(): Promise<RemoteMessage | null>;
+  onNotificationOpenedApp(cb: (message: RemoteMessage) => void): () => void;
+};
+
+export type RemoteMessage = {
+  messageId?: string;
+  notification?: {title?: string; body?: string};
+  data?: Record<string, string>;
+};
+
 type MessagingModule = {
-  default: () => {
-    requestPermission(): Promise<number>;
-    getToken(): Promise<string>;
-    onTokenRefresh(cb: (token: string) => void): () => void;
-  };
+  default: () => MessagingInstance;
   AuthorizationStatus?: {AUTHORIZED: number; PROVISIONAL: number};
 };
 
@@ -38,6 +50,21 @@ function loadMessaging(): MessagingModule | null {
   }
 }
 
+export function getMessagingInstance(): MessagingInstance | null {
+  const mod = loadMessaging();
+  if (!mod?.default) {
+    return null;
+  }
+  try {
+    return mod.default();
+  } catch {
+    return null;
+  }
+}
+
+/** One-shot token refresh listener — set up once after login. */
+let tokenRefreshUnsubscribe: (() => void) | null = null;
+
 export async function registerPushTokenIfAvailable(): Promise<PushResult> {
   const messagingMod = loadMessaging();
   if (!messagingMod?.default) {
@@ -45,7 +72,7 @@ export async function registerPushTokenIfAvailable(): Promise<PushResult> {
       ok: false,
       skipped: true,
       error:
-        'FCM/APNs native module is not linked. Add google-services.json / GoogleService-Info.plist and rebuild the app.',
+        'FCM/APNs native module is not linked. Add google-services.json / GoogleService-Info.plist and rebuild.',
     };
   }
 
@@ -72,15 +99,29 @@ export async function registerPushTokenIfAvailable(): Promise<PushResult> {
     if (!token) {
       return {ok: false, error: 'Push token was empty. Check FCM/APNs credentials.'};
     }
+
+    const did = await deviceId();
     const result = await configApi.registerPushToken(
       token,
       Platform.OS === 'ios' ? 'ios' : 'android',
-      await deviceId(),
+      did,
       environment.appVersion,
     );
     if (!result.ok) {
       return {ok: false, error: result.error || 'Could not register push token'};
     }
+
+    // Subscribe to token refreshes so the backend always has the latest token.
+    tokenRefreshUnsubscribe?.();
+    tokenRefreshUnsubscribe = messaging.onTokenRefresh(async (newToken: string) => {
+      await configApi.registerPushToken(
+        newToken,
+        Platform.OS === 'ios' ? 'ios' : 'android',
+        did,
+        environment.appVersion,
+      );
+    });
+
     return {
       ok: true,
       registered: result.data?.registered !== false,
@@ -94,5 +135,24 @@ export async function registerPushTokenIfAvailable(): Promise<PushResult> {
           ? err.message
           : 'Push registration failed. Rebuild with Firebase credentials.',
     };
+  }
+}
+
+export async function unregisterPushToken(): Promise<void> {
+  tokenRefreshUnsubscribe?.();
+  tokenRefreshUnsubscribe = null;
+
+  const messaging = getMessagingInstance();
+  if (!messaging) {
+    return;
+  }
+  try {
+    const token = await messaging.getToken();
+    if (token) {
+      const did = await deviceId();
+      await configApi.unregisterPushToken(token, did);
+    }
+  } catch {
+    // best-effort — logout should still proceed
   }
 }

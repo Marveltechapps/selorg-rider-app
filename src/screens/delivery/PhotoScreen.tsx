@@ -1,15 +1,17 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PopIn} from '../../components/feedback/PopIn';
 import {Banner} from '../../components/feedback/Banner';
 import {CheckIcon} from '../../components/common/Icons';
+import {Checkbox} from '../../components/inputs/Checkbox';
 import {OtpInput} from '../../components/inputs/OtpInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {orderApi} from '../../services/api/orderApi';
+import {activeOrder} from '../../store/selectors';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
 import {colors} from '../../theme';
 
@@ -17,13 +19,47 @@ export function PhotoScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const taken = state.photoTaken;
+  const a = activeOrder(state);
   const [otp, setOtp] = useState('');
   const [otpError, setOtpError] = useState('');
   const [loading, setLoading] = useState(false);
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
+  // COD state — seeded from the order in state, refreshed from order detail
+  const [isCod, setIsCod] = useState(a?.paymentMode === 'cod');
+  const [codAmount, setCodAmount] = useState<number | null>(a?.codAmount ?? null);
+  const [codConfirmed, setCodConfirmed] = useState(false);
+  const [noContact, setNoContact] = useState(false);
 
-  const canConfirm = taken && otp.length === 4 && !!photoId;
+  // Fetch fresh payment mode + COD amount in case they weren't populated at accept time
+  useEffect(() => {
+    const orderId = state.activeId;
+    if (!orderId) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const detail = await orderApi.getOrderDetail(orderId);
+      if (cancelled || !detail.ok || !detail.data) {
+        return;
+      }
+      const mode = detail.data.paymentMode;
+      const amt = detail.data.codAmount;
+      if (mode === 'cod' && amt != null && amt > 0) {
+        setIsCod(true);
+        setCodAmount(amt);
+      } else {
+        setIsCod(false);
+        setCodAmount(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.activeId]);
+
+  const canConfirm =
+    taken && (noContact || otp.length === 4) && !!photoId && (!isCod || codConfirmed);
 
   const capturePhoto = async () => {
     if (capturing || loading) {
@@ -61,9 +97,11 @@ export function PhotoScreen() {
     setLoading(true);
     setOtpError('');
     try {
-      const result = await orderApi.confirmDelivery(state.activeId, otp, {
+      const result = await orderApi.confirmDelivery(state.activeId, noContact ? '' : otp, {
         photo: true,
         photoId: photoId || undefined,
+        noContactDelivery: noContact || undefined,
+        ...(isCod && codAmount != null ? {codCollected: codAmount} : {}),
       });
       if (!result.ok) {
         setOtpError(result.error || 'Incorrect OTP. Please try again.');
@@ -131,18 +169,56 @@ export function PhotoScreen() {
           style={styles.tip}
         />
 
-        <View style={styles.otpSection}>
-          <AppText style={styles.otpLabel}>Customer delivery OTP</AppText>
-          <AppText style={styles.otpHint}>
-            Ask the customer for the 4-digit code shown in their app
-          </AppText>
-          <View style={styles.otpWrap}>
-            <OtpInput value={otp} onChange={setOtp} />
+        <Pressable
+          onPress={() => setNoContact(prev => !prev)}
+          style={[styles.noContactRow, noContact && styles.noContactRowOn]}>
+          <Checkbox
+            checked={noContact}
+            onToggle={() => setNoContact(prev => !prev)}
+            boxOnly
+          />
+          <View style={styles.noContactText}>
+            <AppText style={styles.codTitle}>No-contact delivery</AppText>
+            <AppText style={styles.codSub}>
+              Customer not present — leave at door (no OTP needed)
+            </AppText>
           </View>
-          {!!otpError && (
-            <AppText style={styles.otpError}>{otpError}</AppText>
-          )}
-        </View>
+        </Pressable>
+
+        {!noContact && (
+          <View style={styles.otpSection}>
+            <AppText style={styles.otpLabel}>Customer delivery OTP</AppText>
+            <AppText style={styles.otpHint}>
+              Ask the customer for the 4-digit code shown in their app
+            </AppText>
+            <View style={styles.otpWrap}>
+              <OtpInput value={otp} onChange={setOtp} />
+            </View>
+            {!!otpError && (
+              <AppText style={styles.otpError}>{otpError}</AppText>
+            )}
+          </View>
+        )}
+
+        {isCod && codAmount != null && codAmount > 0 && (
+          <Pressable
+            onPress={() => setCodConfirmed(prev => !prev)}
+            style={[styles.codRow, codConfirmed && styles.codRowConfirmed]}>
+            <Checkbox
+              checked={codConfirmed}
+              onToggle={() => setCodConfirmed(prev => !prev)}
+              boxOnly
+            />
+            <View style={styles.codText}>
+              <AppText style={styles.codTitle}>
+                Collect ₹{codAmount} cash
+              </AppText>
+              <AppText style={styles.codSub}>
+                COD order — tap to confirm cash collected
+              </AppText>
+            </View>
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.footer}>
@@ -227,4 +303,38 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   footer: {padding: 16, borderTopWidth: 1, borderTopColor: colors.divider},
+  codRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.neutralTile,
+    backgroundColor: colors.fieldBg,
+  },
+  codRowConfirmed: {
+    borderColor: 'rgba(35,114,39,.3)',
+    backgroundColor: colors.primaryTint06,
+  },
+  codText: {flex: 1},
+  codTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
+  codSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 2},
+  noContactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.neutralTile,
+    backgroundColor: colors.fieldBg,
+  },
+  noContactRowOn: {
+    borderColor: 'rgba(59,130,246,.3)',
+    backgroundColor: '#EFF6FF',
+  },
+  noContactText: {flex: 1},
 });

@@ -74,6 +74,16 @@ export function AcceptScreen() {
             <MiniStat value={a.time} label="Est. time" />
             <MiniStat value={String(a.items)} label="Items" />
           </View>
+
+          {!!a.deliveryNote && (
+            <View style={styles.instrBanner}>
+              <AppText style={styles.instrEmoji}>📝</AppText>
+              <View style={styles.instrBody}>
+                <AppText style={styles.instrLabel}>Delivery Instructions</AppText>
+                <AppText style={styles.instrText}>{a.deliveryNote}</AppText>
+              </View>
+            </View>
+          )}
         </View>
 
         <View style={styles.footer}>
@@ -145,6 +155,19 @@ const styles = StyleSheet.create({
   payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primary},
   divider: {height: 1, backgroundColor: colors.divider, marginVertical: 14},
   stats: {flexDirection: 'row', gap: 11},
+  instrBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: colors.warnBg,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 4,
+  },
+  instrEmoji: {fontSize: 16, marginTop: 1},
+  instrBody: {flex: 1},
+  instrLabel: {fontWeight: '700', fontSize: 11, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5},
+  instrText: {fontWeight: '400', fontSize: 13, color: colors.ink, marginTop: 3, lineHeight: 19},
   footer: {
     padding: 16,
     backgroundColor: colors.white,

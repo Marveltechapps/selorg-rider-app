@@ -33,7 +33,7 @@ function mapStop(stop: BulkStopDto): BulkOrder & {id: string} {
     dist: stop.dist ?? '',
     eta: stop.eta ?? '',
     items: stop.items ?? 0,
-    phone: stop.phone,
+    // phone intentionally omitted — never stored in state
   };
 }
 

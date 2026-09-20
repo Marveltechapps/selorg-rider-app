@@ -38,6 +38,25 @@
 	<string>Selorg needs photo library access to upload your KYC documents.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Selorg uses your location to show nearby hubs and track active deliveries. GPS is not simulated.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Selorg uses your location to track active deliveries in the background.</string>
+	<!-- Background push (remote-notification) lets APNs wake the app for high-priority order alerts. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+		<string>fetch</string>
+	</array>
+	<!-- Custom alert sound bundled in the app (order_alert.mp3 → max 30 s, aiff/caf/wav format recommended). -->
+	<!-- Reference this filename in the FCM payload: { "notification": { "sound": "order_alert.mp3" } } -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>riderapp</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>

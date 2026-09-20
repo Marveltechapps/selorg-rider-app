@@ -2,6 +2,7 @@ import type {RiderState} from './state';
 import {initialState} from './state';
 import {toggleVehicleType} from '../constants/vehicles';
 import {getAppConfig} from '../config/appConfig';
+import type {IncomingOrderPayload} from '../types';
 
 export type Action =
   | {type: 'PATCH'; patch: Partial<RiderState>}
@@ -21,6 +22,7 @@ export type Action =
   | {type: 'LOGOUT'}
   | {type: 'ENTER_APP'}
   | {type: 'TOGGLE_ONLINE_OFF'}
+  | {type: 'TOGGLE_BREAK'}
   | {type: 'START_SHIFT'}
   | {type: 'TOGGLE_BULK_BAG'; bag: string}
   | {type: 'START_BULK_DELIVERY'}
@@ -29,13 +31,19 @@ export type Action =
   | {type: 'CONFIRM_BULK_EXCEPTION'}
   | {type: 'RESET_BULK_BATCH'}
   | {type: 'TOGGLE_VEHICLE_MODE'}
-  | {type: 'RESUBMIT_DOCS'};
+  | {type: 'RESUBMIT_DOCS'}
+  | {type: 'SHOW_INCOMING_ORDER'; payload: IncomingOrderPayload}
+  | {type: 'DISMISS_INCOMING_ORDER'};
 
 const clearedFlow = {
   activeId: null,
   flowScreen: null,
   checked: {},
   photoTaken: false,
+  bagItems: [],
+  cancelStage: null,
+  cancelReason: null,
+  cancelNote: '',
 } as const;
 
 export function reducer(state: RiderState, action: Action): RiderState {
@@ -60,6 +68,10 @@ export function reducer(state: RiderState, action: Action): RiderState {
         flowScreen: 'accept',
         checked: {},
         photoTaken: false,
+        bagItems: [],
+        cancelStage: null,
+        cancelReason: null,
+        cancelNote: '',
       };
 
     case 'TOGGLE_ITEM':
@@ -177,7 +189,11 @@ export function reducer(state: RiderState, action: Action): RiderState {
       };
 
     case 'TOGGLE_ONLINE_OFF':
-      return {...state, isOnline: false, activeShiftId: null};
+      return {...state, isOnline: false, isOnBreak: false, activeShiftId: null};
+
+    case 'TOGGLE_BREAK':
+      if (!state.isOnline) return state;
+      return {...state, isOnBreak: !state.isOnBreak};
 
     case 'START_SHIFT':
       return state.pickedShiftId
@@ -294,6 +310,35 @@ export function reducer(state: RiderState, action: Action): RiderState {
 
     case 'RESUBMIT_DOCS':
       return {...state, accountStatus: 'none', obDocs: {}};
+
+    case 'SHOW_INCOMING_ORDER': {
+      const payload = action.payload;
+      if (state.seenOrderIds.includes(payload.orderId)) {
+        return state;
+      }
+      const seen = [...state.seenOrderIds, payload.orderId].slice(-50);
+      if (state.incomingOrder !== null) {
+        return {
+          ...state,
+          seenOrderIds: seen,
+          incomingOrderQueue: [...state.incomingOrderQueue, payload],
+        };
+      }
+      return {
+        ...state,
+        seenOrderIds: seen,
+        incomingOrder: payload,
+      };
+    }
+
+    case 'DISMISS_INCOMING_ORDER': {
+      const [next, ...rest] = state.incomingOrderQueue;
+      return {
+        ...state,
+        incomingOrder: next ?? null,
+        incomingOrderQueue: rest,
+      };
+    }
 
     default:
       return state;

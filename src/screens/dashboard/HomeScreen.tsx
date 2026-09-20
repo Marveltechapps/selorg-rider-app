@@ -10,6 +10,7 @@ import {
   ClockSmallIcon,
   CalendarSmallIcon,
 } from '../../components/common/Icons';
+import {Banner} from '../../components/feedback/Banner';
 import {StatCard} from '../../components/cards/StatCard';
 import {Card} from '../../components/cards/Card';
 import {GradientView} from '../../components/common/GradientView';
@@ -18,7 +19,7 @@ import {ToggleSwitch} from '../../components/inputs/ToggleSwitch';
 import {EmptyState} from '../../components/feedback/EmptyState';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {activeShiftLabel, selectBulk} from '../../store/selectors';
+import {activeShiftLabel, activeOrder, selectBulk} from '../../store/selectors';
 import {profileApi} from '../../services/api/profileApi';
 import {riderApi} from '../../services/api/riderApi';
 import {normalizeVehicleType} from '../../constants/vehicles';
@@ -50,6 +51,19 @@ export function HomeScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const bulk = selectBulk(state);
+  const activeOrd = activeOrder(state);
+
+  const FLOW_SCREEN_MAP: Record<string, string> = {
+    accept: 'Accept',
+    travel: 'Travel',
+    bag: 'Bag',
+    nav: 'Nav',
+    photo: 'Photo',
+    complete: 'Complete',
+  };
+  const activeFlowTarget = state.flowScreen
+    ? FLOW_SCREEN_MAP[state.flowScreen]
+    : null;
   const isBulk = bulk.deliveryMode === 'bulk';
   const [dashboard, setDashboard] = useState<DashboardTodayDto | null>(null);
   const [incentive, setIncentive] = useState<IncentiveTodayDto | null>(null);
@@ -180,8 +194,63 @@ export function HomeScreen() {
             ]}>
             {state.isOnline ? 'Online' : 'Offline'}
           </AppText>
+          {state.isOnline && (
+            <Pressable
+              onPress={actions.toggleBreak}
+              style={[
+                styles.breakBtn,
+                state.isOnBreak && styles.breakBtnActive,
+              ]}>
+              <AppText
+                style={[
+                  styles.breakBtnText,
+                  state.isOnBreak && styles.breakBtnTextActive,
+                ]}>
+                {state.isOnBreak ? '▶' : '⏸'}
+              </AppText>
+            </Pressable>
+          )}
         </View>
       </View>
+
+      {/* active delivery banner */}
+      {!!activeFlowTarget && !!activeOrd && (
+        <Pressable
+          onPress={() => nav.navigate(activeFlowTarget as never)}
+          style={styles.activeOrderBanner}>
+          <View style={styles.activeOrderLeft}>
+            <View style={styles.activeOrderDot} />
+            <View>
+              <AppText style={styles.activeOrderTitle}>
+                Active delivery · {activeOrd.num}
+              </AppText>
+              <AppText style={styles.activeOrderSub}>
+                {state.flowScreen === 'travel'
+                  ? 'Heading to store'
+                  : state.flowScreen === 'bag'
+                  ? 'Picking up items'
+                  : state.flowScreen === 'nav'
+                  ? 'Out for delivery'
+                  : state.flowScreen === 'photo'
+                  ? 'Confirming delivery'
+                  : state.flowScreen === 'complete'
+                  ? 'Delivery complete'
+                  : 'Order accepted'}
+              </AppText>
+            </View>
+          </View>
+          <AppText style={styles.activeOrderChev}>›</AppText>
+        </Pressable>
+      )}
+
+      {/* break mode banner */}
+      {state.isOnBreak && (
+        <Banner
+          tone="warning"
+          icon="⏸"
+          text="You're on a break — orders are paused. Tap ▶ to resume."
+        />
+      )}
 
       {/* performance */}
       <View style={styles.section}>
@@ -228,6 +297,24 @@ export function HomeScreen() {
             value={fmtStat(dashboard?.slotsCompleted, '0')}
             label="Slots Completed"
           />
+          {dashboard?.distanceKmToday != null && (
+            <StatCard
+              style={styles.gridItem}
+              iconBg={colors.infoBg}
+              icon={<AppText style={styles.kmIcon}>km</AppText>}
+              value={`${dashboard.distanceKmToday.toFixed(1)}`}
+              label="Distance Today"
+            />
+          )}
+          {dashboard?.earningsPerHour != null && (
+            <StatCard
+              style={styles.gridItem}
+              iconBg={colors.primaryTint}
+              icon={<AppText style={styles.rupeeIcon}>₹</AppText>}
+              value={`₹${dashboard.earningsPerHour.toFixed(0)}/hr`}
+              label="Earnings/Hour"
+            />
+          )}
         </View>
       </View>
 
@@ -433,6 +520,41 @@ const styles = StyleSheet.create({
   },
   bellGlyph: {fontSize: 14},
   onlineLabel: {fontWeight: '700', fontSize: 10},
+  activeOrderBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.ink,
+    borderRadius: 14,
+    padding: 14,
+    ...shadow('md'),
+  },
+  activeOrderLeft: {flexDirection: 'row', alignItems: 'center', gap: 12},
+  activeOrderDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#4ADE80',
+  },
+  activeOrderTitle: {fontWeight: '700', fontSize: 14, color: colors.white},
+  activeOrderSub: {fontWeight: '400', fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2},
+  activeOrderChev: {fontWeight: '700', fontSize: 20, color: 'rgba(255,255,255,0.4)'},
+  breakBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  breakBtnActive: {
+    backgroundColor: '#FEF9C3',
+    borderColor: '#FDE047',
+  },
+  breakBtnText: {fontWeight: '800', fontSize: 14, color: colors.textSecondary},
+  breakBtnTextActive: {color: '#92400E'},
 
   section: {gap: 12},
   sectionHead: {
@@ -445,6 +567,7 @@ const styles = StyleSheet.create({
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 11},
   gridItem: {width: '47.6%'},
   rupeeIcon: {fontWeight: '800', fontSize: 15, color: colors.primary},
+  kmIcon: {fontWeight: '800', fontSize: 11, color: colors.info},
 
   incentive: {borderRadius: radius.lg, padding: 20, ...shadow('lg')},
   incentiveTop: {
