@@ -305,6 +305,7 @@ export async function request<T>(
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'x-selorg-client': 'rider',
     ...(skipAuth ? {} : authHeaders()),
     ...(extraHeaders as Record<string, string> | undefined),
   };

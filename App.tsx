@@ -8,6 +8,8 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RiderProvider} from './src/store/RiderContext';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import {RiderRealtimeServices} from './src/components/system/RiderRealtimeServices';
+import {DevNetworkLogger} from './src/components/system/DevNetworkLogger';
+import {SocketDebugPanel} from './src/components/system/SocketDebugPanel';
 
 function App(): React.JSX.Element {
   return (
@@ -16,6 +18,8 @@ function App(): React.JSX.Element {
         <RiderProvider>
           <RiderRealtimeServices />
           <RootNavigator />
+          {__DEV__ && <DevNetworkLogger />}
+          {__DEV__ && <SocketDebugPanel />}
         </RiderProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

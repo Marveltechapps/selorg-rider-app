@@ -9,21 +9,21 @@ export const PAY_METHODS: Array<{
 }> = [
   {
     id: 'upi',
-    icon: '📲',
+    icon: 'smartphone',
     iconBg: 'rgba(35,114,39,.1)',
     label: 'UPI',
     sub: 'GPay, PhonePe, Paytm & more',
   },
   {
     id: 'bank',
-    icon: '🏦',
+    icon: 'bank',
     iconBg: 'rgba(37,99,235,.1)',
     label: 'Bank transfer',
     sub: 'NEFT / IMPS to hub account',
   },
   {
     id: 'card',
-    icon: '💳',
+    icon: 'card',
     iconBg: 'rgba(124,58,237,.1)',
     label: 'Card',
     sub: 'Debit or credit at the hub',

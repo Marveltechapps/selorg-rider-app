@@ -4,7 +4,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PopIn} from '../../components/feedback/PopIn';
 import {Banner} from '../../components/feedback/Banner';
-import {CheckIcon} from '../../components/common/Icons';
+import {BackArrowIcon, CheckIcon, CameraIcon, InfoIcon} from '../../components/common/Icons';
 import {Checkbox} from '../../components/inputs/Checkbox';
 import {OtpInput} from '../../components/inputs/OtpInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
@@ -58,8 +58,9 @@ export function PhotoScreen() {
     };
   }, [state.activeId]);
 
+  // No-contact delivery skips OTP and COD cash collection (customer is absent).
   const canConfirm =
-    taken && (noContact || otp.length === 4) && !!photoId && (!isCod || codConfirmed);
+    taken && !!photoId && (noContact || (otp.length === 4 && (!isCod || codConfirmed)));
 
   const capturePhoto = async () => {
     if (capturing || loading) {
@@ -101,7 +102,7 @@ export function PhotoScreen() {
         photo: true,
         photoId: photoId || undefined,
         noContactDelivery: noContact || undefined,
-        ...(isCod && codAmount != null ? {codCollected: codAmount} : {}),
+        ...(isCod && codAmount != null ? {codCollected: noContact ? 0 : codAmount} : {}),
       });
       if (!result.ok) {
         setOtpError(result.error || 'Incorrect OTP. Please try again.');
@@ -120,11 +121,13 @@ export function PhotoScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable onPress={() => nav.navigate('Nav')} hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <View>
           <AppText style={styles.title}>Proof of Delivery</AppText>
-          <AppText style={styles.sub}>Photo + customer OTP required</AppText>
+          <AppText style={styles.sub}>
+            {noContact ? 'No-contact — photo proof required' : 'Photo + customer OTP required'}
+          </AppText>
         </View>
       </View>
 
@@ -152,7 +155,7 @@ export function PhotoScreen() {
           ) : (
             <View style={styles.center}>
               <View style={styles.cameraTile}>
-                <AppText style={styles.cameraEmoji}>📷</AppText>
+                <CameraIcon size={36} color={colors.textFaint} />
               </View>
               <AppText style={styles.boxTitle}>Tap to capture photo</AppText>
               <AppText style={styles.boxSub}>
@@ -164,7 +167,7 @@ export function PhotoScreen() {
 
         <Banner
           tone="warning"
-          icon="💡"
+          icon={<InfoIcon size={14} color={colors.info} />}
           text="Make sure the package and door number are clearly visible for a valid delivery proof."
           style={styles.tip}
         />
@@ -200,7 +203,7 @@ export function PhotoScreen() {
           </View>
         )}
 
-        {isCod && codAmount != null && codAmount > 0 && (
+        {!noContact && isCod && codAmount != null && codAmount > 0 && (
           <Pressable
             onPress={() => setCodConfirmed(prev => !prev)}
             style={[styles.codRow, codConfirmed && styles.codRowConfirmed]}>
@@ -248,7 +251,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   title: {fontWeight: '800', fontSize: 18, color: colors.ink},
   sub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
   body: {flex: 1, padding: 16},
@@ -277,7 +279,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cameraEmoji: {fontSize: 28},
   boxTitle: {fontWeight: '700', fontSize: 15, color: colors.ink, marginTop: 14},
   boxSub: {
     fontWeight: '400',

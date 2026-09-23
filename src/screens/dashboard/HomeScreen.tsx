@@ -1,5 +1,5 @@
-import React, {useCallback, useEffect, useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {Animated, Modal, Pressable, StyleSheet, View} from 'react-native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {
@@ -9,6 +9,9 @@ import {
   BoxSmallIcon,
   ClockSmallIcon,
   CalendarSmallIcon,
+  VanIcon,
+  BellIcon,
+  WarningIcon,
 } from '../../components/common/Icons';
 import {Banner} from '../../components/feedback/Banner';
 import {StatCard} from '../../components/cards/StatCard';
@@ -47,11 +50,58 @@ function fmtStat(v?: number, fallback = '—'): string {
   return String(v);
 }
 
+const ITEM_LABEL: Record<string, string> = {
+  face_photo:   'Face Photo',
+  aadhar_front: 'Aadhaar – Front',
+  aadhar_back:  'Aadhaar – Back',
+  pan_front:    'PAN Card – Front',
+  pan_back:     'PAN Card – Back',
+  dl:           'Driving Licence',
+  rc:           'RC Book',
+  ins:          'Vehicle Insurance',
+  bank_details: 'Bank Account Details',
+};
+
 export function HomeScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const bulk = selectBulk(state);
   const activeOrd = activeOrder(state);
+
+  // Docs-required modal — shows immediately when WS event arrives
+  const [docsModalVisible, setDocsModalVisible] = useState(false);
+  const slideAnim = useRef(new Animated.Value(300)).current;
+  const prevDocsItems = useRef(state.docsRequiredItems);
+
+  useEffect(() => {
+    const arrived = (state.docsRequiredItems?.length ?? 0) > 0 &&
+      state.docsRequiredItems !== prevDocsItems.current;
+    prevDocsItems.current = state.docsRequiredItems;
+    if (arrived) {
+      setDocsModalVisible(true);
+      Animated.spring(slideAnim, {toValue: 0, useNativeDriver: true, tension: 65, friction: 10}).start();
+    }
+  }, [state.docsRequiredItems, slideAnim]);
+
+  // Also show the modal if status is docs_required and items exist (e.g. after app reopen)
+  useEffect(() => {
+    if (state.accountStatus === 'docs_required' && (state.docsRequiredItems?.length ?? 0) > 0 && !docsModalVisible) {
+      setDocsModalVisible(true);
+      Animated.spring(slideAnim, {toValue: 0, useNativeDriver: true, tension: 65, friction: 10}).start();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function dismissDocsModal() {
+    Animated.timing(slideAnim, {toValue: 300, duration: 220, useNativeDriver: true}).start(() => {
+      setDocsModalVisible(false);
+    });
+  }
+
+  function goReupload() {
+    dismissDocsModal();
+    setTimeout(() => nav.navigate('ReuploadDocs'), 250);
+  }
 
   const FLOW_SCREEN_MAP: Record<string, string> = {
     accept: 'Accept',
@@ -166,7 +216,7 @@ export function HomeScreen() {
           </View>
           {isBulk && (
             <View style={styles.bulkChip}>
-              <AppText style={styles.bulkChipIcon}>🚐</AppText>
+              <VanIcon size={12} color={colors.bulk} />
               <AppText style={styles.bulkChipText}>
                 {bulk.vehicleLabel} · {bulk.vehicleNo} · BULK DELIVERY
               </AppText>
@@ -178,13 +228,13 @@ export function HomeScreen() {
             onPress={() => nav.navigate('Notifications')}
             hitSlop={8}
             style={styles.bellBtn}>
-            <AppText style={styles.bellGlyph}>🔔</AppText>
+            <BellIcon size={14} color={colors.ink} />
           </Pressable>
           <ToggleSwitch
             size="lg"
             value={state.isOnline}
             onToggle={
-              state.isOnline ? actions.goOffline : actions.openShiftSheet
+              state.isOnline ? actions.goOffline : actions.goOnline
             }
           />
           <AppText
@@ -212,6 +262,24 @@ export function HomeScreen() {
           )}
         </View>
       </View>
+
+      {/* docs required banner — shown when admin requests information */}
+      {state.accountStatus === 'docs_required' && (
+        <Pressable
+          onPress={() => nav.navigate('Docs')}
+          style={styles.docsRequiredBanner}>
+          <View style={styles.docsRequiredLeft}>
+            <WarningIcon size={22} color="#991B1B" />
+            <View>
+              <AppText style={styles.docsRequiredTitle}>Documents Required</AppText>
+              <AppText style={styles.docsRequiredSub}>
+                Admin has requested additional documents. Tap to upload.
+              </AppText>
+            </View>
+          </View>
+          <AppText style={styles.docsRequiredChev}>›</AppText>
+        </Pressable>
+      )}
 
       {/* active delivery banner */}
       {!!activeFlowTarget && !!activeOrd && (
@@ -252,6 +320,87 @@ export function HomeScreen() {
         />
       )}
 
+      {/* online CTA — shown first so riders see it without scrolling */}
+      {state.isOnline && isBulk && bulk.notDone && (
+        <GradientView
+          colors={['#3730D6', '#4F39F6']}
+          angle={120}
+          style={styles.bulkCard}>
+          <Pressable onPress={openBulk}>
+            <View style={styles.bulkCardTop}>
+              <View>
+                <AppText style={styles.bulkCardKicker}>
+                  ACTIVE BULK DELIVERY
+                </AppText>
+                <AppText style={styles.bulkCardTitle}>
+                  Batch #{bulk.batchId}
+                </AppText>
+              </View>
+              <View style={styles.bulkOrdersPill}>
+                <AppText style={styles.bulkOrdersPillText}>
+                  {bulk.total} orders
+                </AppText>
+              </View>
+            </View>
+            <View style={styles.bulkStats}>
+              <BulkStat value={bulk.completed} label="Delivered" />
+              <BulkStat value={bulk.remaining} label="Remaining" />
+              <BulkStat value={bulk.failed} label="Failed" />
+            </View>
+            <ProgressBar
+              percent={parseInt(bulk.progressPct, 10)}
+              style={styles.bulkProgress}
+            />
+            <View style={styles.bulkCta}>
+              <AppText style={styles.bulkCtaText}>
+                {bulk.homeCardLabel} →
+              </AppText>
+            </View>
+          </Pressable>
+        </GradientView>
+      )}
+
+      {state.isOnline && state.accountStatus === 'pending' && (
+        <View style={styles.pendingBanner}>
+          <AppText style={styles.pendingBannerTitle}>Application under review</AppText>
+          <AppText style={styles.pendingBannerSub}>
+            You're online but order dispatch is paused until your profile is approved by the hub.
+          </AppText>
+        </View>
+      )}
+
+      {state.isOnline && !isBulk && availableCount > 0 && state.accountStatus !== 'pending' && (
+        <Pressable
+          onPress={() => nav.navigate('Main', {screen: 'Orders'})}
+          style={styles.newOrders}>
+          <View style={styles.newOrdersIcon}>
+            <BoxIcon size={22} color={colors.primary} />
+            <View style={styles.badge}>
+              <AppText style={styles.badgeText}>{availableCount}</AppText>
+            </View>
+          </View>
+          <View style={styles.newOrdersText}>
+            <AppText style={styles.newOrdersTitle}>
+              {availableCount} new order{availableCount === 1 ? '' : 's'}{' '}
+              available
+            </AppText>
+            <AppText style={styles.newOrdersSub}>
+              Tap to view and accept
+            </AppText>
+          </View>
+          <AppText style={styles.chev}>›</AppText>
+        </Pressable>
+      )}
+
+      {!state.isOnline && (
+        <EmptyState
+          title="You're currently offline"
+          subtitle={
+            'Turn on the toggle above to start\nreceiving delivery orders'
+          }
+        />
+      )}
+
       {/* performance */}
       <View style={styles.section}>
         <View style={styles.sectionHead}>
@@ -260,10 +409,15 @@ export function HomeScreen() {
             <AppText style={styles.link}>View Details ›</AppText>
           </Pressable>
         </View>
-        {!!homeError && (
+        {!!homeError && state.accountStatus !== 'pending' && (
           <Pressable onPress={() => void loadHome()}>
             <AppText style={styles.link}>{homeError} · Retry</AppText>
           </Pressable>
+        )}
+        {state.accountStatus === 'pending' && (
+          <AppText style={styles.pendingNote}>
+            Your application is under review — deliveries will be enabled once approved.
+          </AppText>
         )}
         {homeLoading && !dashboard ? (
           <AppText style={styles.link}>Loading today's stats…</AppText>
@@ -352,78 +506,6 @@ export function HomeScreen() {
         </View>
       </GradientView>
 
-      {/* online CTA */}
-      {state.isOnline && isBulk && bulk.notDone && (
-        <GradientView
-          colors={['#3730D6', '#4F39F6']}
-          angle={120}
-          style={styles.bulkCard}>
-          <Pressable onPress={openBulk}>
-            <View style={styles.bulkCardTop}>
-              <View>
-                <AppText style={styles.bulkCardKicker}>
-                  ACTIVE BULK DELIVERY
-                </AppText>
-                <AppText style={styles.bulkCardTitle}>
-                  Batch #{bulk.batchId}
-                </AppText>
-              </View>
-              <View style={styles.bulkOrdersPill}>
-                <AppText style={styles.bulkOrdersPillText}>
-                  {bulk.total} orders
-                </AppText>
-              </View>
-            </View>
-            <View style={styles.bulkStats}>
-              <BulkStat value={bulk.completed} label="Delivered" />
-              <BulkStat value={bulk.remaining} label="Remaining" />
-              <BulkStat value={bulk.failed} label="Failed" />
-            </View>
-            <ProgressBar
-              percent={parseInt(bulk.progressPct, 10)}
-              style={styles.bulkProgress}
-            />
-            <View style={styles.bulkCta}>
-              <AppText style={styles.bulkCtaText}>
-                {bulk.homeCardLabel} →
-              </AppText>
-            </View>
-          </Pressable>
-        </GradientView>
-      )}
-
-      {state.isOnline && !isBulk && availableCount > 0 && (
-        <Pressable
-          onPress={() => nav.navigate('Main', {screen: 'Orders'})}
-          style={styles.newOrders}>
-          <View style={styles.newOrdersIcon}>
-            <BoxIcon size={22} color={colors.primary} />
-            <View style={styles.badge}>
-              <AppText style={styles.badgeText}>{availableCount}</AppText>
-            </View>
-          </View>
-          <View style={styles.newOrdersText}>
-            <AppText style={styles.newOrdersTitle}>
-              {availableCount} new order{availableCount === 1 ? '' : 's'}{' '}
-              available
-            </AppText>
-            <AppText style={styles.newOrdersSub}>
-              Tap to view and accept
-            </AppText>
-          </View>
-          <AppText style={styles.chev}>›</AppText>
-        </Pressable>
-      )}
-
-      {!state.isOnline && (
-        <EmptyState
-          title="You're currently offline"
-          subtitle={
-            'Turn on the toggle above to start\nreceiving delivery orders'
-          }
-        />
-      )}
-
       {/* book slots */}
       <Card
         onPress={() => {
@@ -447,6 +529,64 @@ export function HomeScreen() {
           <AppText style={styles.chevGrey}>›</AppText>
         </View>
       </Card>
+
+      {/* ── Documents Required Modal ── */}
+      <Modal
+        visible={docsModalVisible}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={dismissDocsModal}>
+        <Pressable style={styles.modalOverlay} onPress={dismissDocsModal}>
+          <Animated.View
+            style={[styles.modalSheet, {transform: [{translateY: slideAnim}]}]}>
+            <Pressable>
+              {/* header */}
+              <View style={styles.modalHandle} />
+              <View style={styles.modalHeader}>
+                <View style={styles.modalIconWrap}>
+                  <WarningIcon size={22} color="#991B1B" />
+                </View>
+                <View style={styles.modalHeaderText}>
+                  <AppText style={styles.modalTitle}>Documents Required</AppText>
+                  <AppText style={styles.modalSub}>
+                    Admin has requested the following documents
+                  </AppText>
+                </View>
+              </View>
+
+              {/* admin message */}
+              {!!state.docsRequiredMessage && (
+                <View style={styles.adminMsg}>
+                  <AppText style={styles.adminMsgText}>
+                    "{state.docsRequiredMessage}"
+                  </AppText>
+                </View>
+              )}
+
+              {/* items list */}
+              <View style={styles.modalItems}>
+                {(state.docsRequiredItems ?? []).map(key => (
+                  <View key={key} style={styles.modalItem}>
+                    <View style={styles.modalItemDot} />
+                    <AppText style={styles.modalItemText}>
+                      {ITEM_LABEL[key] ?? key}
+                    </AppText>
+                  </View>
+                ))}
+              </View>
+
+              {/* actions */}
+              <Pressable style={styles.reuploadBtn} onPress={goReupload}>
+                <AppText style={styles.reuploadBtnText}>Re-upload Now</AppText>
+              </Pressable>
+              <Pressable style={styles.dismissBtn} onPress={dismissDocsModal}>
+                <AppText style={styles.dismissBtnText}>I'll do this later</AppText>
+              </Pressable>
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -504,7 +644,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     marginTop: 7,
   },
-  bulkChipIcon: {fontSize: 11},
   bulkChipText: {fontWeight: '700', fontSize: 11, color: colors.bulk},
   toggleCol: {alignItems: 'center', gap: 5},
   bellBtn: {
@@ -518,7 +657,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 4,
   },
-  bellGlyph: {fontSize: 14},
   onlineLabel: {fontWeight: '700', fontSize: 10},
   activeOrderBanner: {
     flexDirection: 'row',
@@ -689,6 +827,38 @@ const styles = StyleSheet.create({
   chev: {fontWeight: '700', fontSize: 20, color: colors.primary},
   chevGrey: {fontWeight: '700', fontSize: 18, color: colors.textFaint},
 
+  docsRequiredBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: radius.md,
+    padding: 14,
+    ...shadow('sm'),
+  },
+  docsRequiredLeft: {flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1},
+  docsRequiredTitle: {fontWeight: '700', fontSize: 13, color: '#991B1B'},
+  docsRequiredSub: {fontWeight: '400', fontSize: 12, color: '#B91C1C', lineHeight: 17, marginTop: 2},
+  docsRequiredChev: {fontWeight: '700', fontSize: 20, color: '#EF4444'},
+
+  pendingNote: {
+    fontWeight: '500',
+    fontSize: 12,
+    color: colors.textMuted,
+    fontStyle: 'italic',
+  },
+  pendingBanner: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: radius.md,
+    padding: 14,
+    gap: 4,
+  },
+  pendingBannerTitle: {fontWeight: '700', fontSize: 13, color: '#92400E'},
+  pendingBannerSub: {fontWeight: '400', fontSize: 12, color: '#78350F', lineHeight: 17},
   bookRow: {},
   bookInner: {
     flexDirection: 'row',
@@ -707,4 +877,65 @@ const styles = StyleSheet.create({
   },
   bookTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   bookSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
+
+  // docs required modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 36,
+  },
+  modalHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  modalHeader: {flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12},
+  modalIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalHeaderText: {flex: 1},
+  modalTitle: {fontWeight: '800', fontSize: 16, color: '#991B1B'},
+  modalSub: {fontWeight: '400', fontSize: 12, color: '#B91C1C', marginTop: 2},
+  adminMsg: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: radius.md,
+    padding: 11,
+    marginBottom: 12,
+  },
+  adminMsgText: {fontWeight: '500', fontSize: 13, color: '#78350F', lineHeight: 18},
+  modalItems: {gap: 8, marginBottom: 20},
+  modalItem: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  modalItemDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#EF4444',
+  },
+  modalItemText: {fontWeight: '600', fontSize: 13, color: colors.ink},
+  reuploadBtn: {
+    backgroundColor: '#EF4444',
+    borderRadius: radius.lg,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  reuploadBtnText: {fontWeight: '700', fontSize: 15, color: colors.white},
+  dismissBtn: {alignItems: 'center', paddingVertical: 10},
+  dismissBtnText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
 });

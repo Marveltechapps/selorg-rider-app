@@ -1,5 +1,6 @@
 import React, {useRef} from 'react';
 import {
+  Animated,
   NativeSyntheticEvent,
   StyleSheet,
   TextInput,
@@ -14,9 +15,26 @@ interface OtpInputProps {
   length?: number;
 }
 
-/** OTP entry with auto-advance and backspace-to-previous. Length comes from /picker/config. */
 export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
   const refs = useRef<Array<TextInput | null>>([]);
+  const scales = useRef(
+    Array.from({length: 6}, () => new Animated.Value(1)),
+  ).current;
+
+  const popBox = (i: number) => {
+    Animated.sequence([
+      Animated.timing(scales[i], {
+        toValue: 1.12,
+        duration: 80,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scales[i], {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
 
   const setDigit = (i: number, raw: string) => {
     const digit = raw.replace(/\D/g, '').slice(-1);
@@ -24,8 +42,11 @@ export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
     chars[i] = digit;
     const next = chars.join('').slice(0, length);
     onChange(next);
-    if (digit && refs.current[i + 1]) {
-      refs.current[i + 1]?.focus();
+    if (digit) {
+      popBox(i);
+      if (refs.current[i + 1]) {
+        refs.current[i + 1]?.focus();
+      }
     }
   };
 
@@ -41,40 +62,53 @@ export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
   return (
     <View style={styles.row}>
       {[...Array(length)].map((_, i) => (
-        <TextInput
+        <Animated.View
           key={i}
-          ref={el => {
-            refs.current[i] = el;
-          }}
-          value={value[i] || ''}
-          onChangeText={t => setDigit(i, t)}
-          onKeyPress={e => onKeyPress(i, e)}
-          keyboardType="number-pad"
-          inputMode="numeric"
-          maxLength={1}
-          style={[
-            styles.box,
-            {borderColor: value[i] ? colors.primary : colors.inputBorder},
-          ]}
-        />
+          style={[styles.boxWrap, {transform: [{scale: scales[i]}]}]}>
+          <TextInput
+            ref={el => {
+              refs.current[i] = el;
+            }}
+            value={value[i] || ''}
+            onChangeText={t => setDigit(i, t)}
+            onKeyPress={e => onKeyPress(i, e)}
+            keyboardType="number-pad"
+            inputMode="numeric"
+            maxLength={1}
+            style={[
+              styles.box,
+              value[i]
+                ? styles.boxFilled
+                : styles.boxEmpty,
+            ]}
+          />
+        </Animated.View>
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {flexDirection: 'row', gap: 10},
+  row: {flexDirection: 'row', gap: 12},
+  boxWrap: {flex: 1},
   box: {
-    flex: 1,
-    minWidth: 40,
+    width: '100%',
     height: 64,
     textAlign: 'center',
     fontFamily: FONT_FAMILY,
     fontWeight: '800',
     fontSize: 26,
-    color: colors.primary,
     borderWidth: 1.5,
     borderRadius: radius.lg,
+  },
+  boxEmpty: {
+    color: colors.primary,
+    borderColor: colors.inputBorder,
     backgroundColor: colors.fieldBg,
+  },
+  boxFilled: {
+    color: colors.primary,
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryTint08 ?? '#EAF5EA',
   },
 });

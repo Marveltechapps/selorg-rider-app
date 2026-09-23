@@ -49,31 +49,11 @@ export const BULK_EXCEPTION_REASONS = [
 ];
 
 export const SETTINGS_ROWS = [
-  {
-    id: 'push',
-    icon: '🔔',
-    label: 'Push notifications',
-    kind: 'toggle' as const,
-  },
-  {
-    id: 'location',
-    icon: '📍',
-    label: 'Location sharing',
-    kind: 'toggle' as const,
-  },
-  {
-    id: 'sound',
-    icon: '🔊',
-    label: 'Order sound alerts',
-    kind: 'toggle' as const,
-  },
-  {id: 'lang', icon: '🌐', label: 'Language', kind: 'value' as const},
-  {id: 'privacy', icon: '🛡', label: 'Privacy Policy', kind: 'link' as const},
-  {id: 'terms', icon: '📜', label: 'Terms of Service', kind: 'link' as const},
-  {
-    id: 'version',
-    icon: 'ℹ️',
-    label: 'App version',
-    kind: 'value' as const,
-  },
+  {id: 'push', icon: 'bell', label: 'Push notifications', kind: 'toggle' as const},
+  {id: 'location', icon: 'pin', label: 'Location sharing', kind: 'toggle' as const},
+  {id: 'sound', icon: 'speaker', label: 'Order sound alerts', kind: 'toggle' as const},
+  {id: 'lang', icon: 'globe', label: 'Language', kind: 'value' as const},
+  {id: 'privacy', icon: 'shield', label: 'Privacy Policy', kind: 'link' as const},
+  {id: 'terms', icon: 'scroll', label: 'Terms of Service', kind: 'link' as const},
+  {id: 'version', icon: 'info', label: 'App version', kind: 'value' as const},
 ];

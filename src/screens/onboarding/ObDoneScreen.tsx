@@ -11,7 +11,7 @@ export function ObDoneScreen() {
   return (
     <SuccessScreen
       gradient={[colors.primary, colors.primaryDark]}
-      title="You're all set! 🎉"
+      title="You're all set!"
       subtitle="Your application is verified and approved. Welcome to the Selorg rider fleet — time to start earning."
       footer={
         <PrimaryButton

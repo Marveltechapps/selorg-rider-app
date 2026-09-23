@@ -1,6 +1,7 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import {AppText} from '../../components/common/AppText';
+import {GiftIcon} from '../../components/common/Icons';
 import {SuccessScreen} from '../../components/feedback/SuccessScreen';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
@@ -45,7 +46,7 @@ export function CompleteScreen() {
           <AppText style={styles.earnValue}>₹{a.payout}</AppText>
           {a.tip != null && a.tip > 0 && (
             <View style={styles.tipRow}>
-              <AppText style={styles.tipEmoji}>🎁</AppText>
+              <GiftIcon size={16} color={colors.primary} />
               <AppText style={styles.tipText}>
                 Includes ₹{a.tip} tip from customer
               </AppText>
@@ -99,7 +100,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     alignSelf: 'flex-start',
   },
-  tipEmoji: {fontSize: 13},
   tipText: {fontWeight: '600', fontSize: 12, color: colors.white},
   earnLabel: {fontWeight: '400', fontSize: 12, color: colors.onPrimarySoft},
   earnValue: {

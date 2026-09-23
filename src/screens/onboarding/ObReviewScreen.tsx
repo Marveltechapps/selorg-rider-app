@@ -2,12 +2,13 @@ import React, {useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon} from '../../components/common/Icons';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {obDocsCount, phoneMasked} from '../../store/selectors';
 import {profileApi} from '../../services/api';
-import {DOC_LIST, HUBS, VEHICLES} from '../../mock';
+import {DOC_LIST, VEHICLES} from '../../mock';
 import {colors, radius} from '../../theme';
 
 export function ObReviewScreen() {
@@ -15,15 +16,14 @@ export function ObReviewScreen() {
   const {state, actions} = useRider();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const hubName =
-    HUBS.find(h => h.id === state.obHub)?.name || state.obHub || '—';
+  const hubName = state.obHubName || state.obHub || '—';
   const docsUploaded = obDocsCount(state);
   const docsComplete = docsUploaded === DOC_LIST.length;
 
   const rows = [
     ['Name', state.obName || '—'],
     ['Email', state.obEmail || '—'],
-    ['Phone', `+91 ${phoneMasked(state)}`],
+    ['Phone', state.phone ? `+91 ${phoneMasked(state)}` : '—'],
     [
       'Vehicle',
       `${(VEHICLES.find(v => v.id === state.obVehicle) || {}).label || '—'} · ${
@@ -85,7 +85,7 @@ export function ObReviewScreen() {
           onPress={() => nav.goBack()}
           hitSlop={10}
           style={styles.backBtn}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <AppText style={styles.title}>Review your details</AppText>
         <AppText style={styles.sub}>Confirm everything looks right</AppText>
@@ -127,7 +127,6 @@ const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.white},
   body: {paddingHorizontal: 24, paddingTop: 4, paddingBottom: 16, flexGrow: 1},
   backBtn: {alignSelf: 'flex-start', paddingVertical: 4},
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   title: {
     fontWeight: '800',
     fontSize: 22,

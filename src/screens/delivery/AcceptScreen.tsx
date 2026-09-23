@@ -7,7 +7,7 @@ import {
 import {AppText} from '../../components/common/AppText';
 import {GradientView} from '../../components/common/GradientView';
 import {PopIn} from '../../components/feedback/PopIn';
-import {BigCheckIcon} from '../../components/common/Icons';
+import {BackArrowIcon, BigCheckIcon, NoteIcon} from '../../components/common/Icons';
 import {PickupDropTimeline} from '../../components/cards/PickupDropTimeline';
 import {MiniStat} from '../../components/cards/StatCard';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
@@ -43,7 +43,7 @@ export function AcceptScreen() {
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
             style={styles.backChip}>
-            <AppText style={styles.backGlyph}>‹</AppText>
+            <BackArrowIcon size={18} color={colors.white} />
           </Pressable>
           <PopIn style={styles.checkTile}>
             <BigCheckIcon size={38} />
@@ -77,7 +77,7 @@ export function AcceptScreen() {
 
           {!!a.deliveryNote && (
             <View style={styles.instrBanner}>
-              <AppText style={styles.instrEmoji}>📝</AppText>
+              <NoteIcon size={14} color={colors.textSecondary} />
               <View style={styles.instrBody}>
                 <AppText style={styles.instrLabel}>Delivery Instructions</AppText>
                 <AppText style={styles.instrText}>{a.deliveryNote}</AppText>
@@ -119,7 +119,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backGlyph: {fontWeight: '700', fontSize: 20, color: colors.white},
   checkTile: {
     width: 70,
     height: 70,
@@ -164,7 +163,6 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 4,
   },
-  instrEmoji: {fontSize: 16, marginTop: 1},
   instrBody: {flex: 1},
   instrLabel: {fontWeight: '700', fontSize: 11, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5},
   instrText: {fontWeight: '400', fontSize: 13, color: colors.ink, marginTop: 3, lineHeight: 19},

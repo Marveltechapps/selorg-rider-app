@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon, BagIcon} from '../../components/common/Icons';
 import {Checkbox} from '../../components/inputs/Checkbox';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
@@ -97,7 +98,7 @@ export function BagScreen() {
         <Pressable
           onPress={() => nav.navigate('Main', {screen: 'Orders'})}
           hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <View>
           <AppText style={styles.title}>Verify & Collect</AppText>
@@ -110,7 +111,7 @@ export function BagScreen() {
       <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
         <View style={styles.bagBanner}>
           <View style={styles.bagIcon}>
-            <AppText style={styles.bagEmoji}>🛍</AppText>
+            <BagIcon size={22} color={colors.primary} />
           </View>
           <View style={styles.bagText}>
             <AppText style={styles.bagTitle}>Bag SG-{a.raw}-A</AppText>
@@ -205,7 +206,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   title: {fontWeight: '800', fontSize: 18, color: colors.ink},
   sub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
   body: {padding: 16},
@@ -227,7 +227,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bagEmoji: {fontSize: 18},
   bagText: {flex: 1},
   bagTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   bagSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},

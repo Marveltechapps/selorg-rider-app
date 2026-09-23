@@ -47,6 +47,7 @@ import {PendingScreen} from '../screens/onboarding/PendingScreen';
 import {RejectedScreen} from '../screens/onboarding/RejectedScreen';
 
 import {DocsScreen} from '../screens/profile/DocsScreen';
+import {ReuploadDocsScreen} from '../screens/profile/ReuploadDocsScreen';
 import {ShiftsScreen} from '../screens/profile/ShiftsScreen';
 import {FloatCashScreen} from '../screens/profile/FloatCashScreen';
 import {WalletScreen} from '../screens/profile/WalletScreen';
@@ -251,6 +252,7 @@ export function RootNavigator() {
           <Stack.Screen name="Rejected" component={RejectedScreen} />
 
           <Stack.Screen name="Docs" component={DocsScreen} />
+          <Stack.Screen name="ReuploadDocs" component={ReuploadDocsScreen} />
           <Stack.Screen name="Shifts" component={ShiftsScreen} />
           <Stack.Screen name="FloatCash" component={FloatCashScreen} />
           <Stack.Screen name="Wallet" component={WalletScreen} />
@@ -260,13 +262,13 @@ export function RootNavigator() {
           <Stack.Screen name="Privacy" component={PrivacyScreen} />
           <Stack.Screen name="Terms" component={TermsScreen} />
         </Stack.Navigator>
+        <GlobalSheets />
       </NavigationContainer>
       {!state.sessionReady && (
         <View style={styles.splash} pointerEvents="auto">
           <ActivityIndicator color={colors.primary} size="large" />
         </View>
       )}
-      <GlobalSheets />
     </>
   );
 }

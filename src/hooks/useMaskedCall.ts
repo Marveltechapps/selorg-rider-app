@@ -26,7 +26,7 @@ export function useMaskedCall() {
       if (result.ok) {
         setCallState('idle');
         Alert.alert(
-          '📞 Connecting your call',
+          'Connecting your call',
           'Your phone will ring in a moment. Pick up to speak with the customer.',
           [{text: 'OK'}],
         );

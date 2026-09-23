@@ -1,11 +1,12 @@
 import React, {useEffect, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {StyleSheet, TouchableOpacity, View} from 'react-native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {OtpInput} from '../../components/inputs/OtpInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {TextButton} from '../../components/buttons/TextButton';
 import {Banner} from '../../components/feedback/Banner';
+import {BackArrowIcon, InfoIcon, WarningIcon} from '../../components/common/Icons';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {resetTo} from '../../navigation/navigationRef';
 import {useRider} from '../../store/RiderContext';
@@ -66,110 +67,141 @@ export function OtpScreen() {
   };
 
   return (
-    <Screen background={colors.white} contentContainerStyle={styles.body}>
-      <TextButton
-        label="‹ Back"
+    <Screen background={colors.white} contentContainerStyle={styles.scroll}>
+      {/* Back button */}
+      <TouchableOpacity
+        style={styles.backBtn}
         onPress={() => {
           actions.resetOtp();
           nav.goBack();
         }}
-        color={colors.textSecondary}
-        weight="600"
-        size={14}
-      />
-      <AppText style={styles.title}>Verify OTP</AppText>
-      <AppText style={styles.sub}>
-        Enter the {otpLength}-digit code sent to{'\n'}
-        <AppText style={styles.target}>{otpTarget(state)}</AppText>
-      </AppText>
+        hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
+        <BackArrowIcon size={22} color={colors.textSecondary} />
+        <AppText style={styles.backLabel}>Back</AppText>
+      </TouchableOpacity>
 
-      <View style={styles.otpWrap}>
-        <OtpInput value={state.otp} onChange={actions.setOtp} length={otpLength} />
-      </View>
+      {/* Centered content */}
+      <View style={styles.center}>
+        <AppText style={styles.title}>Verify OTP</AppText>
+        <AppText style={styles.sub}>
+          Enter the {otpLength}-digit code sent to{'\n'}
+          <AppText style={styles.target}>{otpTarget(state)}</AppText>
+        </AppText>
 
-      {!!state.otpError && (
-        <Banner
-          tone="danger"
-          icon="⚠"
-          text={
-            state.loginNotFound && state.loginMethod === 'email'
-              ? "We couldn't find an account for this email. Use Create Account, or go back and tap Create Rider Account."
-              : state.loginNotFound
-              ? "We couldn't find an account for this number. Use Create Account, or go back and tap Create Rider Account."
-              : state.otpError
-          }
-          style={styles.err}
-        />
-      )}
-      {state.loginNotFound && (
-        <TextButton
-          label="Switch to Create Account & verify"
-          onPress={async () => {
-            if (!isValidOtp(state.otp, otpLength)) {
-              actions.patch({
-                otpError: `Enter the ${otpLength}-digit numeric code`,
-              });
-              return;
+        <View style={styles.otpWrap}>
+          <OtpInput value={state.otp} onChange={actions.setOtp} length={otpLength} />
+        </View>
+
+        {!!state.otpError && (
+          <Banner
+            tone="danger"
+            icon={<WarningIcon size={15} color={colors.danger} />}
+            text={
+              state.loginNotFound && state.loginMethod === 'email'
+                ? "We couldn't find an account for this email. Use Create Account, or go back and tap Create Rider Account."
+                : state.loginNotFound
+                ? "We couldn't find an account for this number. Use Create Account, or go back and tap Create Rider Account."
+                : state.otpError
             }
-            const result = await actions.verifyOtp('signup');
-            if (!result.ok) {
-              return;
+            style={styles.err}
+          />
+        )}
+        {state.loginNotFound && (
+          <TextButton
+            label="Switch to Create Account & verify"
+            onPress={async () => {
+              if (!isValidOtp(state.otp, otpLength)) {
+                actions.patch({
+                  otpError: `Enter the ${otpLength}-digit numeric code`,
+                });
+                return;
+              }
+              const result = await actions.verifyOtp('signup');
+              if (!result.ok) {
+                return;
+              }
+              const route = (result.route || 'ObWelcome') as keyof RootStackParamList;
+              resetTo(route);
+            }}
+            color={colors.primary}
+            weight="700"
+            size={13}
+            style={styles.switchSignup}
+          />
+        )}
+        {!!resendMsg && (
+          <Banner
+            tone={resendFailed ? 'danger' : 'info'}
+            icon={
+              resendFailed
+                ? <WarningIcon size={15} color={colors.danger} />
+                : <InfoIcon size={15} color={colors.primary} />
             }
-            const route = (result.route || 'ObWelcome') as keyof RootStackParamList;
-            resetTo(route);
-          }}
-          color={colors.primary}
-          weight="700"
-          size={13}
-          style={styles.switchSignup}
-        />
-      )}
-      {!!resendMsg && (
-        <Banner
-          tone={resendFailed ? 'danger' : 'info'}
-          icon={resendFailed ? '⚠' : 'ⓘ'}
-          text={resendMsg}
-          style={styles.err}
-        />
-      )}
+            text={resendMsg}
+            style={styles.err}
+          />
+        )}
 
-      <View style={styles.row}>
-        <TextButton
-          label={seconds > 0 ? `Resend in 0:${String(seconds).padStart(2, '0')}` : 'Resend code'}
-          onPress={onResend}
-          color={seconds > 0 ? colors.textFaint : colors.primary}
+        <View style={styles.row}>
+          <TextButton
+            label={seconds > 0 ? `Resend in 0:${String(seconds).padStart(2, '0')}` : 'Resend code'}
+            onPress={onResend}
+            color={seconds > 0 ? colors.textFaint : colors.primary}
+          />
+        </View>
+
+        <PrimaryButton
+          label={state.authBusy ? 'Verifying…' : 'Verify & Continue'}
+          onPress={onVerify}
+          disabled={!isValidOtp(state.otp, otpLength)}
+          loading={state.authBusy}
+          style={styles.cta}
         />
       </View>
-
-      <PrimaryButton
-        label={state.authBusy ? 'Verifying…' : 'Verify & Continue'}
-        onPress={onVerify}
-        disabled={!isValidOtp(state.otp, otpLength)}
-        loading={state.authBusy}
-        style={styles.cta}
-      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {paddingHorizontal: 28, paddingTop: 8, paddingBottom: 32},
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: 28,
+    paddingTop: 16,
+    paddingBottom: 32,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  backLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingBottom: 40,
+  },
   title: {
-    marginTop: 26,
     fontWeight: '800',
     fontSize: 22,
     color: colors.inkStrong,
     letterSpacing: -0.4,
+    marginBottom: 6,
   },
   sub: {
     fontWeight: '400',
     fontSize: 14,
     color: colors.textMuted,
-    marginTop: 6,
     lineHeight: 21,
   },
   target: {color: colors.inkStrong, fontWeight: '600'},
-  otpWrap: {marginTop: 24},
+  otpWrap: {marginTop: 28},
   err: {marginTop: 12},
   switchSignup: {marginTop: 10},
   row: {
@@ -178,5 +210,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 16,
   },
-  cta: {marginTop: 30},
+  cta: {marginTop: 24},
 });

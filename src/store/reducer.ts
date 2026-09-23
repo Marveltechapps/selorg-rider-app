@@ -21,6 +21,7 @@ export type Action =
   | {type: 'FINISH_FLOW'}
   | {type: 'LOGOUT'}
   | {type: 'ENTER_APP'}
+  | {type: 'TOGGLE_ONLINE_ON'}
   | {type: 'TOGGLE_ONLINE_OFF'}
   | {type: 'TOGGLE_BREAK'}
   | {type: 'START_SHIFT'}
@@ -36,15 +37,15 @@ export type Action =
   | {type: 'DISMISS_INCOMING_ORDER'};
 
 const clearedFlow = {
-  activeId: null,
-  flowScreen: null,
-  checked: {},
+  activeId: null as null,
+  flowScreen: null as null,
+  checked: {} as Record<number, boolean>,
   photoTaken: false,
-  bagItems: [],
-  cancelStage: null,
-  cancelReason: null,
+  bagItems: [] as import('../types').OrderItem[],
+  cancelStage: null as null,
+  cancelReason: null as null,
   cancelNote: '',
-} as const;
+};
 
 export function reducer(state: RiderState, action: Action): RiderState {
   switch (action.type) {
@@ -160,7 +161,7 @@ export function reducer(state: RiderState, action: Action): RiderState {
     }
 
     case 'FINISH_CANCEL':
-      return {...state, cancelStage: null, ...clearedFlow};
+      return {...state, ...clearedFlow};
 
     case 'FINISH_FLOW':
       return {...state, ...clearedFlow};
@@ -170,11 +171,6 @@ export function reducer(state: RiderState, action: Action): RiderState {
         ...initialState,
         sessionReady: true,
         isAuthenticated: false,
-        // Keep login form fields so AuthLanding/Login do not "reload" empty.
-        phone: state.phone,
-        email: state.email,
-        loginMethod: state.loginMethod,
-        authIntent: state.authIntent,
       };
 
     case 'ENTER_APP':
@@ -187,6 +183,9 @@ export function reducer(state: RiderState, action: Action): RiderState {
         epVehicle: state.obVehicleNo || state.epVehicle,
         vehicleType: (state.obVehicle as typeof state.vehicleType) || state.vehicleType,
       };
+
+    case 'TOGGLE_ONLINE_ON':
+      return {...state, isOnline: true, isOnBreak: false};
 
     case 'TOGGLE_ONLINE_OFF':
       return {...state, isOnline: false, isOnBreak: false, activeShiftId: null};

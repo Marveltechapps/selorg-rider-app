@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon, WarningIcon} from '../../components/common/Icons';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {resetTo} from '../../navigation/navigationRef';
@@ -41,12 +42,12 @@ export function RejectedScreen() {
         }}
         hitSlop={10}
         style={styles.backBtn}>
-        <AppText style={styles.back}>‹</AppText>
+        <BackArrowIcon size={20} color={colors.textSecondary} />
       </Pressable>
 
       <View style={styles.body}>
         <View style={styles.iconTile}>
-          <AppText style={styles.icon}>⚠️</AppText>
+          <WarningIcon size={36} color={colors.danger} />
         </View>
         <AppText style={styles.title}>Application needs changes</AppText>
         <AppText style={styles.copy}>
@@ -75,7 +76,6 @@ export function RejectedScreen() {
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.white},
   backBtn: {alignSelf: 'flex-start', paddingHorizontal: 24, paddingVertical: 8},
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   body: {
     flex: 1,
     alignItems: 'center',
@@ -90,7 +90,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: {fontSize: 36},
   title: {
     fontWeight: '800',
     fontSize: 22,

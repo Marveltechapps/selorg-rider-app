@@ -77,15 +77,21 @@ export function RiderRealtimeServices() {
   ]);
 
   // ─── Push token registration ─────────────────────────────────────────────
+  // Register for ALL authenticated riders (including pending/docs_required) so
+  // admin notifications (docs required, status updates) reach the rider's device.
   useEffect(() => {
     if (
       !state.isAuthenticated ||
-      state.accountStatus !== 'approved' ||
+      state.accountStatus === 'none' ||
       !state.toggles.push
     ) {
       return;
     }
-    void registerPushTokenIfAvailable();
+    void registerPushTokenIfAvailable().then(result => {
+      if (__DEV__) {
+        console.log('[Push] token registration:', JSON.stringify(result));
+      }
+    });
   }, [state.isAuthenticated, state.accountStatus, state.toggles.push]);
 
   // ─── Unregister token on logout ───────────────────────────────────────────
@@ -99,7 +105,9 @@ export function RiderRealtimeServices() {
 
   // ─── WebSocket lifecycle ──────────────────────────────────────────────────
   useEffect(() => {
-    if (!state.isAuthenticated || state.accountStatus !== 'approved') {
+    // Connect for approved AND pending/docs_required riders so they receive
+    // admin notifications (status change, docs required) via socket.
+    if (!state.isAuthenticated || state.accountStatus === 'none') {
       riderSocketService.disconnect();
       return;
     }
@@ -179,6 +187,23 @@ export function RiderRealtimeServices() {
     ];
     return () => unsubs.forEach(u => u());
   }, [state.isAuthenticated, state.accountStatus]);
+
+  // ─── WebSocket: rider:docs_required (all authenticated riders) ────────────
+  useEffect(() => {
+    if (!state.isAuthenticated) {
+      return;
+    }
+    const handleDocsRequired = (raw: unknown) => {
+      const payload = (raw ?? {}) as {items?: string[]; body?: string; message?: string};
+      actions.patch({
+        accountStatus: 'docs_required',
+        docsRequiredItems: Array.isArray(payload.items) ? payload.items : [],
+        docsRequiredMessage: payload.body ?? payload.message ?? '',
+      });
+    };
+    const unsub = riderSocketService.on('rider:docs_required', handleDocsRequired);
+    return unsub;
+  }, [state.isAuthenticated]);
 
   // ─── AppState: re-fetch on foreground resume ──────────────────────────────
   useEffect(() => {

@@ -45,26 +45,11 @@ export const TWO_SIDED_DOC_CODES = ['aadhar', 'pan'] as const;
 
 /** `DOC_LIST` */
 export const DOC_LIST: DocDef[] = [
-  {code: 'aadhar', label: 'Aadhaar Card', icon: '🪪', sub: 'Front & back photo'},
-  {code: 'pan', label: 'PAN Card', icon: '💳', sub: 'Front & back photo'},
-  {
-    code: 'dl',
-    label: 'Driving License',
-    icon: '🚗',
-    sub: 'Valid 2-wheeler licence',
-  },
-  {
-    code: 'rc',
-    label: 'Vehicle RC',
-    icon: '📃',
-    sub: 'Registration certificate',
-  },
-  {
-    code: 'ins',
-    label: 'Vehicle Insurance',
-    icon: '🛡',
-    sub: 'Active policy document',
-  },
+  {code: 'aadhar', label: 'Aadhaar Card', icon: 'id', sub: 'Front & back photo'},
+  {code: 'pan', label: 'PAN Card', icon: 'pan', sub: 'Front & back photo'},
+  {code: 'dl', label: 'Driving License', icon: 'dl', sub: 'Valid 2-wheeler licence'},
+  {code: 'rc', label: 'Vehicle RC', icon: 'rc', sub: 'Registration certificate'},
+  {code: 'ins', label: 'Vehicle Insurance', icon: 'ins', sub: 'Active policy document'},
 ];
 
 /** Local training video on Training & kit (onboarding step 5). */
@@ -74,26 +59,26 @@ export const TRAINING_REQUIRED_SECONDS = 30;
 
 /** `KIT_LIST` */
 export const KIT_LIST: KitItem[] = [
-  {id: 'bag', label: 'Insulated delivery bag', icon: '🛍'},
-  {id: 'tshirt', label: 'Selorg uniform t-shirt', icon: '👕'},
-  {id: 'id', label: 'Rider ID card', icon: '🪪'},
-  {id: 'helmet', label: 'Safety helmet', icon: '⛑'},
+  {id: 'bag', label: 'Insulated delivery bag', icon: 'bag'},
+  {id: 'tshirt', label: 'Selorg uniform t-shirt', icon: 'tshirt'},
+  {id: 'id', label: 'Rider ID card', icon: 'id'},
+  {id: 'helmet', label: 'Safety helmet', icon: 'helmet'},
 ];
 
 /** `VEHICLES` — Auto / EV Auto are bulk-only; others are normal one-by-one. */
 export const VEHICLES: VehicleOption[] = [
-  {id: 'bike', label: 'Motorbike', icon: '🏍'},
-  {id: 'scooter', label: 'Scooter', icon: '🛵'},
-  {id: 'auto', label: 'Auto', icon: '🛺'},
-  {id: 'ev_auto', label: 'EV Auto', icon: '⚡'},
-  {id: 'cycle', label: 'Bicycle', icon: '🚲'},
+  {id: 'bike', label: 'Motorbike', icon: 'bike'},
+  {id: 'scooter', label: 'Scooter', icon: 'scooter'},
+  {id: 'auto', label: 'Auto', icon: 'auto'},
+  {id: 'ev_auto', label: 'EV Auto', icon: 'ev_auto'},
+  {id: 'cycle', label: 'Bicycle', icon: 'cycle'},
 ];
 
 /** onboarding welcome step list */
 export const OB_STEPS = [
-  {icon: '👤', label: 'Personal details', n: '1'},
-  {icon: '🛵', label: 'Vehicle information', n: '2'},
-  {icon: '🏬', label: 'Choose your hub', n: '3'},
-  {icon: '📄', label: 'Upload documents', n: '4'},
-  {icon: '🎓', label: 'Training & kit', n: '5'},
+  {icon: 'user', label: 'Personal details', n: '1'},
+  {icon: 'scooter', label: 'Vehicle information', n: '2'},
+  {icon: 'building', label: 'Choose your hub', n: '3'},
+  {icon: 'doc', label: 'Upload documents', n: '4'},
+  {icon: 'grad', label: 'Training & kit', n: '5'},
 ];

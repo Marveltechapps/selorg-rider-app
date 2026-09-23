@@ -53,6 +53,7 @@ export interface RiderState {
   obName: string;
   obEmail: string;
   obHub: string | null;
+  obHubName: string;
   obVehicle: string | null;
   obVehicleNo: string;
   obDocs: Record<string, boolean>;
@@ -122,6 +123,9 @@ export interface RiderState {
   incomingOrderQueue: IncomingOrderPayload[];
   seenOrderIds: string[];
   pendingNotificationOrderId: string | null;
+
+  docsRequiredItems: string[];
+  docsRequiredMessage: string;
 }
 
 export const initialState: RiderState = {
@@ -158,6 +162,7 @@ export const initialState: RiderState = {
   obName: '',
   obEmail: '',
   obHub: null,
+  obHubName: '',
   obVehicle: null,
   obVehicleNo: '',
   obDocs: {},
@@ -218,4 +223,7 @@ export const initialState: RiderState = {
   incomingOrderQueue: [],
   seenOrderIds: [],
   pendingNotificationOrderId: null,
+
+  docsRequiredItems: [],
+  docsRequiredMessage: '',
 };

@@ -1,6 +1,7 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import {AppText} from '../common/AppText';
+import {MapPinIcon, ClockSmallIcon, BagIcon} from '../common/Icons';
 import {Card} from './Card';
 import {PickupDropTimeline} from './PickupDropTimeline';
 import {StatusBadge} from '../feedback/StatusBadge';
@@ -40,14 +41,17 @@ export function OrderCard({order, onAccept}: OrderCardProps) {
         </View>
 
         <View style={styles.pills}>
-          <View style={styles.pill}>
-            <AppText style={styles.pillText}>📍 {order.distance}</AppText>
+          <View style={[styles.pill, styles.pillRow]}>
+            <MapPinIcon size={11} color={colors.textSecondary} />
+            <AppText style={styles.pillText}>{order.distance}</AppText>
           </View>
-          <View style={styles.pill}>
-            <AppText style={styles.pillText}>⏱ {order.time}</AppText>
+          <View style={[styles.pill, styles.pillRow]}>
+            <ClockSmallIcon size={11} color={colors.textSecondary} />
+            <AppText style={styles.pillText}>{order.time}</AppText>
           </View>
-          <View style={styles.pill}>
-            <AppText style={styles.pillText}>🛍 {order.items} items</AppText>
+          <View style={[styles.pill, styles.pillRow]}>
+            <BagIcon size={11} color={colors.textSecondary} />
+            <AppText style={styles.pillText}>{order.items} items</AppText>
           </View>
         </View>
 
@@ -91,6 +95,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     paddingVertical: 6,
   },
+  pillRow: {flexDirection: 'row', alignItems: 'center', gap: 4},
   pillText: {fontWeight: '500', fontSize: 11, color: colors.textSecondary},
   cta: {marginTop: 14, borderRadius: radius.pill},
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon} from '../../components/common/Icons';
 import {SearchBar} from '../../components/inputs/SearchBar';
 import {FilterTabs} from '../../components/buttons/FilterTabs';
 import {EmptyState} from '../../components/feedback/EmptyState';
@@ -40,7 +41,7 @@ export function BulkAllStopsScreen() {
         <Pressable
           onPress={() => nav.navigate(state.bulkReturnTo as never)}
           hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <AppText style={styles.title}>All Stops · {b.total}</AppText>
       </View>
@@ -128,7 +129,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   title: {fontWeight: '800', fontSize: 18, color: colors.ink},
   controls: {paddingHorizontal: 16, paddingTop: 14},
   tabs: {marginTop: 10},

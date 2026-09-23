@@ -1,8 +1,9 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
 import {LabeledInput} from '../../components/inputs/LabeledInput';
+import {PhoneInput} from '../../components/inputs/PhoneInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
@@ -16,6 +17,15 @@ export function ObPersonalScreen() {
   const {state, actions} = useRider();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [localPhone, setLocalPhone] = useState('');
+
+  useEffect(() => {
+    if (!state.obEmail && state.email) {
+      actions.setObEmail(state.email);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const valid = !!(state.obName.trim() && isValidEmail(state.obEmail));
 
   const onContinue = async () => {
@@ -24,14 +34,22 @@ export function ObPersonalScreen() {
     }
     setSaving(true);
     setError('');
-    const result = await profileApi.updateProfile({
+    const body: Parameters<typeof profileApi.updateProfile>[0] = {
       name: state.obName.trim(),
       email: state.obEmail.trim().toLowerCase(),
-    });
+    };
+    const digits = localPhone.replace(/\D/g, '');
+    if (!state.phone && digits.length >= 10) {
+      body.phone = digits.slice(-10);
+    }
+    const result = await profileApi.updateProfile(body);
     setSaving(false);
     if (!result.ok) {
       setError(result.error || 'Could not save personal details');
       return;
+    }
+    if (!state.phone && digits.length >= 10) {
+      actions.setPhone(digits.slice(-10));
     }
     nav.navigate('ObVehicle');
   };
@@ -67,12 +85,20 @@ export function ObPersonalScreen() {
         />
         <View>
           <AppText style={styles.label}>Mobile number</AppText>
-          <View style={styles.readonly}>
-            <AppText style={styles.readonlyText}>
-              +91 {phoneMasked(state)}
-            </AppText>
-            <AppText style={styles.verified}>✓ Verified</AppText>
-          </View>
+          {state.phone ? (
+            <View style={styles.readonly}>
+              <AppText style={styles.readonlyText}>
+                +91 {phoneMasked(state)}
+              </AppText>
+              <AppText style={styles.verified}>✓ Verified</AppText>
+            </View>
+          ) : (
+            <PhoneInput
+              value={localPhone}
+              onChangeText={setLocalPhone}
+              placeholder="10-digit mobile number"
+            />
+          )}
         </View>
       </View>
     </ObStepLayout>

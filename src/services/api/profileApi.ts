@@ -21,6 +21,7 @@ export const profileApi = {
     body: Partial<{
       name: string;
       email: string;
+      phone: string;
       photoUrl: string;
       vehicleType: string;
       vehicleRegistrationNumber: string;
@@ -74,6 +75,14 @@ export const profileApi = {
 
   listDocuments(): Promise<ApiResult<DocumentDto[]>> {
     return request<DocumentDto[]>('/picker/documents');
+  },
+
+  getKycStatus(): Promise<ApiResult<{
+    documents: DocumentDto[];
+    faceVerificationStatus: string;
+    vehicleCheckStatus: string;
+  }>> {
+    return request('/picker/kyc-status');
   },
 
   /** Multipart KYC upload — form field `file`, plus `type` and `side` (Aadhaar / PAN). */

@@ -421,10 +421,26 @@ export interface SupportChatDto {
 }
 
 export interface HubDto {
-  id: string;
+  _id?: string;
+  id?: string;
   name: string;
-  address?: string;
+  code?: string;
+  address?:
+    | string
+    | {
+        line1?: string;
+        line2?: string;
+        city?: string;
+        state?: string;
+        pincode?: string;
+      };
   type?: string;
+  /** GeoJSON Point — coordinates: [longitude, latitude] */
+  location?: {
+    type?: string;
+    coordinates?: [number, number];
+  };
+  /** Legacy flat coordinates shape */
   coordinates?: {
     lat?: number;
     lng?: number;

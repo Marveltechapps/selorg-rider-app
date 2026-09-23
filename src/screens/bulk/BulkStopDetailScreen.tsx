@@ -2,6 +2,7 @@ import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon, MapPinIcon, ClockSmallIcon, HourglassIcon, PhoneIcon} from '../../components/common/Icons';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
@@ -29,7 +30,7 @@ export function BulkStopDetailScreen() {
         <Pressable
           onPress={() => nav.navigate(state.bulkReturnTo as never)}
           hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <AppText style={styles.title}>
           Stop {d.idx + 1} of {b.total}
@@ -51,8 +52,14 @@ export function BulkStopDetailScreen() {
           <AppText style={styles.addrKicker}>DELIVERY ADDRESS</AppText>
           <AppText style={styles.addr}>{d.addr}</AppText>
           <View style={styles.addrMeta}>
-            <AppText style={styles.addrMetaText}>📍 {d.dist}</AppText>
-            <AppText style={styles.addrMetaText}>⏱ {d.eta}</AppText>
+            <View style={styles.addrMetaItem}>
+              <MapPinIcon size={11} color={colors.textSecondary} />
+              <AppText style={styles.addrMetaText}>{d.dist}</AppText>
+            </View>
+            <View style={styles.addrMetaItem}>
+              <ClockSmallIcon size={11} color={colors.textSecondary} />
+              <AppText style={styles.addrMetaText}>{d.eta}</AppText>
+            </View>
           </View>
         </View>
 
@@ -60,9 +67,12 @@ export function BulkStopDetailScreen() {
           <Pressable
             onPress={() => void requestCall(d.id)}
             disabled={callState === 'connecting'}
-            style={[styles.callBtn, callState === 'connecting' && {opacity: 0.55}]}>
+            style={[styles.callBtn, styles.callBtnRow, callState === 'connecting' && {opacity: 0.55}]}>
+            {callState === 'connecting'
+              ? <HourglassIcon size={14} color={colors.textFaint} />
+              : <PhoneIcon size={14} color={colors.primary} />}
             <AppText style={styles.callBtnText}>
-              {callState === 'connecting' ? '⏳ Calling…' : '📞 Call'}
+              {callState === 'connecting' ? 'Calling…' : 'Call'}
             </AppText>
           </Pressable>
           <Pressable
@@ -101,7 +111,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   title: {fontWeight: '800', fontSize: 18, color: colors.ink},
   body: {flex: 1, padding: 16},
   statusPill: {
@@ -129,6 +138,7 @@ const styles = StyleSheet.create({
   addrKicker: {fontWeight: '400', fontSize: 11, color: colors.textFaint},
   addr: {fontWeight: '700', fontSize: 14, color: colors.ink, marginTop: 4},
   addrMeta: {flexDirection: 'row', gap: 16, marginTop: 10},
+  addrMetaItem: {flexDirection: 'row', alignItems: 'center', gap: 4},
   addrMetaText: {fontWeight: '600', fontSize: 12, color: colors.textSecondary},
   actions: {flexDirection: 'row', gap: 10, marginTop: 16},
   callBtn: {
@@ -141,6 +151,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  callBtnRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
   callBtnText: {fontWeight: '700', fontSize: 13, color: colors.primary},
   reportBtn: {
     flex: 1,

@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {MapIcon} from '../../components/common/Icons';
 import {GradientView} from '../../components/common/GradientView';
 import {BackChip} from '../../components/headers/GradientHeader';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
@@ -139,7 +140,7 @@ export function BulkOverviewScreen() {
                 }}
                 style={styles.routeRow}>
                 <View style={styles.routeIcon}>
-                  <AppText style={styles.routeEmoji}>🗺</AppText>
+                  <MapIcon size={19} color={colors.bulk} />
                 </View>
                 <View style={styles.routeText}>
                   <AppText style={styles.routeTitle}>View Route</AppText>
@@ -236,7 +237,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  routeEmoji: {fontSize: 17},
   routeText: {flex: 1},
   routeTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   routeSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},

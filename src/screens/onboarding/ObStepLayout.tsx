@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon} from '../../components/common/Icons';
 import {SegmentedProgress} from '../../components/feedback/ProgressBar';
 import {colors} from '../../theme';
 
@@ -45,7 +46,7 @@ export function ObStepLayout({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <Pressable onPress={onBack} hitSlop={10} style={styles.backBtn}>
-            <AppText style={styles.back}>‹</AppText>
+            <BackArrowIcon size={20} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.progress}>
             <SegmentedProgress total={5} filled={step} />
@@ -69,7 +70,6 @@ const styles = StyleSheet.create({
   flex: {flex: 1},
   body: {paddingHorizontal: 24, paddingTop: 4, paddingBottom: 16, flexGrow: 1},
   backBtn: {alignSelf: 'flex-start', paddingVertical: 4},
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   progress: {marginTop: 14, marginBottom: 22},
   stepRow: {
     flexDirection: 'row',

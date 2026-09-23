@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, StyleSheet, TextInput, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {PopIn} from '../feedback/PopIn';
-import {CrossIcon} from '../common/Icons';
+import {CrossIcon, WarningIcon} from '../common/Icons';
 import {BottomSheet} from './BottomSheet';
 import {SheetHeading} from './SheetHeading';
 import {RadioRow} from '../inputs/RadioRow';
@@ -106,7 +106,7 @@ export function CancelOrderSheet() {
             subtitle="Choose a reason below."
           />
           <View style={styles.warnBanner}>
-            <AppText style={styles.warnEmoji}>⚠️</AppText>
+            <WarningIcon size={14} color={colors.warn} />
             <AppText style={styles.warnText}>
               Cancelling reduces your acceptance rate and may disqualify you from daily bonuses.
             </AppText>
@@ -208,7 +208,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FDE68A',
   },
-  warnEmoji: {fontSize: 14, marginTop: 1},
   warnText: {flex: 1, fontWeight: '500', fontSize: 12, color: '#92400E', lineHeight: 18},
   list: {gap: 9, marginTop: 16},
   note: {

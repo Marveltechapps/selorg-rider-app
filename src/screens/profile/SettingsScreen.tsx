@@ -3,7 +3,15 @@ import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
-import {EmojiIcon} from '../../components/common/EmojiIcon';
+import {
+  BellIcon,
+  MapPinIcon,
+  SpeakerIcon,
+  GlobeIcon,
+  ShieldIcon,
+  ScrollIcon,
+  InfoIcon,
+} from '../../components/common/Icons';
 import {ScreenHeader} from '../../components/headers/ScreenHeader';
 import {ToggleSwitch} from '../../components/inputs/ToggleSwitch';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
@@ -13,6 +21,19 @@ import {SETTINGS_ROWS} from '../../mock';
 import {useAppConfig} from '../../hooks/useAppConfig';
 import {normalizeLanguage} from '../../config/appConfig';
 import {colors, radius} from '../../theme';
+
+function SettingIcon({id, size = 15}: {id: string; size?: number}) {
+  const p = {size, color: colors.textFaint};
+  switch (id) {
+    case 'bell': return <BellIcon {...p} />;
+    case 'pin': return <MapPinIcon {...p} />;
+    case 'speaker': return <SpeakerIcon {...p} />;
+    case 'globe': return <GlobeIcon {...p} />;
+    case 'shield': return <ShieldIcon {...p} />;
+    case 'scroll': return <ScrollIcon {...p} />;
+    default: return <InfoIcon {...p} />;
+  }
+}
 
 export function SettingsScreen() {
   const nav = useAppNavigation();
@@ -88,11 +109,9 @@ export function SettingsScreen() {
                   styles.row,
                   i < SETTINGS_ROWS.length - 1 && styles.rowBorder,
                 ]}>
-                <EmojiIcon
-                  glyph={r.icon}
-                  size={15}
-                  tile={{size: 34, radius: 10, bg: colors.screen}}
-                />
+                <View style={styles.iconTile}>
+                  <SettingIcon id={r.icon} size={15} />
+                </View>
                 <AppText style={styles.label}>{r.label}</AppText>
                 {isToggle && (
                   <ToggleSwitch
@@ -115,6 +134,14 @@ export function SettingsScreen() {
 
 const styles = StyleSheet.create({
   body: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24},
+  iconTile: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.screen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   loader: {marginTop: 40},
   card: {
     borderWidth: 1,

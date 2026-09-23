@@ -63,23 +63,34 @@ class RiderSocketService {
 
     this.socket.on('connect', () => {
       this.connected = true;
+      if (__DEV__) {
+        console.log('[Socket] ✅ Connected to', socketOrigin(), '| sid:', this.socket?.id);
+      }
       if (this.hubKey) {
         this.socket?.emit('subscribe:hub', this.hubKey);
+        if (__DEV__) {
+          console.log('[Socket] 📡 Subscribed to hub:', this.hubKey);
+        }
       }
       this.startHeartbeat();
     });
 
-    this.socket.on('disconnect', () => {
+    this.socket.on('disconnect', (reason) => {
       this.connected = false;
       this.stopHeartbeat();
+      if (__DEV__) {
+        console.log('[Socket] ❌ Disconnected — reason:', reason);
+      }
     });
 
-    // On reconnect: re-send current auth token so the server can re-validate.
-    this.socket.on('connect_error', () => {
+    this.socket.on('connect_error', (err) => {
       this.connected = false;
+      if (__DEV__) {
+        console.log('[Socket] 🔴 Connection error:', err.message);
+      }
     });
 
-    this.socket.io.on('reconnect', () => {
+    this.socket.io.on('reconnect', (attempt) => {
       const freshToken = getToken();
       if (freshToken && this.socket) {
         this.socket.auth = {
@@ -87,19 +98,35 @@ class RiderSocketService {
           hubKey: this.hubKey || undefined,
         };
       }
+      if (__DEV__) {
+        console.log('[Socket] 🔄 Reconnected after', attempt, 'attempt(s)');
+      }
       // Fan out synthetic reconnect so screens can re-fetch any missed orders.
       this.listeners.get('reconnect')?.forEach(cb => cb(null));
     });
 
     // Pong handler for our application-level heartbeat.
     this.socket.on('pong', () => {
+      if (__DEV__) {
+        console.log('[Socket] 💓 Heartbeat pong received');
+      }
       if (this.pongTimeout) {
         clearTimeout(this.pongTimeout);
         this.pongTimeout = null;
       }
     });
 
+    this.socket.on('realtime:ready', (data: unknown) => {
+      if (__DEV__) {
+        console.log('[Socket] 🟢 realtime:ready —', JSON.stringify(data));
+      }
+      this.listeners.get('realtime:ready')?.forEach(cb => cb(data));
+    });
+
     const fan = (event: string) => (payload: unknown) => {
+      if (__DEV__) {
+        console.log(`[Socket] 📨 Event "${event}" —`, JSON.stringify(payload));
+      }
       this.listeners.get(event)?.forEach(cb => cb(payload));
     };
 
@@ -110,9 +137,10 @@ class RiderSocketService {
       'order.picked',
       'order.rider_accepted',
       'order.out_for_delivery',
-      'realtime:ready',
       'order:assigned',
       'order:status',
+      'rider:docs_required',
+      'rider:status_update',
     ].forEach(event => this.socket?.on(event, fan(event)));
   }
 
@@ -153,7 +181,9 @@ class RiderSocketService {
       }
       this.socket.emit('ping');
       this.pongTimeout = setTimeout(() => {
-        // No pong received — force a reconnect.
+        if (__DEV__) {
+          console.log('[Socket] ⚠️ Heartbeat pong timeout — forcing reconnect');
+        }
         this.socket?.disconnect();
         this.socket?.connect();
       }, HEARTBEAT_TIMEOUT_MS);

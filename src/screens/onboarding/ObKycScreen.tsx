@@ -11,7 +11,16 @@ import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
-import {EmojiIcon} from '../../components/common/EmojiIcon';
+import {
+  IdCardIcon,
+  CreditCardIcon,
+  LicenceIcon,
+  CarRegIcon,
+  ShieldDocIcon,
+  CameraIcon,
+  CheckCircleSolidIcon,
+  AlertCircleIcon,
+} from '../../components/common/Icons';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
@@ -43,53 +52,64 @@ function isCompleteStatus(status: DocUiStatus): boolean {
   return status === 'pending' || status === 'approved';
 }
 
-function mapServerStatus(
-  raw: string | undefined,
-  partial: boolean,
-): DocUiStatus {
+function mapServerStatus(raw: string | undefined, partial: boolean): DocUiStatus {
   const s = (raw || 'missing').toLowerCase();
-  if (s === 'approved' || s === 'verified') {
-    return 'approved';
-  }
-  if (s === 'pending') {
-    return 'pending';
-  }
-  if (s === 'rejected') {
-    return 'rejected';
-  }
-  if (partial) {
-    return 'partial';
-  }
+  if (s === 'approved' || s === 'verified') return 'approved';
+  if (s === 'pending') return 'pending';
+  if (s === 'rejected') return 'rejected';
+  if (partial) return 'partial';
   return 'missing';
 }
 
-function findDocRow(
-  docs: DocumentDto[],
-  code: string,
-  side: SlotSide,
-): DocumentDto | undefined {
+function findDocRow(docs: DocumentDto[], code: string, side: SlotSide): DocumentDto | undefined {
   const rows = docs.filter(d => d.type.toLowerCase() === code);
-  if (side === 'file') {
-    return rows[0];
-  }
-  return (
-    rows.find(d => d.side === side) ||
-    (side === 'front' ? rows.find(d => !d.side) : undefined)
-  );
+  if (side === 'file') return rows[0];
+  return rows.find(d => d.side === side) || (side === 'front' ? rows.find(d => !d.side) : undefined);
 }
 
-function slotActionLabel(
-  hasFile: boolean,
-  status: DocUiStatus,
-  approved: boolean,
-): string {
-  if (approved) {
-    return 'Uploaded';
+function DocIcon({code, size = 22, color}: {code: string; size?: number; color: string}) {
+  switch (code) {
+    case 'aadhar': return <IdCardIcon size={size} color={color} />;
+    case 'pan':    return <CreditCardIcon size={size} color={color} />;
+    case 'dl':     return <LicenceIcon size={size} color={color} />;
+    case 'rc':     return <CarRegIcon size={size} color={color} />;
+    case 'ins':    return <ShieldDocIcon size={size} color={color} />;
+    default:       return <IdCardIcon size={size} color={color} />;
+  }
+}
+
+function StatusChip({status}: {status: DocUiStatus}) {
+  if (status === 'approved') {
+    return (
+      <View style={[styles.chip, styles.chipApproved]}>
+        <CheckCircleSolidIcon size={11} color="#16a34a" />
+        <AppText style={[styles.chipText, {color: '#15803d'}]}>Verified</AppText>
+      </View>
+    );
+  }
+  if (status === 'pending') {
+    return (
+      <View style={[styles.chip, styles.chipPending]}>
+        <AppText style={[styles.chipText, {color: '#b45309'}]}>Under review</AppText>
+      </View>
+    );
   }
   if (status === 'rejected') {
-    return 'Re-upload';
+    return (
+      <View style={[styles.chip, styles.chipRejected]}>
+        <AlertCircleIcon size={11} color="#dc2626" />
+        <AppText style={[styles.chipText, {color: '#dc2626'}]}>Rejected</AppText>
+      </View>
+    );
   }
-  return hasFile ? 'Replace' : 'Upload';
+  if (status === 'partial') {
+    return (
+      <View style={[styles.chip, styles.chipPartial]}>
+        <AppText style={[styles.chipText, {color: '#0369a1'}]}>Incomplete</AppText>
+      </View>
+    );
+  }
+  return null;
 }
 
 export function ObKycScreen() {
@@ -100,10 +120,7 @@ export function ObKycScreen() {
   const [docStatus, setDocStatus] = useState<Record<string, DocUiStatus>>({});
   const [slotUris, setSlotUris] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const [preview, setPreview] = useState<{
-    uri: string;
-    title: string;
-  } | null>(null);
+  const [preview, setPreview] = useState<{uri: string; title: string} | null>(null);
 
   const count = obDocsCount(state);
   const allDone = count === DOC_LIST.length;
@@ -123,15 +140,11 @@ export function ObKycScreen() {
       if (isTwoSided(d.code)) {
         for (const side of ['front', 'back'] as const) {
           const row = findDocRow(uploaded, d.code, side);
-          if (row?.url) {
-            nextUris[slotKey(d.code, side)] = row.url;
-          }
+          if (row?.url) nextUris[slotKey(d.code, side)] = row.url;
         }
       } else {
         const row = findDocRow(uploaded, d.code, 'file');
-        if (row?.url) {
-          nextUris[slotKey(d.code, 'file')] = row.url;
-        }
+        if (row?.url) nextUris[slotKey(d.code, 'file')] = row.url;
       }
     }
 
@@ -154,10 +167,7 @@ export function ObKycScreen() {
     if (docsStep?.completed) {
       for (const d of DOC_LIST) {
         nextDone[d.code] = true;
-        if (
-          nextStatus[d.code] === 'missing' ||
-          nextStatus[d.code] === 'partial'
-        ) {
+        if (nextStatus[d.code] === 'missing' || nextStatus[d.code] === 'partial') {
           nextStatus[d.code] = 'pending';
         }
       }
@@ -168,11 +178,8 @@ export function ObKycScreen() {
     actions.setObDocs(nextDone);
     setSyncing(false);
 
-    if (!stateResult.ok && stateResult.error) {
-      setError(stateResult.error);
-    } else if (!docsResult.ok && docsResult.error) {
-      setError(docsResult.error);
-    }
+    if (!stateResult.ok && stateResult.error) setError(stateResult.error);
+    else if (!docsResult.ok && docsResult.error) setError(docsResult.error);
   }, [actions]);
 
   useFocusEffect(
@@ -183,17 +190,12 @@ export function ObKycScreen() {
   );
 
   const onUpload = async (code: KycDocumentType, side: SlotSide) => {
-    if (uploadingSlot) {
-      return;
-    }
+    if (uploadingSlot) return;
 
     const label = DOC_LIST.find(d => d.code === code)?.label || 'document';
-    const sideHint =
-      side === 'front' ? ' (front)' : side === 'back' ? ' (back)' : '';
+    const sideHint = side === 'front' ? ' (front)' : side === 'back' ? ' (back)' : '';
     const picked = await pickDocumentImage(`Upload ${label}${sideHint}`);
-    if (!picked) {
-      return;
-    }
+    if (!picked) return;
 
     const key = slotKey(code, side);
     const previousUri = slotUris[key];
@@ -204,11 +206,8 @@ export function ObKycScreen() {
     const restorePrevious = () => {
       setSlotUris(prev => {
         const next = {...prev};
-        if (previousUri) {
-          next[key] = previousUri;
-        } else {
-          delete next[key];
-        }
+        if (previousUri) next[key] = previousUri;
+        else delete next[key];
         return next;
       });
     };
@@ -239,10 +238,6 @@ export function ObKycScreen() {
     }
   };
 
-  const openPreview = (uri: string, title: string) => {
-    setPreview({uri, title});
-  };
-
   return (
     <ObStepLayout
       step={4}
@@ -250,9 +245,11 @@ export function ObKycScreen() {
       subtitle="Verify your identity & vehicle"
       onBack={() => nav.goBack()}
       headerRight={
-        <AppText style={styles.count}>
-          {count}/{DOC_LIST.length}
-        </AppText>
+        <View style={styles.progressPill}>
+          <AppText style={styles.progressText}>
+            {count} / {DOC_LIST.length}
+          </AppText>
+        </View>
       }
       footer={
         <PrimaryButton
@@ -262,52 +259,49 @@ export function ObKycScreen() {
         />
       }>
       {syncing ? (
-        <ActivityIndicator
-          color={colors.primary}
-          style={styles.loader}
-          size="large"
-        />
+        <ActivityIndicator color={colors.primary} style={styles.loader} size="large" />
       ) : (
         <View style={styles.list}>
           {!!error && <AppText style={styles.error}>{error}</AppText>}
+
           {DOC_LIST.map(d => {
-            const status =
-              docStatus[d.code] ||
-              (state.obDocs[d.code] ? 'pending' : 'missing');
+            const status = docStatus[d.code] || (state.obDocs[d.code] ? 'pending' : 'missing');
             const done = isCompleteStatus(status);
             const partial = status === 'partial';
             const twoSided = isTwoSided(d.code);
             const slots: SlotSide[] = twoSided ? ['front', 'back'] : ['file'];
 
+            const cardBorder = done || partial
+              ? 'rgba(22,163,74,.25)'
+              : status === 'rejected'
+                ? 'rgba(220,38,38,.3)'
+                : colors.neutralTile;
+            const cardBg = done || partial
+              ? 'rgba(240,253,244,.8)'
+              : status === 'rejected'
+                ? 'rgba(254,226,226,.35)'
+                : colors.white;
+            const iconColor = done
+              ? '#16a34a'
+              : status === 'rejected'
+                ? '#dc2626'
+                : colors.primary;
+            const iconBg = done
+              ? 'rgba(22,163,74,.1)'
+              : status === 'rejected'
+                ? 'rgba(220,38,38,.1)'
+                : colors.primaryTint08;
+
             return (
-              <View
-                key={d.code}
-                style={[
-                  styles.card,
-                  {
-                    borderColor:
-                      done || partial
-                        ? 'rgba(35,114,39,.3)'
-                        : status === 'rejected'
-                          ? 'rgba(220,38,38,.35)'
-                          : colors.neutralTile,
-                    backgroundColor:
-                      done || partial
-                        ? colors.primaryTint06
-                        : status === 'rejected'
-                          ? 'rgba(254,226,226,.45)'
-                          : colors.white,
-                  },
-                ]}>
+              <View key={d.code} style={[styles.card, {borderColor: cardBorder, backgroundColor: cardBg}]}>
+                {/* Card header */}
                 <View style={styles.cardHead}>
-                  <EmojiIcon
-                    glyph={d.icon}
-                    size={17}
-                    tile={{size: 38, radius: 11, bg: colors.primaryTint08}}
-                  />
-                  <View style={styles.text}>
-                    <AppText style={styles.label}>{d.label}</AppText>
-                    <AppText style={styles.sub}>
+                  <View style={[styles.iconTile, {backgroundColor: iconBg}]}>
+                    <DocIcon code={d.code} size={20} color={iconColor} />
+                  </View>
+                  <View style={styles.headText}>
+                    <AppText style={styles.docLabel}>{d.label}</AppText>
+                    <AppText style={styles.docSub}>
                       {partial
                         ? !slotUris[slotKey(d.code, 'back')]
                           ? 'Front uploaded · back still needed'
@@ -317,106 +311,61 @@ export function ObKycScreen() {
                           : d.sub}
                     </AppText>
                   </View>
+                  <StatusChip status={status} />
                 </View>
 
-                <View style={styles.slots}>
+                {/* Upload slots */}
+                <View style={[styles.slots, twoSided && styles.slotsRow]}>
                   {slots.map(side => {
                     const key = slotKey(d.code, side);
                     const uri = slotUris[key];
                     const uploading = uploadingSlot === key;
                     const approved = status === 'approved';
-                    const sideLabel =
-                      side === 'front'
-                        ? 'Front'
-                        : side === 'back'
-                          ? 'Back'
-                          : 'Photo';
+                    const sideLabel = side === 'front' ? 'Front side' : side === 'back' ? 'Back side' : 'Photo';
 
                     return (
-                      <View key={key} style={styles.slot}>
-                        <Pressable
-                          onPress={() =>
-                            uri
-                              ? openPreview(uri, `${d.label} · ${sideLabel}`)
-                              : void onUpload(d.code as KycDocumentType, side)
-                          }
-                          disabled={!!uploadingSlot && !uploading}
-                          style={styles.thumbWrap}>
-                          {uri ? (
-                            <Image
-                              source={{uri}}
-                              style={styles.thumb}
-                              resizeMode="cover"
-                            />
-                          ) : (
-                            <View style={styles.thumbEmpty}>
-                              <AppText style={styles.plus}>+</AppText>
-                            </View>
-                          )}
-                          {uploading ? (
-                            <View style={styles.thumbOverlay}>
-                              <ActivityIndicator
-                                color={colors.white}
-                                size="small"
-                              />
-                            </View>
-                          ) : null}
-                        </Pressable>
-
-                        <View style={styles.slotMeta}>
-                          <AppText style={styles.sideLabel}>{sideLabel}</AppText>
-                          <View style={styles.slotActions}>
-                            {uri ? (
+                      <Pressable
+                        key={key}
+                        onPress={() =>
+                          uri
+                            ? setPreview({uri, title: `${d.label} · ${sideLabel}`})
+                            : void onUpload(d.code as KycDocumentType, side)
+                        }
+                        disabled={(!!uploadingSlot && !uploading) || approved}
+                        style={[styles.uploadZone, twoSided && styles.uploadZoneHalf]}>
+                        {uri ? (
+                          <>
+                            <Image source={{uri}} style={styles.uploadThumb} resizeMode="cover" />
+                            {uploading ? (
+                              <View style={styles.uploadOverlay}>
+                                <ActivityIndicator color={colors.white} size="small" />
+                              </View>
+                            ) : null}
+                            {!approved ? (
                               <Pressable
-                                onPress={() =>
-                                  openPreview(uri, `${d.label} · ${sideLabel}`)
-                                }
-                                hitSlop={6}
-                                style={styles.previewBtn}>
-                                <AppText style={styles.previewText}>
-                                  Preview
+                                onPress={() => void onUpload(d.code as KycDocumentType, side)}
+                                disabled={!!uploadingSlot}
+                                style={styles.reuploadBtn}>
+                                <AppText style={styles.reuploadText}>
+                                  {status === 'rejected' ? 'Re-upload' : 'Replace'}
                                 </AppText>
                               </Pressable>
                             ) : null}
-                            <Pressable
-                              onPress={() =>
-                                void onUpload(d.code as KycDocumentType, side)
-                              }
-                              disabled={!!uploadingSlot || approved}
-                              style={[
-                                styles.badge,
-                                {
-                                  backgroundColor: uri
-                                    ? colors.primaryTint12
-                                    : colors.primary,
-                                  opacity:
-                                    (uploadingSlot && !uploading) || approved
-                                      ? 0.55
-                                      : 1,
-                                },
-                              ]}>
-                              {uploading ? (
-                                <ActivityIndicator
-                                  color={uri ? colors.primary : colors.white}
-                                  size="small"
-                                />
-                              ) : (
-                                <AppText
-                                  style={[
-                                    styles.badgeText,
-                                    {
-                                      color: uri
-                                        ? colors.primary
-                                        : colors.white,
-                                    },
-                                  ]}>
-                                  {slotActionLabel(!!uri, status, approved)}
-                                </AppText>
-                              )}
-                            </Pressable>
+                          </>
+                        ) : (
+                          <View style={styles.emptyZone}>
+                            {uploading ? (
+                              <ActivityIndicator color={colors.primary} size="small" />
+                            ) : (
+                              <>
+                                <CameraIcon size={22} color={colors.textFaint} />
+                                <AppText style={styles.emptyLabel}>{sideLabel}</AppText>
+                                <AppText style={styles.emptyHint}>Tap to upload</AppText>
+                              </>
+                            )}
                           </View>
-                        </View>
-                      </View>
+                        )}
+                      </Pressable>
                     );
                   })}
                 </View>
@@ -432,18 +381,11 @@ export function ObKycScreen() {
         animationType="fade"
         onRequestClose={() => setPreview(null)}>
         <SafeAreaView style={styles.previewRoot} edges={['top', 'bottom']}>
-          <Pressable
-            style={styles.previewClose}
-            onPress={() => setPreview(null)}
-            hitSlop={8}>
+          <Pressable style={styles.previewClose} onPress={() => setPreview(null)} hitSlop={8}>
             <AppText style={styles.previewCloseText}>Close</AppText>
           </Pressable>
           {preview ? (
-            <Image
-              source={{uri: preview.uri}}
-              style={styles.previewImage}
-              resizeMode="contain"
-            />
+            <Image source={{uri: preview.uri}} style={styles.previewImage} resizeMode="contain" />
           ) : null}
           {preview ? (
             <AppText style={styles.previewTitle}>{preview.title}</AppText>
@@ -455,85 +397,103 @@ export function ObKycScreen() {
 }
 
 const styles = StyleSheet.create({
-  count: {fontWeight: '800', fontSize: 15, color: colors.primary},
   loader: {marginTop: 32},
-  list: {gap: 10},
-  error: {
-    fontWeight: '600',
-    fontSize: 12,
-    color: colors.danger,
-    marginBottom: 4,
+  list: {gap: 12},
+  error: {fontWeight: '600', fontSize: 12, color: colors.danger, marginBottom: 4},
+
+  progressPill: {
+    backgroundColor: colors.primaryTint08,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
   },
+  progressText: {fontWeight: '800', fontSize: 13, color: colors.primary},
+
   card: {
-    padding: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    gap: 12,
+    overflow: 'hidden',
   },
   cardHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
+    gap: 12,
+    padding: 14,
+    paddingBottom: 10,
   },
-  text: {flex: 1},
-  label: {fontWeight: '700', fontSize: 13, color: colors.ink},
-  sub: {fontWeight: '400', fontSize: 11, color: colors.textMuted},
-  slots: {gap: 10},
-  slot: {
+  iconTile: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headText: {flex: 1},
+  docLabel: {fontWeight: '700', fontSize: 14, color: colors.ink},
+  docSub: {fontWeight: '400', fontSize: 11, color: colors.textMuted, marginTop: 2},
+
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 4,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
-  thumbWrap: {
-    width: 72,
-    height: 52,
-    borderRadius: radius.sm,
+  chipApproved: {backgroundColor: 'rgba(22,163,74,.12)'},
+  chipPending: {backgroundColor: 'rgba(245,158,11,.12)'},
+  chipRejected: {backgroundColor: 'rgba(220,38,38,.1)'},
+  chipPartial: {backgroundColor: 'rgba(3,105,161,.1)'},
+  chipText: {fontWeight: '700', fontSize: 10},
+
+  slots: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    gap: 10,
+  },
+  slotsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+
+  uploadZone: {
+    height: 110,
+    borderRadius: 10,
     overflow: 'hidden',
     backgroundColor: colors.fieldBg2,
   },
-  thumb: {width: '100%', height: '100%'},
-  thumbEmpty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.neutralTile,
-    borderRadius: radius.sm,
-  },
-  plus: {fontWeight: '700', fontSize: 18, color: colors.textFaint},
-  thumbOverlay: {
+  uploadZoneHalf: {flex: 1},
+  uploadThumb: {width: '100%', height: '100%'},
+  uploadOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(7,17,35,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  slotMeta: {flex: 1, gap: 6},
-  sideLabel: {fontWeight: '700', fontSize: 12, color: colors.ink},
-  slotActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  previewBtn: {
+  reuploadBtn: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(7,17,35,0.55)',
     borderRadius: 999,
-    paddingVertical: 5,
-    paddingHorizontal: 11,
-    borderWidth: 1,
-    borderColor: colors.primaryBorder,
-    backgroundColor: colors.white,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
   },
-  previewText: {fontWeight: '700', fontSize: 11, color: colors.primary},
-  badge: {
-    borderRadius: 999,
-    paddingVertical: 5,
-    paddingHorizontal: 11,
-    minWidth: 78,
+  reuploadText: {fontWeight: '700', fontSize: 11, color: colors.white},
+
+  emptyZone: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.neutralTile,
+    borderRadius: 10,
   },
-  badgeText: {fontWeight: '700', fontSize: 11},
+  emptyLabel: {fontWeight: '600', fontSize: 12, color: colors.ink},
+  emptyHint: {fontWeight: '400', fontSize: 11, color: colors.textFaint},
+
   previewRoot: {
     flex: 1,
     backgroundColor: colors.black,

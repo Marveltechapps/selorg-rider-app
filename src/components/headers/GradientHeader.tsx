@@ -1,7 +1,7 @@
 import React from 'react';
 import {Pressable, StyleProp, StyleSheet, ViewStyle} from 'react-native';
-import {AppText} from '../common/AppText';
 import {GradientView} from '../common/GradientView';
+import {BackArrowIcon} from '../common/Icons';
 import {colors} from '../../theme';
 
 interface GradientHeaderProps {
@@ -35,7 +35,7 @@ interface BackChipProps {
 export function BackChip({onPress}: BackChipProps) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={styles.chip}>
-      <AppText style={styles.chipGlyph}>‹</AppText>
+      <BackArrowIcon size={18} color={colors.white} />
     </Pressable>
   );
 }
@@ -50,7 +50,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipGlyph: {fontWeight: '700', fontSize: 18, color: colors.white},
 });
 
 export const gradientHeaderStyles = styles;

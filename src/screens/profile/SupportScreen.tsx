@@ -12,8 +12,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
-import {EmojiIcon} from '../../components/common/EmojiIcon';
-import {SendIcon} from '../../components/common/Icons';
+import {BackArrowIcon, SendIcon, PhoneIcon, MailIcon, ChatIcon as ChatBubbleIcon} from '../../components/common/Icons';
 import {Banner} from '../../components/feedback/Banner';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
@@ -135,7 +134,7 @@ export function SupportScreen() {
   const channels = [
     {
       id: 'call' as const,
-      icon: '📞',
+      icon: <PhoneIcon size={18} color={colors.primary} />,
       bg: colors.primaryTint,
       label: 'Call',
       hint: cfg.supportHours || '24×7',
@@ -146,7 +145,7 @@ export function SupportScreen() {
     },
     {
       id: 'email' as const,
-      icon: '✉️',
+      icon: <MailIcon size={18} color={colors.info} />,
       bg: colors.infoBg,
       label: 'Email',
       hint: `~${cfg.supportEmailSlaHours} hrs`,
@@ -157,7 +156,7 @@ export function SupportScreen() {
     },
     {
       id: 'chat' as const,
-      icon: '💬',
+      icon: <ChatBubbleIcon size={18} color={colors.primary} />,
       bg: colors.purpleChipBg,
       label: 'Live Chat',
       hint: '● Online',
@@ -174,7 +173,7 @@ export function SupportScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <Pressable onPress={() => nav.goBack()} hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <View>
           <AppText style={styles.headerTitle}>Help & Support</AppText>
@@ -194,11 +193,9 @@ export function SupportScreen() {
           <View style={styles.channels}>
             {channels.map(c => (
               <Pressable key={c.id} onPress={c.onPress} style={styles.channel}>
-                <EmojiIcon
-                  glyph={c.icon}
-                  size={18}
-                  tile={{size: 42, radius: 13, bg: c.bg}}
-                />
+                <View style={[styles.channelIconTile, {backgroundColor: c.bg}]}>
+                  {c.icon}
+                </View>
                 <AppText style={styles.channelLabel}>{c.label}</AppText>
                 <AppText style={[styles.channelHint, {color: c.hintColor}]}>
                   {c.hint}
@@ -212,10 +209,10 @@ export function SupportScreen() {
               tone="success"
               icon={
                 state.contactVia === 'call'
-                  ? '📞'
+                  ? <PhoneIcon size={14} color={colors.primary} />
                   : state.contactVia === 'email'
-                  ? '✉️'
-                  : '💬'
+                  ? <MailIcon size={14} color={colors.info} />
+                  : <ChatBubbleIcon size={14} color={colors.primary} />
               }
               text={
                 state.contactVia === 'call'
@@ -403,11 +400,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   headerTitle: {fontWeight: '800', fontSize: 17, color: colors.inkStrong},
   online: {fontWeight: '400', fontSize: 11, color: colors.primary},
   scroll: {padding: 20, paddingBottom: 16},
   channels: {flexDirection: 'row', gap: 10},
+  channelIconTile: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   channel: {
     flex: 1,
     alignItems: 'center',

@@ -4,6 +4,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {Checkbox} from '../../components/inputs/Checkbox';
 import {Banner} from '../../components/feedback/Banner';
+import {BackArrowIcon, WarningIcon} from '../../components/common/Icons';
 import {EmptyState} from '../../components/feedback/EmptyState';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
@@ -21,7 +22,7 @@ export function BulkLoadingScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable onPress={() => nav.navigate('BulkOverview')} hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <View style={styles.headerText}>
           <AppText style={styles.title}>Load Bulk Orders</AppText>
@@ -43,7 +44,7 @@ export function BulkLoadingScreen() {
             {b.missingCount > 0 && (
               <Banner
                 tone="warning"
-                icon="⚠️"
+                icon={<WarningIcon size={14} color={colors.warn} />}
                 text={`${b.missingCount} bags not loaded yet — scan each to continue`}
                 style={styles.banner}
               />
@@ -118,7 +119,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   headerText: {flex: 1},
   title: {fontWeight: '800', fontSize: 18, color: colors.ink},
   sub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},

@@ -4,10 +4,25 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {GradientView} from '../../components/common/GradientView';
 import {AppText} from '../../components/common/AppText';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
+import {
+  UserIcon,
+  ScooterIcon,
+  BuildingIcon,
+  DocumentIcon,
+  GraduationIcon,
+  ChevronRightIcon,
+} from '../../components/common/Icons';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
-import {OB_STEPS} from '../../mock';
 import {colors, shadow} from '../../theme';
+
+const OB_STEPS_UI = [
+  {Icon: UserIcon, label: 'Personal details', n: '1'},
+  {Icon: ScooterIcon, label: 'Vehicle information', n: '2'},
+  {Icon: BuildingIcon, label: 'Choose your hub', n: '3'},
+  {Icon: DocumentIcon, label: 'Upload documents', n: '4'},
+  {Icon: GraduationIcon, label: 'Training & kit', n: '5'},
+];
 
 const logo = require('../../assets/images/selorg-logo.png');
 
@@ -30,20 +45,20 @@ export function ObWelcomeScreen() {
                 <Image source={logo} style={styles.logo} resizeMode="cover" />
               </View>
               <AppText style={styles.title}>
-                Let's get you{'\n'}on the road 🛵
+                Let's get you{'\n'}on the road
               </AppText>
               <AppText style={styles.copy}>
                 Complete a quick 5-step setup to start earning as a Selorg
                 delivery partner. Takes about 8 minutes.
               </AppText>
               <View style={styles.steps}>
-                {OB_STEPS.map(s => (
+                {OB_STEPS_UI.map(s => (
                   <View key={s.n} style={styles.step}>
                     <View style={styles.stepIcon}>
-                      <AppText style={styles.stepEmoji}>{s.icon}</AppText>
+                      <s.Icon size={18} color={colors.primary} />
                     </View>
                     <AppText style={styles.stepLabel}>{s.label}</AppText>
-                    <AppText style={styles.stepN}>{s.n}</AppText>
+                    <ChevronRightIcon size={16} color={colors.textFaint} />
                   </View>
                 ))}
               </View>
@@ -107,8 +122,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepEmoji: {fontSize: 15},
   stepLabel: {flex: 1, fontWeight: '600', fontSize: 13, color: colors.ink},
-  stepN: {fontWeight: '700', fontSize: 12, color: colors.textFaint},
   cta: {marginTop: 24},
 });

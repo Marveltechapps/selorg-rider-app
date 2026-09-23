@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {MapPinIcon, ClockSmallIcon, HourglassIcon, PhoneIcon} from '../../components/common/Icons';
 import {GradientView} from '../../components/common/GradientView';
 import {LiveMap} from '../../components/feedback/LiveMap';
 import {StopRail} from '../../components/feedback/StopRail';
@@ -105,18 +106,23 @@ export function BulkActiveScreen() {
                 {cur.num} · {cur.addr}
               </AppText>
               <View style={styles.pills}>
-                <View style={styles.pill}>
-                  <AppText style={styles.pillText}>📍 {cur.dist}</AppText>
+                <View style={[styles.pill, styles.pillRow]}>
+                  <MapPinIcon size={11} color={colors.textSecondary} />
+                  <AppText style={styles.pillText}>{cur.dist}</AppText>
                 </View>
-                <View style={styles.pill}>
-                  <AppText style={styles.pillText}>⏱ {cur.eta}</AppText>
+                <View style={[styles.pill, styles.pillRow]}>
+                  <ClockSmallIcon size={11} color={colors.textSecondary} />
+                  <AppText style={styles.pillText}>{cur.eta}</AppText>
                 </View>
                 <Pressable
                   onPress={() => void requestCall(cur.id)}
                   disabled={callState === 'connecting'}
-                  style={styles.pill}>
+                  style={[styles.pill, styles.pillRow]}>
+                  {callState === 'connecting'
+                    ? <HourglassIcon size={11} color={colors.textFaint} />
+                    : <PhoneIcon size={11} color={colors.primary} />}
                   <AppText style={[styles.pillText, {color: callState === 'connecting' ? colors.textFaint : colors.primary}]}>
-                    {callState === 'connecting' ? '⏳ Calling…' : '📞 Call'}
+                    {callState === 'connecting' ? 'Calling…' : 'Call'}
                   </AppText>
                 </Pressable>
               </View>
@@ -216,6 +222,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     alignItems: 'center',
   },
+  pillRow: {flexDirection: 'row', alignItems: 'center', gap: 4},
   pillText: {fontWeight: '600', fontSize: 12, color: colors.textSecondary},
   navNote: {fontWeight: '600', fontSize: 12, color: colors.bulk, marginTop: 10},
   phaseBtn: {marginTop: 14},

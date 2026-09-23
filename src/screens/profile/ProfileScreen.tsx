@@ -3,7 +3,17 @@ import {ActivityIndicator, Image, Pressable, ScrollView, StatusBar, StyleSheet, 
 import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
-import {EmojiIcon} from '../../components/common/EmojiIcon';
+import {
+  GearIcon,
+  DocumentIcon,
+  CalendarIcon as CalendarMenuIcon,
+  MoneyIcon,
+  WalletIcon,
+  BellIcon,
+  HeadphonesIcon,
+  MotorbikeIcon,
+  AutoRickshawIcon,
+} from '../../components/common/Icons';
 import {GradientView} from '../../components/common/GradientView';
 import {StatTile} from '../../components/cards/StatTile';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
@@ -18,7 +28,7 @@ import {colors, radius, shadow} from '../../theme';
 import type {RootStackParamList} from '../../types/navigation';
 
 interface MenuItem {
-  icon: string;
+  icon: React.ReactNode;
   bg: string;
   label: string;
   sub: string;
@@ -84,28 +94,28 @@ export function ProfileScreen() {
       title: 'Account',
       items: [
         {
-          icon: '📄',
+          icon: <DocumentIcon size={16} color={colors.primary} />,
           bg: colors.primaryTint,
           label: 'Documents & KYC',
           sub: 'View document status',
           route: 'Docs',
         },
         {
-          icon: '🗓',
+          icon: <CalendarMenuIcon size={16} color={colors.info} />,
           bg: colors.infoBg,
           label: 'My Shifts',
           sub: 'Manage upcoming slots',
           route: 'Shifts',
         },
         {
-          icon: '💵',
+          icon: <MoneyIcon size={16} color={colors.warn} />,
           bg: colors.warnBg,
           label: 'Floating Cash & Deposits',
           sub: `Cash in hand ₹${state.floatingCash}`,
           route: 'FloatCash',
         },
         {
-          icon: '👛',
+          icon: <WalletIcon size={16} color={colors.primary} />,
           bg: colors.primaryTint,
           label: 'Wallet',
           sub: 'Balance and payouts',
@@ -117,21 +127,21 @@ export function ProfileScreen() {
       title: 'Support & Settings',
       items: [
         {
-          icon: '🔔',
+          icon: <BellIcon size={16} color={colors.info} />,
           bg: colors.infoBg,
           label: 'Notifications',
           sub: 'Order and account alerts',
           route: 'Notifications',
         },
         {
-          icon: '🎧',
+          icon: <HeadphonesIcon size={16} color={colors.primary} />,
           bg: colors.purpleChipBg,
           label: 'Help & Support',
           sub: 'Chat with our team',
           route: 'Support',
         },
         {
-          icon: '⚙️',
+          icon: <GearIcon size={16} color={colors.textFaint} />,
           bg: '#F1F3F5',
           label: 'Settings',
           sub: 'Notifications, language, privacy',
@@ -159,7 +169,7 @@ export function ProfileScreen() {
                 nav.navigate('Settings');
               }}
               style={styles.gearBtn}>
-              <AppText style={styles.gear}>⚙️</AppText>
+              <GearIcon size={16} color="rgba(255,255,255,0.9)" />
             </Pressable>
           </View>
           <View style={styles.identity}>
@@ -234,11 +244,11 @@ export function ProfileScreen() {
 
           <AppText style={styles.groupTitle}>Vehicle & Mode</AppText>
           <View style={styles.vehicleCard}>
-            <EmojiIcon
-              glyph={isBulk ? '🛺' : '🏍'}
-              size={19}
-              tile={{size: 42, radius: 12, bg: colors.bulkTint}}
-            />
+            <View style={styles.vehicleIconTile}>
+              {isBulk
+                ? <AutoRickshawIcon size={19} color={colors.bulk} />
+                : <MotorbikeIcon size={19} color={colors.primary} />}
+            </View>
             <View style={styles.vehicleText}>
               <AppText style={styles.vehicleLine}>
                 {bulk.vehicleLabel} · {state.epVehicle || '—'}
@@ -274,11 +284,9 @@ export function ProfileScreen() {
                       styles.menuRow,
                       i < g.items.length - 1 && styles.menuRowBorder,
                     ]}>
-                    <EmojiIcon
-                      glyph={m.icon}
-                      size={16}
-                      tile={{size: 38, radius: 11, bg: m.bg}}
-                    />
+                    <View style={[styles.menuIconTile, {backgroundColor: m.bg}]}>
+                      {m.icon}
+                    </View>
                     <View style={styles.menuText}>
                       <AppText style={styles.menuLabel}>{m.label}</AppText>
                       <AppText style={styles.menuSub}>{m.sub}</AppText>
@@ -328,7 +336,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gear: {fontSize: 16},
+  vehicleIconTile: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: colors.bulkTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuIconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   identity: {
     flexDirection: 'row',
     alignItems: 'center',

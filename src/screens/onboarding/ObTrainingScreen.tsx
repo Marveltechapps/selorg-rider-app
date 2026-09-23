@@ -4,6 +4,13 @@ import {WebView, type WebViewMessageEvent} from 'react-native-webview';
 import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
 import {Checkbox} from '../../components/inputs/Checkbox';
+import {
+  BagIcon,
+  TshirtIcon,
+  IdCardIcon,
+  HelmetIcon,
+  CheckCircleSolidIcon,
+} from '../../components/common/Icons';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
@@ -67,15 +74,29 @@ function buildLocalVideoHtml(videoUri: string): string {
 </html>`;
 }
 
+function KitIcon({id, size = 20, color}: {id: string; size?: number; color: string}) {
+  switch (id) {
+    case 'bag':    return <BagIcon size={size} color={color} />;
+    case 'tshirt': return <TshirtIcon size={size} color={color} />;
+    case 'id':     return <IdCardIcon size={size} color={color} />;
+    case 'helmet': return <HelmetIcon size={size} color={color} />;
+    default:       return <BagIcon size={size} color={color} />;
+  }
+}
+
 export function ObTrainingScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const kit = obKitCount(state);
-  const ready = state.obVideo && kit === KIT_LIST.length;
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [videoError, setVideoError] = useState('');
   const [watchedSeconds, setWatchedSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const completingRef = useRef(false);
+
+  const effectiveDone = (id: string) => !!state.obKit[id] || skipped.has(id);
+  const effectiveCount = KIT_LIST.filter(k => effectiveDone(k.id)).length;
+  const ready = state.obVideo && effectiveCount === KIT_LIST.length;
 
   const videoUri = useMemo(() => {
     const resolved = Image.resolveAssetSource(TRAINING_VIDEO);
@@ -100,9 +121,7 @@ export function ObTrainingScreen() {
   };
 
   const markTrainingComplete = async () => {
-    if (state.obVideo || completingRef.current) {
-      return;
-    }
+    if (state.obVideo || completingRef.current) return;
     completingRef.current = true;
     setWatchedSeconds(TRAINING_REQUIRED_SECONDS);
     await syncTrainingProgress(100);
@@ -129,9 +148,7 @@ export function ObTrainingScreen() {
         if (seconds >= TRAINING_REQUIRED_SECONDS) {
           void markTrainingComplete();
         } else if (seconds > 0 && seconds % 5 === 0) {
-          const progress = Math.round(
-            (seconds / TRAINING_REQUIRED_SECONDS) * 100,
-          );
+          const progress = Math.round((seconds / TRAINING_REQUIRED_SECONDS) * 100);
           void syncTrainingProgress(progress);
         }
         return;
@@ -145,18 +162,34 @@ export function ObTrainingScreen() {
   };
 
   const onContinue = async () => {
-    if (!ready || submitting) {
-      return;
-    }
+    if (!ready || submitting) return;
     setSubmitting(true);
     await syncTrainingProgress(100);
-    if (!state.obVideo) {
-      actions.playVideo();
-    }
+    if (!state.obVideo) actions.playVideo();
     const items = Object.keys(state.obKit).filter(k => state.obKit[k]);
     await profileApi.acknowledgeKit(items, state.obHub ?? undefined);
     setSubmitting(false);
     nav.navigate('ObReview');
+  };
+
+  const handleSkip = (id: string) => {
+    const isCurrentlySkipped = skipped.has(id);
+    setSkipped(prev => {
+      const next = new Set(prev);
+      if (isCurrentlySkipped) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+    if (isCurrentlySkipped) {
+      // Undo skip: remove from obKit
+      if (state.obKit[id]) actions.toggleObKit(id);
+    } else {
+      // Skip: ensure item is counted in obKit for acknowledgeKit
+      if (!state.obKit[id]) actions.toggleObKit(id);
+    }
   };
 
   const remaining = Math.max(0, TRAINING_REQUIRED_SECONDS - watchedSeconds);
@@ -174,6 +207,7 @@ export function ObTrainingScreen() {
           disabled={!ready || submitting}
         />
       }>
+      {/* Video player */}
       <View style={styles.videoCard}>
         {embedHtml ? (
           <WebView
@@ -197,10 +231,15 @@ export function ObTrainingScreen() {
           </View>
         )}
       </View>
+
+      {/* Video caption & progress */}
       <View style={styles.captionRow}>
         <AppText style={styles.videoCaption}>{TRAINING_VIDEO_TITLE}</AppText>
         {state.obVideo ? (
-          <AppText style={styles.doneBadge}>✓ Completed</AppText>
+          <View style={styles.doneBadge}>
+            <CheckCircleSolidIcon size={13} color="#16a34a" />
+            <AppText style={styles.doneBadgeText}>Completed</AppText>
+          </View>
         ) : (
           <AppText style={styles.watchBadge}>
             {watchedSeconds > 0
@@ -218,30 +257,77 @@ export function ObTrainingScreen() {
         </AppText>
       )}
 
+      {/* Kit checklist */}
       <AppText style={styles.kitLabel}>
-        Confirm you've received your kit ({kit}/{KIT_LIST.length})
+        Confirm you've received your kit ({effectiveCount}/{KIT_LIST.length})
       </AppText>
       <View style={styles.list}>
         {KIT_LIST.map(k => {
-          const done = !!state.obKit[k.id];
+          const checked = !!state.obKit[k.id];
+          const isSkipped = skipped.has(k.id);
+          const done = checked || isSkipped;
+
+          const iconColor = done ? (isSkipped ? colors.textMuted : '#16a34a') : colors.primary;
+          const iconBg = done
+            ? isSkipped
+              ? 'rgba(100,116,139,.1)'
+              : 'rgba(22,163,74,.1)'
+            : colors.primaryTint08;
+          const borderColor = done
+            ? isSkipped
+              ? 'rgba(100,116,139,.25)'
+              : 'rgba(22,163,74,.3)'
+            : colors.neutralTile;
+          const bg = done
+            ? isSkipped
+              ? 'rgba(248,250,252,.9)'
+              : colors.primaryTint06
+            : colors.white;
+
           return (
             <Pressable
               key={k.id}
-              onPress={() => actions.toggleObKit(k.id)}
-              style={[
-                styles.row,
-                {
-                  borderColor: done ? 'rgba(35,114,39,.3)' : colors.neutralTile,
-                  backgroundColor: done ? colors.primaryTint06 : colors.white,
-                },
-              ]}>
-              <Checkbox
-                checked={done}
-                onToggle={() => actions.toggleObKit(k.id)}
-                boxOnly
-              />
-              <AppText style={styles.kitIcon}>{k.icon}</AppText>
-              <AppText style={styles.kitItemLabel}>{k.label}</AppText>
+              onPress={() => {
+                if (!isSkipped) actions.toggleObKit(k.id);
+              }}
+              style={[styles.row, {borderColor, backgroundColor: bg}]}>
+              {/* Icon tile */}
+              <View style={[styles.iconTile, {backgroundColor: iconBg}]}>
+                <KitIcon id={k.id} size={18} color={iconColor} />
+              </View>
+
+              {/* Label */}
+              <AppText
+                style={[
+                  styles.kitItemLabel,
+                  isSkipped && styles.kitItemSkipped,
+                ]}>
+                {k.label}
+              </AppText>
+
+              {/* Skip link */}
+              {!checked && (
+                <Pressable
+                  onPress={e => {
+                    e.stopPropagation?.();
+                    handleSkip(k.id);
+                  }}
+                  hitSlop={8}
+                  style={styles.skipBtn}>
+                  <AppText style={[styles.skipText, isSkipped && styles.skipTextActive]}>
+                    {isSkipped ? 'Undo' : 'Skip'}
+                  </AppText>
+                </Pressable>
+              )}
+
+              {/* Checkbox (only shown when not skipped) */}
+              {!isSkipped && (
+                <Checkbox
+                  checked={checked}
+                  onToggle={() => actions.toggleObKit(k.id)}
+                  boxOnly
+                />
+              )}
             </Pressable>
           );
         })}
@@ -258,10 +344,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#111827',
   },
-  webview: {
-    flex: 1,
-    backgroundColor: '#111827',
-  },
+  webview: {flex: 1, backgroundColor: '#111827'},
   webviewFallback: {
     flex: 1,
     alignItems: 'center',
@@ -275,51 +358,52 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 10,
   },
-  videoCaption: {
-    flex: 1,
-    fontWeight: '700',
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  doneBadge: {
-    fontWeight: '700',
-    fontSize: 12,
-    color: colors.primary,
-  },
-  watchBadge: {
-    fontWeight: '700',
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
+  videoCaption: {flex: 1, fontWeight: '700', fontSize: 13, color: colors.textSecondary},
+  doneBadge: {flexDirection: 'row', alignItems: 'center', gap: 5},
+  doneBadgeText: {fontWeight: '700', fontSize: 12, color: '#16a34a'},
+  watchBadge: {fontWeight: '700', fontSize: 12, color: colors.textSecondary},
   hint: {
-    fontWeight: '600',
+    fontWeight: '500',
     fontSize: 12,
     color: colors.textSecondary,
-    marginTop: 8,
+    marginTop: 6,
     lineHeight: 17,
   },
-  error: {
-    fontWeight: '600',
-    fontSize: 12,
-    color: colors.danger,
-    marginTop: 8,
-  },
+  error: {fontWeight: '600', fontSize: 12, color: colors.danger, marginTop: 8},
   kitLabel: {
     fontWeight: '700',
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 22,
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  list: {gap: 10},
+  list: {gap: 8},
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 13,
-    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 13,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  kitIcon: {fontSize: 18},
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   kitItemLabel: {flex: 1, fontWeight: '600', fontSize: 13, color: colors.ink},
+  kitItemSkipped: {color: colors.textMuted, textDecorationLine: 'line-through'},
+  skipBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.neutralTile,
+    backgroundColor: colors.fieldBg2,
+  },
+  skipText: {fontWeight: '600', fontSize: 11, color: colors.textMuted},
+  skipTextActive: {color: colors.primary},
 });

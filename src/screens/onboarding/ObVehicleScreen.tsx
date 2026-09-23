@@ -4,11 +4,25 @@ import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
 import {LabeledInput} from '../../components/inputs/LabeledInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
+import {
+  MotorbikeIcon,
+  ScooterIcon,
+  AutoRickshawIcon,
+  EvAutoIcon,
+  BicycleIcon,
+} from '../../components/common/Icons';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {profileApi} from '../../services/api';
-import {VEHICLES} from '../../mock';
 import {colors} from '../../theme';
+
+const VEHICLES = [
+  {id: 'bike', label: 'Motorbike', Icon: MotorbikeIcon},
+  {id: 'scooter', label: 'Scooter', Icon: ScooterIcon},
+  {id: 'auto', label: 'Auto', Icon: AutoRickshawIcon},
+  {id: 'ev_auto', label: 'EV Auto', Icon: EvAutoIcon},
+  {id: 'cycle', label: 'Bicycle', Icon: BicycleIcon},
+];
 
 export function ObVehicleScreen() {
   const nav = useAppNavigation();
@@ -62,8 +76,12 @@ export function ObVehicleScreen() {
                   backgroundColor: sel ? colors.primaryTint06 : colors.white,
                 },
               ]}>
-              <AppText style={styles.icon}>{v.icon}</AppText>
-              <AppText style={styles.label}>{v.label}</AppText>
+              <View style={styles.iconWrap}>
+                <v.Icon size={36} color={sel ? colors.primary : colors.textFaint} />
+              </View>
+              <AppText style={[styles.label, sel && styles.labelSel]}>
+                {v.label}
+              </AppText>
             </Pressable>
           );
         })}
@@ -89,14 +107,20 @@ const styles = StyleSheet.create({
   card: {
     width: '47.5%',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 18,
+    gap: 10,
+    paddingVertical: 20,
     paddingHorizontal: 10,
     borderRadius: 14,
     borderWidth: 1.5,
   },
-  icon: {fontSize: 30},
+  iconWrap: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   label: {fontWeight: '700', fontSize: 13, color: colors.ink},
+  labelSel: {color: colors.primary},
   field: {marginTop: 22},
   regInput: {fontWeight: '700', letterSpacing: 1},
   error: {fontWeight: '600', fontSize: 13, color: colors.danger, marginTop: 12},

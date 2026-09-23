@@ -1,9 +1,17 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
-import {EmojiIcon} from '../../components/common/EmojiIcon';
+import {
+  CheckIcon,
+  IdCardIcon,
+  CreditCardIcon,
+  LicenceIcon,
+  CarRegIcon,
+  ShieldDocIcon,
+  UserIcon,
+} from '../../components/common/Icons';
 import {ScreenHeader} from '../../components/headers/ScreenHeader';
 import {Banner} from '../../components/feedback/Banner';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
@@ -13,60 +21,109 @@ import {colors, radius} from '../../theme';
 
 const DOC_META = Object.fromEntries(DOC_LIST.map(d => [d.code, d]));
 
-function statusLabel(status: string): {
-  text: string;
-  tone: 'success' | 'warn' | 'neutral';
-} {
+function DocIcon({code, size = 17}: {code: string; size?: number}) {
+  const p = {size, color: colors.primary};
+  switch (code) {
+    case 'pan': return <CreditCardIcon {...p} />;
+    case 'dl':  return <LicenceIcon {...p} />;
+    case 'rc':  return <CarRegIcon {...p} />;
+    case 'ins': return <ShieldDocIcon {...p} />;
+    default:    return <IdCardIcon {...p} />;
+  }
+}
+
+type Tone = 'success' | 'warn' | 'neutral';
+
+function statusLabel(status: string): {text: string; tone: Tone} {
   const s = status.toLowerCase();
-  if (s === 'approved' || s === 'verified') {
+  if (s === 'approved' || s === 'verified' || s === 'overridden_approved') {
     return {text: 'Verified', tone: 'success'};
   }
-  if (s === 'rejected') {
+  if (s === 'rejected' || s === 'overridden_rejected') {
     return {text: 'Rejected', tone: 'warn'};
   }
-  if (s === 'pending' || s === 'under_review') {
-    return {text: 'Pending', tone: 'neutral'};
-  }
-  return {text: status, tone: 'neutral'};
+  return {text: 'Pending', tone: 'neutral'};
+}
+
+function SectionHeader({title}: {title: string}) {
+  return (
+    <AppText style={styles.sectionTitle}>{title}</AppText>
+  );
+}
+
+function CheckRow({
+  icon,
+  label,
+  sub,
+  status,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  sub: string;
+  status: string;
+}) {
+  const st = statusLabel(status);
+  return (
+    <View style={styles.row}>
+      <View style={styles.docIconTile}>{icon}</View>
+      <View style={styles.text}>
+        <AppText style={styles.label}>{label}</AppText>
+        <AppText style={styles.sub}>{sub}</AppText>
+      </View>
+      <View
+        style={[
+          styles.badge,
+          st.tone === 'success' && styles.badgeOk,
+          st.tone === 'warn' && styles.badgeBad,
+        ]}>
+        <AppText
+          style={[
+            styles.badgeText,
+            st.tone === 'success' && {color: colors.primary},
+            st.tone === 'warn' && {color: colors.danger},
+          ]}>
+          {st.text}
+        </AppText>
+      </View>
+    </View>
+  );
 }
 
 export function DocsScreen() {
   const nav = useAppNavigation();
   const [loading, setLoading] = useState(true);
-  const [docs, setDocs] = useState<
-    Array<{
-      code: string;
-      label: string;
-      icon: string;
-      sub: string;
-      status: string;
-    }>
-  >([]);
+  const [kycStatus, setKycStatus] = useState<{
+    documents: Array<{code: string; label: string; sub: string; status: string}>;
+    faceVerificationStatus: string;
+    vehicleCheckStatus: string;
+  } | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
-    const result = await profileApi.listDocuments();
-    if (result.ok && Array.isArray(result.data) && result.data.length > 0) {
-      setDocs(
-        result.data.map(d => {
-          const code = d.type.toLowerCase();
-          const meta = DOC_META[code];
-          return {
-            code,
-            label: meta?.label ?? d.type,
-            icon: meta?.icon ?? '📄',
-            sub: meta?.sub ?? d.fileName ?? '',
-            status: d.status,
-          };
-        }),
-      );
+    const result = await profileApi.getKycStatus();
+    if (result.ok && result.data) {
+      const docs = Array.isArray(result.data.documents)
+        ? result.data.documents.map(d => {
+            const code = d.type.toLowerCase();
+            const meta = DOC_META[code];
+            return {
+              code,
+              label: meta?.label ?? d.type,
+              sub: meta?.sub ?? d.fileName ?? '',
+              status: d.status,
+            };
+          })
+        : [];
+      setKycStatus({
+        documents: docs,
+        faceVerificationStatus: result.data.faceVerificationStatus ?? 'pending',
+        vehicleCheckStatus: result.data.vehicleCheckStatus ?? 'pending',
+      });
     } else {
-      setDocs([]);
-      if (!result.ok) {
-        setError(result.error || 'Could not load documents');
-      }
+      setKycStatus(null);
+      setError(result.error || 'Could not load documents');
     }
     setLoading(false);
   }, []);
@@ -77,31 +134,22 @@ export function DocsScreen() {
     }, [load]),
   );
 
-  const allVerified = useMemo(
-    () =>
-      docs.length > 0 &&
-      docs.every(d => {
-        const s = d.status.toLowerCase();
-        return s === 'approved' || s === 'verified';
-      }),
-    [docs],
-  );
+  const allVerified =
+    kycStatus !== null &&
+    statusLabel(kycStatus.faceVerificationStatus).tone === 'success' &&
+    statusLabel(kycStatus.vehicleCheckStatus).tone === 'success' &&
+    kycStatus.documents.length > 0 &&
+    kycStatus.documents.every(d => statusLabel(d.status).tone === 'success');
 
   return (
     <Screen background={colors.white} contentContainerStyle={styles.body}>
       <ScreenHeader title="Documents & KYC" onBack={() => nav.goBack()} />
 
       {loading ? (
-        <ActivityIndicator
-          style={styles.loader}
-          color={colors.primary}
-          size="large"
-        />
-      ) : docs.length === 0 ? (
+        <ActivityIndicator style={styles.loader} color={colors.primary} size="large" />
+      ) : !kycStatus ? (
         <View style={styles.emptyWrap}>
-          <AppText style={styles.emptyTitle}>
-            {error || 'No documents on file'}
-          </AppText>
+          <AppText style={styles.emptyTitle}>{error || 'No documents on file'}</AppText>
           <AppText style={styles.emptySub}>
             {error
               ? 'Pull back and open this screen again to retry.'
@@ -113,44 +161,46 @@ export function DocsScreen() {
           {allVerified && (
             <Banner
               tone="success"
-              icon="✓"
-              text="KYC Verified — All documents approved"
+              icon={<CheckIcon size={14} color={colors.primary} />}
+              text="KYC Verified — All checks passed"
               style={styles.banner}
             />
           )}
+
+          {/* ── Verification Checks ── */}
+          <SectionHeader title="Verification" />
           <View style={styles.list}>
-            {docs.map(d => {
-              const st = statusLabel(d.status);
-              return (
-                <View key={d.code} style={styles.row}>
-                  <EmojiIcon
-                    glyph={d.icon}
-                    size={17}
-                    tile={{size: 38, radius: 11, bg: colors.primaryTint08}}
-                  />
-                  <View style={styles.text}>
-                    <AppText style={styles.label}>{d.label}</AppText>
-                    <AppText style={styles.sub}>{d.sub}</AppText>
-                  </View>
-                  <View
-                    style={[
-                      styles.badge,
-                      st.tone === 'success' && styles.badgeOk,
-                      st.tone === 'warn' && styles.badgeBad,
-                    ]}>
-                    <AppText
-                      style={[
-                        styles.badgeText,
-                        st.tone === 'success' && {color: colors.primary},
-                        st.tone === 'warn' && {color: colors.danger},
-                      ]}>
-                      {st.text}
-                    </AppText>
-                  </View>
-                </View>
-              );
-            })}
+            <CheckRow
+              icon={<UserIcon size={17} color={colors.primary} />}
+              label="Face Verification"
+              sub="Selfie identity check"
+              status={kycStatus.faceVerificationStatus}
+            />
+            <CheckRow
+              icon={<CarRegIcon size={17} color={colors.primary} />}
+              label="Vehicle Check"
+              sub="Registration & insurance review"
+              status={kycStatus.vehicleCheckStatus}
+            />
           </View>
+
+          {/* ── KYC Documents ── */}
+          {kycStatus.documents.length > 0 && (
+            <>
+              <SectionHeader title="KYC Documents" />
+              <View style={styles.list}>
+                {kycStatus.documents.map((d, i) => (
+                  <CheckRow
+                    key={`${d.code}-${i}`}
+                    icon={<DocIcon code={d.code} size={17} />}
+                    label={d.label}
+                    sub={d.sub}
+                    status={d.status}
+                  />
+                ))}
+              </View>
+            </>
+          )}
         </>
       )}
     </Screen>
@@ -169,7 +219,24 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
   },
-  list: {gap: 10, marginTop: 16},
+  sectionTitle: {
+    fontWeight: '700',
+    fontSize: 13,
+    color: colors.textMuted,
+    marginTop: 20,
+    marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  list: {gap: 10},
+  docIconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: colors.primaryTint08,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

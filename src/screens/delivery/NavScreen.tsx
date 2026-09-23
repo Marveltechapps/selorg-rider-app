@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Alert, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
-import {ChatIcon, PhoneIcon} from '../../components/common/Icons';
+import {BackArrowIcon, ChatIcon, PhoneIcon, NoteIcon, MapPinIcon, MapIcon} from '../../components/common/Icons';
 import {LiveMap} from '../../components/feedback/LiveMap';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
@@ -124,7 +124,7 @@ export function NavScreen() {
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
             style={styles.backBtn}>
-            <AppText style={styles.backGlyph}>‹</AppText>
+            <BackArrowIcon size={20} color={colors.textSecondary} />
           </Pressable>
           <Pressable onPress={handleSOS} style={styles.sosBtn}>
             <AppText style={styles.sosBtnText}>SOS</AppText>
@@ -135,7 +135,7 @@ export function NavScreen() {
           <View style={styles.floatCard}>
             {!!a.deliveryNote && (
               <View style={styles.instrBanner}>
-                <AppText style={styles.instrEmoji}>📝</AppText>
+                <NoteIcon size={14} color={colors.textSecondary} />
                 <AppText style={styles.instrText} numberOfLines={2}>
                   {a.deliveryNote}
                 </AppText>
@@ -143,16 +143,18 @@ export function NavScreen() {
             )}
             <View style={styles.floatTop}>
               <View style={styles.floatIcon}>
-                <AppText style={styles.floatEmoji}>📍</AppText>
+                <MapPinIcon size={18} color={colors.primary} />
               </View>
               <View style={styles.floatText}>
                 <AppText style={styles.floatTitle}>
                   {a.deliver || 'Delivery address'}
                 </AppText>
                 <AppText style={styles.floatSub}>{etaText}</AppText>
-                {!!a.customerMaskedPhone && (
+                {!!(a.customerName || a.customerMaskedPhone) && (
                   <AppText style={styles.maskedPhone}>
-                    {a.customerName ? `${a.customerName} · ` : ''}{a.customerMaskedPhone}
+                    {a.customerName || ''}
+                    {a.customerName && a.customerMaskedPhone ? ' · ' : ''}
+                    {a.customerMaskedPhone || ''}
                   </AppText>
                 )}
               </View>
@@ -188,7 +190,7 @@ export function NavScreen() {
                     })
                   }
                   style={styles.callBtn}>
-                  <AppText style={styles.mapsEmoji}>🗺</AppText>
+                  <MapIcon size={15} color={colors.primary} />
                   <AppText style={styles.callBtnText}>Maps</AppText>
                 </Pressable>
               )}
@@ -235,7 +237,6 @@ const styles = StyleSheet.create({
     zIndex: 2,
     elevation: 4,
   },
-  backGlyph: {fontWeight: '700', fontSize: 20, color: colors.textSecondary},
   statusPill: {
     position: 'absolute',
     top: 14,
@@ -270,7 +271,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  floatEmoji: {fontSize: 18},
   floatText: {flex: 1},
   floatTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   floatSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
@@ -298,9 +298,7 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 12,
   },
-  instrEmoji: {fontSize: 14, marginTop: 1},
   instrText: {flex: 1, fontWeight: '500', fontSize: 12, color: colors.ink, lineHeight: 18},
-  mapsEmoji: {fontSize: 14},
   callRow: {flexDirection: 'row', gap: 10, marginTop: 12},
   callBtn: {
     flex: 1,

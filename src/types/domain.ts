@@ -2,7 +2,7 @@
 
 export type LoginMethod = 'mobile' | 'whatsapp' | 'email';
 export type AuthIntent = 'login' | 'signup' | null;
-export type AccountStatus = 'none' | 'pending' | 'approved';
+export type AccountStatus = 'none' | 'pending' | 'approved' | 'docs_required';
 
 export type FlowScreen =
   | 'accept'

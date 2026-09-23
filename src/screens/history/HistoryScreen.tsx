@@ -121,7 +121,7 @@ export function HistoryScreen() {
                   <View style={styles.bulkTop}>
                     <View style={styles.bulkPill}>
                       <AppText style={styles.bulkPillText}>
-                        🛺 Bulk Batch
+                        Bulk Batch
                       </AppText>
                     </View>
                     <AppText style={styles.time}>{b.time}</AppText>

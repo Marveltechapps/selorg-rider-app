@@ -6,12 +6,14 @@ import {SheetHeading} from './SheetHeading';
 import {RadioDot} from '../inputs/RadioDot';
 import {PrimaryButton} from '../buttons/PrimaryButton';
 import {useRider} from '../../store/RiderContext';
+import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {riderApi} from '../../services/api/riderApi';
 import {colors, radius} from '../../theme';
 
 /** Home → "Select a shift to start" sheet. */
 export function ShiftSelectSheet() {
   const {state, actions} = useRider();
+  const nav = useAppNavigation();
   const [loading, setLoading] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
@@ -77,7 +79,22 @@ export function ShiftSelectSheet() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : state.shifts.length === 0 ? (
-        <AppText style={styles.empty}>No shifts available right now</AppText>
+        <View style={styles.emptyWrap}>
+          <AppText style={styles.emptyTitle}>No active shifts right now</AppText>
+          <AppText style={styles.emptyHint}>
+            Your booked shift may have ended, or you haven't booked a slot for
+            this time. Book a slot to start working.
+          </AppText>
+          <Pressable
+            onPress={() => {
+              actions.closeShiftSheet();
+              actions.setPrev('home');
+              nav.navigate('Shifts');
+            }}
+            style={styles.bookBtn}>
+            <AppText style={styles.bookBtnText}>Book a Slot →</AppText>
+          </Pressable>
+        </View>
       ) : (
         <View style={styles.list}>
           {state.shifts.map(sl => {
@@ -119,12 +136,31 @@ export function ShiftSelectSheet() {
 const styles = StyleSheet.create({
   list: {gap: 10, marginTop: 16},
   loadingWrap: {paddingVertical: 24, alignItems: 'center'},
-  empty: {
-    fontWeight: '500',
+  emptyWrap: {alignItems: 'center', marginTop: 20, gap: 10},
+  emptyTitle: {
+    fontWeight: '700',
+    fontSize: 14,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  emptyHint: {
+    fontWeight: '400',
     fontSize: 13,
     color: colors.textMuted,
     textAlign: 'center',
-    marginTop: 16,
+    lineHeight: 19,
+  },
+  bookBtn: {
+    marginTop: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+    backgroundColor: colors.primary,
+    borderRadius: radius.lg,
+  },
+  bookBtnText: {
+    fontWeight: '700',
+    fontSize: 14,
+    color: colors.white,
   },
   error: {
     fontWeight: '600',

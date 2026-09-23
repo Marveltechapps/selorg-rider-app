@@ -58,19 +58,15 @@ import {
 type BulkReturn = 'BulkActive' | 'BulkOverview' | 'BulkAllStops';
 
 function mapAccountStatus(user?: AuthUserDto | null): RiderState['accountStatus'] {
-  if (!user) {
-    return 'none';
-  }
+  if (!user) return 'none';
   const s = (user.status || '').toLowerCase();
-  if (s === 'rejected') {
-    return 'none';
-  }
-  if (s === 'pending' || s === 'under_review' || !user.onboardingCompleted) {
-    return user.onboardingCompleted ? 'pending' : 'none';
-  }
-  if (s === 'active' || s === 'approved') {
-    return 'approved';
-  }
+  if (s === 'rejected') return 'none';
+  if (s === 'active' || s === 'approved') return 'approved';
+  if (s === 'docs_required') return 'docs_required';
+  // Explicitly submitted — always pending regardless of onboardingCompleted flag
+  if (s === 'pending' || s === 'under_review') return 'pending';
+  // No explicit status yet — gate on whether onboarding was submitted
+  if (!user.onboardingCompleted) return 'none';
   return 'pending';
 }
 
@@ -115,6 +111,7 @@ interface RiderActions {
   resendOtp(): Promise<{ok: boolean; error?: string}>;
   verifyOtp(intentOverride?: 'login' | 'signup' | null): Promise<{ok: boolean; error?: string; route?: string}>;
 
+  goOnline(): Promise<void>;
   goOffline(): Promise<void>;
   toggleBreak(): void;
   openShiftSheet(): void;
@@ -133,7 +130,7 @@ interface RiderActions {
   setObEmail(v: string): void;
   setObVehicle(id: string): void;
   setObVehicleNo(v: string): void;
-  setObHub(id: string): void;
+  setObHub(id: string, name?: string): void;
   toggleObDoc(code: string): void;
   setObDocs(docs: Record<string, boolean>): void;
   toggleObKit(id: string): void;
@@ -217,13 +214,16 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      // During cold-start restore, suppress forced logout — the restore flow
+      // itself decides whether to use the cached user or show login.
+      if (restoringRef.current) {
+        return;
+      }
       void clearToken();
       sessionEpochRef.current += 1;
       const wasAuthenticated = stateRef.current.isAuthenticated;
       dispatch({type: 'LOGOUT'});
-      // Avoid resetting the stack mid-restore or while already on auth —
-      // that remounts Login and looks like a page reload.
-      if (restoringRef.current || !wasAuthenticated) {
+      if (!wasAuthenticated) {
         return;
       }
       resetTo('AuthLanding');
@@ -263,7 +263,6 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       let user: AuthUserDto | null = null;
       try {
         const {platform, appVersion} = configQueryParams();
-        // Do not block the splash on config — apply when it arrives.
         void configApi.getConfig(platform, appVersion).then(remoteConfig => {
           if (!cancelled && remoteConfig.ok) {
             applyRemoteConfig(remoteConfig.data);
@@ -278,6 +277,8 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           finishUnauthenticated();
           return;
         }
+
+        // Load cached user from storage.
         const storedUser = await storageService.get(STORAGE_KEYS.user);
         if (storedUser) {
           try {
@@ -286,28 +287,41 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             user = null;
           }
         }
+
+        // If we have both a token and a cached user, restore immediately so the
+        // rider lands on Home without waiting for the network round-trip.
+        if (user) {
+          finishFromCachedUser(user);
+        }
+
+        // Refresh from server in the background regardless.
         const profile = await profileApi.getProfile();
         if (cancelled || sessionEpochRef.current !== epochAtStart) {
           return;
         }
         if (!profile.ok || !profile.data) {
-          // Only wipe the session on real auth expiry. Network/5xx must not
-          // bounce the rider back to Login (felt as "login page reload").
-          if (profile.status === 401) {
+          // API failed — already restored from cache above (if available).
+          if (!user) {
             await clearToken();
+            await storageService.remove(STORAGE_KEYS.user);
             finishUnauthenticated();
-            return;
           }
-          if (user) {
-            finishFromCachedUser(user);
-            return;
-          }
-          // Token present but unusable profile + no cache — drop orphan session
-          await clearToken();
-          finishUnauthenticated();
           return;
         }
         const p = profile.data;
+
+        const freshUser: AuthUserDto = {
+          id: p.id,
+          phone: p.phone,
+          email: p.email,
+          name: p.name,
+          loginMethod: user?.loginMethod || 'mobile',
+          status: p.status,
+          onboardingCompleted: p.status?.toLowerCase() !== 'pending',
+          rejectedReason: null,
+        };
+        void storageService.set(STORAGE_KEYS.user, JSON.stringify(freshUser));
+
         const vehicleType =
           normalizeVehicleType(p.vehicle?.type) ?? initialState.vehicleType;
         const prefs = await configApi.getPreferences({soft: true});
@@ -317,19 +331,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         const patch: Partial<RiderState> = {
           sessionReady: true,
           isAuthenticated: true,
-          accountStatus: mapAccountStatus(
-            user ??
-              ({
-                id: p.id,
-                phone: p.phone,
-                email: p.email,
-                name: p.name,
-                loginMethod: 'mobile',
-                status: p.status,
-                onboardingCompleted: true,
-                rejectedReason: null,
-              } as AuthUserDto),
-          ),
+          accountStatus: mapAccountStatus(freshUser),
           epName: p.name || user?.name || '',
           epEmail: p.email || user?.email || '',
           epVehicle: p.vehicle?.registrationNumber || p.vehicle?.label || '',
@@ -340,7 +342,6 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           onboarded: true,
           vehicleType,
         };
-        // Prefs are best-effort — a prefs 401 must not undo a good profile.
         if (prefs.ok && prefs.data) {
           patch.toggles = {
             push: prefs.data.pushNotifications,
@@ -352,19 +353,15 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         dispatch({type: 'PATCH', patch});
       } catch {
         if (!cancelled && sessionEpochRef.current === epochAtStart) {
-          // Prefer cached user so a transient error does not force login;
-          // otherwise clear so a bad token cannot loop the login screen.
           if (user) {
             finishFromCachedUser(user);
           } else {
-            await clearToken();
             finishUnauthenticated();
           }
         }
       } finally {
         if (!cancelled) {
           restoringRef.current = false;
-          // Ensure splash always clears even if a mid-restore logout raced.
           if (!stateRef.current.sessionReady) {
             dispatch({
               type: 'PATCH',
@@ -521,6 +518,20 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
               if (profile.data.hub?.id) {
                 patch.epHubId = profile.data.hub.id;
               }
+              // Persist user so next app open can restore instantly from cache.
+              void storageService.set(
+                STORAGE_KEYS.user,
+                JSON.stringify({
+                  id: profile.data.id,
+                  phone: profile.data.phone,
+                  email: profile.data.email,
+                  name: profile.data.name,
+                  loginMethod: s.loginMethod || 'mobile',
+                  status: profile.data.status,
+                  onboardingCompleted: profile.data.status?.toLowerCase() !== 'pending',
+                  rejectedReason: null,
+                }),
+              );
             }
           }
           p(patch);
@@ -537,11 +548,20 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
       },
 
+      goOnline: async () => {
+        const result = await riderApi.goOnline();
+        if (result.ok) {
+          dispatch({type: 'TOGGLE_ONLINE_ON'});
+        } else if (__DEV__) {
+          console.warn('[goOnline] failed:', result.error, result.status);
+        }
+      },
       goOffline: async () => {
         const s = stateRef.current;
         if (s.activeShiftId) {
           await riderApi.endShift(s.activeShiftId);
         }
+        await riderApi.goOffline().catch(() => {});
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
       },
       toggleBreak: () => dispatch({type: 'TOGGLE_BREAK'}),
@@ -592,7 +612,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         p({obVehicle: id, vehicleType});
       },
       setObVehicleNo: v => p({obVehicleNo: v.toUpperCase()}),
-      setObHub: id => p({obHub: id}),
+      setObHub: (id, name?) => p({obHub: id, obHubName: name || id || ''}),
       toggleObDoc: code => dispatch({type: 'TOGGLE_OB_DOC', code}),
       setObDocs: docs => p({obDocs: docs}),
       toggleObKit: id => dispatch({type: 'TOGGLE_OB_KIT', id}),

@@ -12,7 +12,7 @@ import {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {AppText} from '../../components/common/AppText';
-import {PhoneIcon, SendIcon} from '../../components/common/Icons';
+import {BackArrowIcon, PhoneIcon, SendIcon} from '../../components/common/Icons';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
 import {useMaskedCall} from '../../hooks/useMaskedCall';
@@ -107,7 +107,7 @@ export function OrderChatScreen({navigation, route}: Props) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <View style={styles.headerText}>
           <AppText style={styles.headerTitle}>{customerName}</AppText>
@@ -201,7 +201,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   headerText: {flex: 1},
   headerTitle: {fontWeight: '800', fontSize: 16, color: colors.inkStrong},
   headerSub: {fontWeight: '400', fontSize: 11, color: colors.primary},

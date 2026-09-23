@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PopIn} from '../../components/feedback/PopIn';
-import {CheckIcon} from '../../components/common/Icons';
+import {BackArrowIcon, CheckIcon, CameraIcon} from '../../components/common/Icons';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
@@ -74,7 +74,7 @@ export function BulkVerifyScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable onPress={() => nav.navigate('BulkActive')} hitSlop={10}>
-          <AppText style={styles.back}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <View>
           <AppText style={styles.title}>Proof of Delivery</AppText>
@@ -106,7 +106,7 @@ export function BulkVerifyScreen() {
           ) : (
             <View style={styles.center}>
               <View style={styles.cameraTile}>
-                <AppText style={styles.cameraEmoji}>📷</AppText>
+                <CameraIcon size={36} color={colors.textFaint} />
               </View>
               <AppText style={styles.boxTitle}>Tap to capture photo</AppText>
               <AppText style={styles.boxSub}>
@@ -144,7 +144,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   title: {fontWeight: '800', fontSize: 18, color: colors.ink},
   sub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
   body: {flex: 1, padding: 16},
@@ -173,7 +172,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cameraEmoji: {fontSize: 26},
   boxTitle: {fontWeight: '700', fontSize: 14, color: colors.ink, marginTop: 12},
   boxSub: {
     fontWeight: '400',

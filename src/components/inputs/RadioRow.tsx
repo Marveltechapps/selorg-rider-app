@@ -1,7 +1,7 @@
 import React from 'react';
 import {Pressable, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {AppText} from '../common/AppText';
-import {EmojiIcon} from '../common/EmojiIcon';
+import {SmartphoneIcon, BankIcon, CreditCardIcon} from '../common/Icons';
 import {RadioDot} from './RadioDot';
 import {colors, radius} from '../../theme';
 
@@ -21,6 +21,16 @@ interface RadioRowProps {
   radioLeft?: boolean;
   style?: StyleProp<ViewStyle>;
   titleWeight?: '600' | '700';
+}
+
+function PayIcon({id, size}: {id: string; size: number}) {
+  const p = {size, color: colors.primary};
+  switch (id) {
+    case 'smartphone': return <SmartphoneIcon {...p} />;
+    case 'bank': return <BankIcon {...p} />;
+    case 'card': return <CreditCardIcon {...p} />;
+    default: return null;
+  }
 }
 
 /** Selectable row used across hub / pay-method / cancel / language / shift / exception lists. */
@@ -55,11 +65,9 @@ export function RadioRow({
       ]}>
       {radioLeft && <RadioDot selected={selected} color={accent} />}
       {icon && (
-        <EmojiIcon
-          glyph={icon}
-          size={17}
-          tile={{size: 38, radius: 11, bg: iconBg}}
-        />
+        <View style={[styles.iconTile, {backgroundColor: iconBg}]}>
+          <PayIcon id={icon} size={17} />
+        </View>
       )}
       <View style={styles.textCol}>
         <AppText style={[styles.title, {fontWeight: titleWeight}]}>
@@ -81,6 +89,13 @@ const styles = StyleSheet.create({
     padding: 13,
     borderRadius: radius.lg,
     borderWidth: 1.5,
+  },
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   textCol: {flex: 1, minWidth: 0},
   title: {fontSize: 13, color: colors.ink},

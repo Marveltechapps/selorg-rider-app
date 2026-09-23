@@ -17,6 +17,11 @@ import {PhoneInput} from '../../components/inputs/PhoneInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {TextButton} from '../../components/buttons/TextButton';
 import {Banner} from '../../components/feedback/Banner';
+import {
+  MailIcon,
+  InfoIcon,
+  WarningIcon,
+} from '../../components/common/Icons';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
@@ -63,6 +68,10 @@ export function LoginScreen() {
     ? isEmail
       ? "We couldn't find an account for this email. Try Create Account instead."
       : "We couldn't find an account for this number. Try Create Account instead."
+    : state.authIntent === 'signup'
+    ? isEmail
+      ? "We'll send a verification code to this email address."
+      : "We'll send a one-time code to this number."
     : isEmail
     ? 'Enter the email linked to your rider account.'
     : "We'll send a one-time code to this number.";
@@ -107,14 +116,6 @@ export function LoginScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             <Animated.View style={enter}>
-              <TextButton
-                label="‹ Back"
-                onPress={() => nav.goBack()}
-                color={colors.textSecondary}
-                weight="600"
-                size={14}
-              />
-
               <View style={styles.logoWrap}>
                 <View style={styles.logoTile}>
                   <Image source={logo} style={styles.logo} resizeMode="cover" />
@@ -135,7 +136,7 @@ export function LoginScreen() {
                 <AppText style={styles.label}>{fieldLabel}</AppText>
                 {isEmail ? (
                   <View style={styles.emailRow}>
-                    <AppText style={styles.emailPrefix}>✉️</AppText>
+                    <MailIcon size={18} color={colors.textFaint} />
                     <View style={styles.divider} />
                     <TextInput
                       value={state.email}
@@ -154,11 +155,16 @@ export function LoginScreen() {
                   />
                 )}
 
-                <Banner tone="info" icon="ⓘ" text={hint} style={styles.hint} />
+                <Banner
+                  tone="info"
+                  icon={<InfoIcon size={15} color={colors.primary} />}
+                  text={hint}
+                  style={styles.hint}
+                />
                 {!!sendError && (
                   <Banner
                     tone="danger"
-                    icon="⚠"
+                    icon={<WarningIcon size={15} color={colors.danger} />}
                     text={sendError}
                     style={styles.hint}
                   />
@@ -197,11 +203,12 @@ const styles = StyleSheet.create({
   fill: {flex: 1},
   scroll: {
     paddingHorizontal: 28,
-    paddingTop: 8,
+    paddingTop: 0,
     paddingBottom: 32,
     flexGrow: 1,
+    justifyContent: 'center',
   },
-  logoWrap: {alignItems: 'center', marginVertical: 24},
+  logoWrap: {alignItems: 'center', marginBottom: 24, marginTop: 0},
   logoTile: {
     width: 88,
     height: 88,
@@ -243,7 +250,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     backgroundColor: colors.fieldBg,
   },
-  emailPrefix: {fontSize: 15},
   divider: {width: 1, height: 22, backgroundColor: colors.neutralTile},
   emailInput: {
     flex: 1,

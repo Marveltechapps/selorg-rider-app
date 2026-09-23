@@ -1,7 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {AppText} from '../common/AppText';
-import {EmojiIcon} from '../common/EmojiIcon';
+import {MoneyIcon} from '../common/Icons';
 import {colors, radius} from '../../theme';
 import type {ShiftSlot} from '../../types';
 
@@ -50,7 +50,7 @@ export function SlotCard({slot, booked, onToggle, busy}: SlotCardProps) {
         </Pressable>
       </View>
       <View style={styles.payRow}>
-        <EmojiIcon glyph="💰" size={12} />
+        <MoneyIcon size={12} color={colors.primary} />
         <AppText style={styles.pay}>{slot.pay}</AppText>
       </View>
     </View>

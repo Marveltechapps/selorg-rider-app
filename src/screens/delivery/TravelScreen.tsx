@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon, BuildingIcon} from '../../components/common/Icons';
 import {LiveMap} from '../../components/feedback/LiveMap';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
@@ -73,11 +74,11 @@ export function TravelScreen() {
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
             style={styles.backBtn}>
-            <AppText style={styles.backGlyph}>‹</AppText>
+            <BackArrowIcon size={20} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.floatCard}>
             <View style={styles.floatIcon}>
-              <AppText style={styles.floatEmoji}>🏬</AppText>
+              <BuildingIcon size={20} color={colors.textSecondary} />
             </View>
             <View style={styles.floatText}>
               <AppText style={styles.floatTitle}>{a.pickup}</AppText>
@@ -106,7 +107,7 @@ export function TravelScreen() {
           />
           {destination && (
             <OutlineButton
-              label="🗺  Open in Maps"
+              label="Open in Maps"
               height={44}
               borderRadius={999}
               onPress={() =>
@@ -146,7 +147,6 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: 4},
     elevation: 4,
   },
-  backGlyph: {fontWeight: '700', fontSize: 20, color: colors.textSecondary},
   floatCard: {
     position: 'absolute',
     bottom: 14,
@@ -172,7 +172,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  floatEmoji: {fontSize: 20},
   floatText: {flex: 1},
   floatTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   floatSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},

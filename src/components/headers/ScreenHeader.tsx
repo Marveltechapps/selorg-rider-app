@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {AppText} from '../common/AppText';
+import {BackArrowIcon} from '../common/Icons';
 import {colors} from '../../theme';
 
 interface ScreenHeaderProps {
@@ -28,7 +29,7 @@ export function ScreenHeader({
     <View style={[styles.wrap, bordered && styles.bordered, style]}>
       {onBack && (
         <Pressable onPress={onBack} hitSlop={10} style={styles.backBtn}>
-          <AppText style={styles.backGlyph}>‹</AppText>
+          <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
       )}
       <View style={styles.textCol}>
@@ -54,9 +55,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   backBtn: {paddingVertical: 4, paddingHorizontal: 4},
-  backGlyph: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   textCol: {flex: 1},
-  title: {fontWeight: '800', fontSize: 20, color: colors.inkStrong},
+  title: {fontWeight: '700', fontSize: 18, color: colors.inkStrong},
   subtitle: {
     fontWeight: '400',
     fontSize: 12,

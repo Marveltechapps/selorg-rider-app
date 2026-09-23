@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
+import {BackArrowIcon, CheckIcon, HourglassIcon} from '../../components/common/Icons';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
@@ -9,18 +10,16 @@ import {profileApi} from '../../services/api';
 import {appId} from '../../store/selectors';
 import {colors, radius} from '../../theme';
 
-type ReviewPhase = 'under_review' | 'pending' | 'successful';
+type ReviewPhase = 'under_review' | 'pending' | 'approved' | 'rejected';
 
 const PHASE_LABEL: Record<ReviewPhase, string> = {
   under_review: '● Under review',
   pending: '● Pending',
-  successful: '● Successful',
+  approved: '● Approved',
+  rejected: '● Rejected',
 };
 
-/** Demo/auto timing: under review → pending → successful. */
-const PENDING_AFTER_MS = 2500;
-const SUCCESS_AFTER_MS = 5500;
-const POLL_MS = 4000;
+const POLL_MS = 8000;
 
 export function PendingScreen() {
   const nav = useAppNavigation();
@@ -28,7 +27,7 @@ export function PendingScreen() {
   const [checking, setChecking] = useState(false);
   const [applicationId, setApplicationId] = useState(appId(state));
   const [hubName, setHubName] = useState('—');
-  const [phase, setPhase] = useState<ReviewPhase>('under_review');
+  const [phase, setPhase] = useState<ReviewPhase>('pending');
   const finishedRef = useRef(false);
 
   const goBack = () => {
@@ -40,7 +39,7 @@ export function PendingScreen() {
       return;
     }
     finishedRef.current = true;
-    setPhase('successful');
+    setPhase('approved');
     actions.approveAccount();
     nav.navigate('ObDone');
   }, [actions, nav]);
@@ -57,25 +56,24 @@ export function PendingScreen() {
     }
     if (result.ok && result.data) {
       const d = result.data;
-      if (d.applicationId) {
-        setApplicationId(d.applicationId);
-      }
-      if (d.hub?.name) {
-        setHubName(d.hub.name);
-      }
+      if (d.applicationId) setApplicationId(d.applicationId);
+      if (d.hub?.name) setHubName(d.hub.name);
       const st = (d.status || 'pending').toLowerCase();
       if (st === 'approved' || st === 'active') {
+        setPhase('approved');
         finishApproved();
         setChecking(false);
         return;
       }
       if (st === 'rejected') {
+        setPhase('rejected');
         finishedRef.current = true;
         nav.navigate('Rejected');
         setChecking(false);
         return;
       }
-      // Keep local under_review → pending progression; API only gates approve/reject.
+      if (st === 'under_review') setPhase('under_review');
+      else setPhase('pending');
     }
     setChecking(false);
   }, [finishApproved, nav]);
@@ -86,20 +84,6 @@ export function PendingScreen() {
 
     void checkStatus();
 
-    const pendingTimer = setTimeout(() => {
-      if (cancelled || finishedRef.current) {
-        return;
-      }
-      setPhase(prev => (prev === 'under_review' ? 'pending' : prev));
-    }, PENDING_AFTER_MS);
-
-    const successTimer = setTimeout(() => {
-      if (cancelled || finishedRef.current) {
-        return;
-      }
-      finishApproved();
-    }, SUCCESS_AFTER_MS);
-
     const poll = setInterval(() => {
       if (!cancelled && !finishedRef.current) {
         void checkStatus();
@@ -108,54 +92,44 @@ export function PendingScreen() {
 
     return () => {
       cancelled = true;
-      clearTimeout(pendingTimer);
-      clearTimeout(successTimer);
       clearInterval(poll);
     };
-  }, [checkStatus, finishApproved]);
+  }, [checkStatus]);
 
   const statusLabel = PHASE_LABEL[phase];
   const statusColor =
-    phase === 'successful'
-      ? colors.primary
-      : phase === 'pending'
-        ? colors.warn
-        : colors.warn;
+    phase === 'approved' ? colors.primary : colors.warn;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <Pressable onPress={goBack} hitSlop={10} style={styles.backBtn}>
-        <AppText style={styles.back}>‹</AppText>
+        <BackArrowIcon size={20} color={colors.textSecondary} />
       </Pressable>
 
       <View style={styles.body}>
-        <View style={styles.iconTile}>
-          <AppText style={styles.icon}>
-            {phase === 'successful' ? '✓' : '⏳'}
-          </AppText>
+        <View style={[styles.iconTile, phase === 'approved' && styles.iconTileApproved]}>
+          {phase === 'approved'
+            ? <CheckIcon size={36} color={colors.primary} />
+            : <HourglassIcon size={36} color={colors.warn} />}
         </View>
         <AppText style={styles.title}>
-          {phase === 'successful'
-            ? 'Application approved'
-            : phase === 'pending'
-              ? 'Application pending'
-              : 'Application under review'}
+          {phase === 'approved'
+            ? 'Application approved!'
+            : 'Application under review'}
         </AppText>
         <AppText style={styles.copy}>
-          {phase === 'successful'
-            ? `You're approved, ${state.obName || state.epName || 'there'}. Taking you to the success screen.`
-            : phase === 'pending'
-              ? 'Documents are in final checks. This will complete automatically in a moment.'
-              : `Thanks for signing up, ${state.obName || state.epName || 'there'}. Our team is verifying your documents and vehicle details.`}
+          {phase === 'approved'
+            ? `You're approved, ${state.obName || state.epName || 'there'}! Taking you to the app now.`
+            : `Thanks for signing up, ${state.obName || state.epName || 'there'}. Our team is reviewing your documents. You'll be notified once your application is approved.`}
         </AppText>
         <View style={styles.card}>
           <Row label="Application ID" value={applicationId} />
           <Row label="Hub" value={hubName} />
           <Row label="Status" value={statusLabel} valueColor={statusColor} />
         </View>
-        {phase !== 'successful' && (
+        {phase !== 'approved' && (
           <AppText style={styles.autoHint}>
-            Status updates automatically — no need to wait and refresh.
+            This page checks for updates automatically every few seconds.
           </AppText>
         )}
       </View>
@@ -197,7 +171,6 @@ function Row({
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: colors.white},
   backBtn: {alignSelf: 'flex-start', paddingHorizontal: 24, paddingVertical: 8},
-  back: {fontWeight: '700', fontSize: 22, color: colors.textSecondary},
   body: {
     flex: 1,
     alignItems: 'center',
@@ -212,7 +185,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: {fontSize: 36},
+  iconTileApproved: {backgroundColor: colors.primaryTint08},
   title: {
     fontWeight: '800',
     fontSize: 22,
