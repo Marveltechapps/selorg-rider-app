@@ -9,6 +9,7 @@ import {useRider} from '../../store/RiderContext';
 import {obDocsCount, phoneMasked} from '../../store/selectors';
 import {profileApi} from '../../services/api';
 import {DOC_LIST, VEHICLES} from '../../mock';
+import {vehicleRegistrationError} from '../../utils/validation';
 import {colors, radius} from '../../theme';
 
 export function ObReviewScreen() {
@@ -37,16 +38,21 @@ export function ObReviewScreen() {
     setSubmitting(true);
     setError('');
 
+    const plateError = vehicleRegistrationError(state.obVehicleNo);
     if (
       !state.obName.trim() ||
       !state.obEmail.trim() ||
       !state.obVehicle ||
-      !state.obVehicleNo.trim() ||
       !state.obHub
     ) {
       setError(
         'Name, email, vehicle, and hub must be filled again before submit.',
       );
+      setSubmitting(false);
+      return;
+    }
+    if (plateError) {
+      setError(plateError);
       setSubmitting(false);
       return;
     }

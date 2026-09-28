@@ -60,6 +60,7 @@ import {
   authTargetError,
   isValidOtp,
   normalizeEmail,
+  sanitizeVehicleRegistration,
 } from '../utils/validation';
 
 type BulkReturn = 'BulkActive' | 'BulkOverview' | 'BulkAllStops';
@@ -643,7 +644,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         const vehicleType = normalizeVehicleType(id) ?? stateRef.current.vehicleType;
         p({obVehicle: id, vehicleType});
       },
-      setObVehicleNo: v => p({obVehicleNo: v.toUpperCase()}),
+      setObVehicleNo: v => p({obVehicleNo: sanitizeVehicleRegistration(v)}),
       setObHub: (id, name?) => p({obHub: id, obHubName: name || id || ''}),
       toggleObDoc: code => dispatch({type: 'TOGGLE_OB_DOC', code}),
       setObDocs: docs => p({obDocs: docs}),

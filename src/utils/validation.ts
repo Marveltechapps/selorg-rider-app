@@ -22,6 +22,38 @@ export function isValidOtp(value: string, length = 4): boolean {
   return new RegExp(`^\\d{${length}}$`).test(value.trim());
 }
 
+/**
+ * Indian plates after spaces and hyphens are removed.
+ * Standard RTO: `KA01AB1234`. Bharat series: `22BH1234AA`.
+ */
+const STANDARD_PLATE_RE = /^[A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{1,4}$/;
+const BHARAT_PLATE_RE = /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/;
+
+export function normalizeVehicleRegistration(value: string): string {
+  return value.toUpperCase().replace(/[\s-]/g, '');
+}
+
+/** Keep only characters a plate can contain, capped for the onboarding field. */
+export function sanitizeVehicleRegistration(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 16);
+}
+
+export function isValidVehicleRegistration(value: string): boolean {
+  const plate = normalizeVehicleRegistration(value);
+  return STANDARD_PLATE_RE.test(plate) || BHARAT_PLATE_RE.test(plate);
+}
+
+export function vehicleRegistrationError(value: string): string | null {
+  const raw = value.trim();
+  if (!raw) {
+    return 'Enter the vehicle registration number.';
+  }
+  if (!isValidVehicleRegistration(raw)) {
+    return 'Enter a valid registration number, e.g. KA 01 AB 1234.';
+  }
+  return null;
+}
+
 export function authTargetError(
   method: 'email' | 'mobile' | 'whatsapp',
   email: string,

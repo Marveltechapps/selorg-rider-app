@@ -14,6 +14,7 @@ import {
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {profileApi} from '../../services/api';
+import {vehicleRegistrationError} from '../../utils/validation';
 import {colors} from '../../theme';
 
 const VEHICLES = [
@@ -29,7 +30,8 @@ export function ObVehicleScreen() {
   const {state, actions} = useRider();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const valid = !!(state.obVehicle && state.obVehicleNo.trim().length >= 4);
+  const plateError = vehicleRegistrationError(state.obVehicleNo);
+  const valid = !!(state.obVehicle && !plateError);
 
   const onContinue = async () => {
     if (!valid || saving || !state.obVehicle) {
@@ -93,9 +95,14 @@ export function ObVehicleScreen() {
           value={state.obVehicleNo}
           onChangeText={actions.setObVehicleNo}
           autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={16}
           placeholder="KA 01 AB 1234"
           style={styles.regInput}
         />
+        {state.obVehicleNo.trim().length > 0 && !!plateError && (
+          <AppText style={styles.fieldError}>{plateError}</AppText>
+        )}
       </View>
       {!!error && <AppText style={styles.error}>{error}</AppText>}
     </ObStepLayout>
@@ -123,5 +130,6 @@ const styles = StyleSheet.create({
   labelSel: {color: colors.primary},
   field: {marginTop: 22},
   regInput: {fontWeight: '700', letterSpacing: 1},
+  fieldError: {fontWeight: '600', fontSize: 12, color: colors.danger, marginTop: 8},
   error: {fontWeight: '600', fontSize: 13, color: colors.danger, marginTop: 12},
 });
