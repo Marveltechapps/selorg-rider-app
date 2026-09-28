@@ -94,6 +94,7 @@ function orderForHub(hubId: string): Order {
     id: `dummy-order-${hubId}`,
     hubId,
     pickup: `Selorg Darkstore — ${hubLabel(hubId)}`,
+    pickupDistance: '',
     pickupCoords: hubCoords(hubId) ?? {
       latitude: 12.9352,
       longitude: 77.6245,

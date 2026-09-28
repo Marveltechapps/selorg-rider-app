@@ -68,6 +68,7 @@ export function TravelScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.flex}>
         <LiveMap
+          fill
           direction="toStore"
           accent={colors.primary}
           destination={destination}>
@@ -101,6 +102,12 @@ export function TravelScreen() {
           <PrimaryButton
             label="I've Arrived at Store"
             onPress={() => {
+              // Tell the darkstore the rider is waiting so the picker sees it
+              // on the HSD device. Fire-and-forget: a failed ping must never
+              // block the rider from moving on to collect the bag.
+              if (a?.id) {
+                void orderApi.markArrivedAtStore(a.id).catch(() => {});
+              }
               actions.setFlow('bag');
               nav.navigate('Bag');
             }}
@@ -175,7 +182,7 @@ const styles = StyleSheet.create({
   floatText: {flex: 1},
   floatTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   floatSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
-  body: {flex: 1, padding: 16},
+  body: {padding: 16},
   heading: {fontWeight: '800', fontSize: 18, color: colors.ink},
   copy: {
     fontWeight: '400',
@@ -187,6 +194,7 @@ const styles = StyleSheet.create({
   bay: {fontWeight: '700', color: colors.ink},
   footer: {
     padding: 16,
+    gap: 10,
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: colors.divider,

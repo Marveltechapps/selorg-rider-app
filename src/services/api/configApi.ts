@@ -11,14 +11,18 @@ export const configApi = {
     platform?: 'ios' | 'android',
     appVersion?: string,
   ): Promise<ApiResult<AppConfigDto>> {
-    const params = new URLSearchParams();
+    // Built by hand rather than with URLSearchParams: React Native's polyfill
+    // ships `URLSearchParams` without `set()`, so calling it throws
+    // "URLSearchParams.set is not implemented" at runtime. Every other query in
+    // this file is a template string for the same reason.
+    const parts: string[] = [];
     if (platform) {
-      params.set('platform', platform);
+      parts.push(`platform=${encodeURIComponent(platform)}`);
     }
     if (appVersion) {
-      params.set('appVersion', appVersion);
+      parts.push(`appVersion=${encodeURIComponent(appVersion)}`);
     }
-    const q = params.toString() ? `?${params.toString()}` : '';
+    const q = parts.length ? `?${parts.join('&')}` : '';
     return request<AppConfigDto>(`/picker/config${q}`, {skipAuth: true});
   },
 

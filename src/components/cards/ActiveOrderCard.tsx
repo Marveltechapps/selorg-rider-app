@@ -10,6 +10,12 @@ interface ActiveOrderCardProps {
   deliver: string;
   meta: string;
   onPress: () => void;
+  /**
+   * False for the rider's other held orders. They render muted with a "switch"
+   * call to action, so the one they are actually working on stands out.
+   */
+  isActive?: boolean;
+  ctaLabel?: string;
 }
 
 /** Orders → "Active Order" resume card. */
@@ -19,13 +25,15 @@ export function ActiveOrderCard({
   deliver,
   meta,
   onPress,
+  isActive = true,
+  ctaLabel,
 }: ActiveOrderCardProps) {
   return (
     <Pressable
       onPress={onPress}
       style={({pressed}) => [
         styles.card,
-        shadow('md'),
+        isActive ? shadow('md') : styles.cardInactive,
         pressed && {opacity: 0.94},
       ]}>
       <View style={styles.top}>
@@ -34,14 +42,26 @@ export function ActiveOrderCard({
       </View>
       <AppText style={styles.deliver}>{deliver}</AppText>
       <AppText style={styles.meta}>{meta}</AppText>
-      <View style={styles.bar}>
-        <AppText style={styles.barText}>Continue Delivery →</AppText>
+      <View style={[styles.bar, !isActive && styles.barInactive]}>
+        <AppText style={[styles.barText, !isActive && styles.barTextInactive]}>
+          {ctaLabel ?? 'Continue Delivery →'}
+        </AppText>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  cardInactive: {
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+  },
+  barInactive: {
+    backgroundColor: colors.fieldBg2,
+  },
+  barTextInactive: {
+    color: colors.textSecondary,
+  },
   card: {
     backgroundColor: colors.card,
     borderWidth: 1.5,

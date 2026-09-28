@@ -455,6 +455,26 @@ export const ChevronRightIcon = ({
   </Svg>
 );
 
+/* ---- shift break controls (Home online/break toggle) ---- */
+
+/** Two filled bars — "pause taking orders". Replaces the old ⏸ text glyph. */
+export const PauseIcon = ({size = 14, color = colors.textSecondary}: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x={7} y={5} width={3.6} height={14} rx={1.4} fill={color} />
+    <Rect x={13.4} y={5} width={3.6} height={14} rx={1.4} fill={color} />
+  </Svg>
+);
+
+/** Filled triangle — "resume taking orders". Replaces the old ▶ text glyph. */
+export const PlayIcon = ({size = 14, color = colors.textSecondary}: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10-6.4a1 1 0 0 0 0-1.7l-10-6.4A1 1 0 0 0 8 5.6z"
+      fill={color}
+    />
+  </Svg>
+);
+
 export const BackArrowIcon = ({
   size = 22,
   color = colors.textFaint,

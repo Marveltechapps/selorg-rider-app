@@ -138,6 +138,11 @@ export interface OrderListItemDto {
   deliver: string;
   distanceKm?: number;
   distance?: string;
+  /** Rider → pickup hub; absent when the rider has no recent GPS ping. */
+  pickupDistanceKm?: number;
+  pickupDistance?: string;
+  deliverLatitude?: number | null;
+  deliverLongitude?: number | null;
   etaMinutes?: number;
   time?: string;
   items: number;
@@ -147,6 +152,8 @@ export interface OrderListItemDto {
   assignedToMe?: boolean;
   riderStage?: string;
   expiresAt?: string | null;
+  /** ISO timestamp of when the customer placed the order. */
+  placedAt?: string | null;
 }
 
 export interface OrderDetailDto {
@@ -167,6 +174,8 @@ export interface OrderDetailDto {
   deliver: string;
   distanceKm?: number;
   distance?: string;
+  pickupDistanceKm?: number;
+  pickupDistance?: string;
   etaMinutes?: number;
   time?: string;
   priority?: boolean;
@@ -175,6 +184,8 @@ export interface OrderDetailDto {
   assignedToMe?: boolean;
   riderStage?: string;
   expiresAt?: string | null;
+  /** ISO timestamp of when the customer placed the order. */
+  placedAt?: string | null;
   status?: string;
   bagCode?: string;
   itemsList?: Array<{name: string; qty: string}>;

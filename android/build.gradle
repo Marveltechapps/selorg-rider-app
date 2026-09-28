@@ -15,6 +15,10 @@ buildscript {
         classpath("com.android.tools.build:gradle")
         classpath("com.facebook.react:react-native-gradle-plugin")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        // Reads android/app/google-services.json so FCM can resolve the
+        // selorg-15948 project at build time. Without it @react-native-firebase
+        // initialises with no config and push never arrives.
+        classpath("com.google.gms:google-services:4.4.2")
     }
 }
 

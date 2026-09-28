@@ -20,16 +20,42 @@ let lastPoint: GpsPoint | null = null;
 let nextPingMs = getAppConfig().locationPingSeconds * 1000;
 let context: {orderId?: string; batchId?: string} = {};
 let sharingEnabled = true;
+let backgroundEnabled = false;
 
-try {
-  Geolocation.setRNConfiguration({
-    skipPermissionRequests: false,
-    authorizationLevel: 'whenInUse',
-    enableBackgroundLocationUpdates: false,
-    locationProvider: 'auto',
-  });
-} catch {
-  // Native module may be unavailable until a rebuild; never crash app startup.
+function applyGeolocationConfig(background: boolean): void {
+  try {
+    Geolocation.setRNConfiguration({
+      skipPermissionRequests: false,
+      // iOS: 'always' is required for updates while the app is backgrounded.
+      authorizationLevel: background ? 'always' : 'whenInUse',
+      enableBackgroundLocationUpdates: background,
+      locationProvider: 'auto',
+    });
+  } catch {
+    // Native module may be unavailable until a rebuild; never crash app startup.
+  }
+}
+
+applyGeolocationConfig(false);
+
+/**
+ * Switched on when the rider goes on duty, alongside the foreground service.
+ * Without this the OS suspends GPS updates as soon as the app is backgrounded,
+ * so the rider's position freezes at wherever they last had the app open.
+ *
+ * Re-applies the watch so the new configuration takes effect immediately.
+ */
+export function setBackgroundLocationEnabled(enabled: boolean): void {
+  if (backgroundEnabled === enabled) {
+    return;
+  }
+  backgroundEnabled = enabled;
+  applyGeolocationConfig(enabled);
+  if (watchId != null) {
+    // Restart the watch so the updated background config is picked up.
+    stopLocationTracking();
+    void startLocationTracking();
+  }
 }
 
 export function setLocationContext(next: {orderId?: string; batchId?: string}): void {
@@ -61,7 +87,41 @@ export async function requestLocationPermission(): Promise<boolean> {
       buttonNegative: 'Deny',
     },
   );
-  return fine === PermissionsAndroid.RESULTS.GRANTED;
+  if (fine !== PermissionsAndroid.RESULTS.GRANTED) {
+    return false;
+  }
+  if (backgroundEnabled) {
+    await requestBackgroundLocationPermission();
+  }
+  // Background location is a bonus: foreground tracking still works without it.
+  return true;
+}
+
+/**
+ * Android 10+ requires "Allow all the time" as a second, separate prompt, and
+ * only after foreground location is already granted. Android 11+ will not show
+ * a dialog at all — it deep-links to Settings — so a denial here is expected
+ * and must not block tracking.
+ */
+export async function requestBackgroundLocationPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 29) {
+    return true;
+  }
+  try {
+    const granted = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION,
+      {
+        title: 'Allow location all the time',
+        message:
+          'To keep receiving orders while the app is closed or your screen is off, set location access to "Allow all the time".',
+        buttonPositive: 'Allow',
+        buttonNegative: 'Not now',
+      },
+    );
+    return granted === PermissionsAndroid.RESULTS.GRANTED;
+  } catch {
+    return false;
+  }
 }
 
 function toPoint(pos: GeolocationResponse): GpsPoint {

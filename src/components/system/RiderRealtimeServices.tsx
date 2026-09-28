@@ -13,6 +13,18 @@ import {
   getMessagingInstance,
   type RemoteMessage,
 } from '../../services/push/pushService';
+import notifee, {EventType} from '@notifee/react-native';
+import {
+  displayIncomingOrderAlert,
+  dismissIncomingOrderAlert,
+  ORDER_ACTION_ACCEPT,
+  ORDER_ACTION_REJECT,
+} from '../../services/background/orderAlertNotification';
+import {
+  startDutyService,
+  stopDutyService,
+  isDutyServiceActive,
+} from '../../services/background/dutyService';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {getToken} from '../../services/api/client';
 import {navigate} from '../../navigation/navigationRef';
@@ -37,6 +49,7 @@ function normalizePayload(
     deliver: String(raw.deliver ?? raw.deliveryAddress ?? raw.address ?? ''),
     payout: Number(raw.payout ?? raw.earningAmount ?? 0),
     distance: String(raw.distance ?? raw.distanceKm ?? ''),
+    pickupDistance: String(raw.pickupDistance ?? raw.pickupDistanceKm ?? ''),
     time: String(raw.time ?? raw.etaMinutes ?? ''),
     items: Number(raw.items ?? raw.itemCount ?? 0),
     expiresAt: Date.now() + ORDER_TTL_MS,
@@ -75,6 +88,63 @@ export function RiderRealtimeServices() {
     state.activeId,
     state.bulkBatchId,
   ]);
+
+  // ─── Duty foreground service ─────────────────────────────────────────────
+  // Reconciles the service with duty state. goOnline/goOffline start and stop
+  // it directly; this covers the app being relaunched while already online,
+  // losing approval, or logging out without toggling offline first.
+  useEffect(() => {
+    const shouldRun =
+      state.isAuthenticated &&
+      state.accountStatus === 'approved' &&
+      state.isOnline;
+    if (shouldRun && !isDutyServiceActive()) {
+      void startDutyService();
+    } else if (!shouldRun && isDutyServiceActive()) {
+      void stopDutyService();
+    }
+  }, [state.isAuthenticated, state.accountStatus, state.isOnline]);
+
+  // Stop the service when the component unmounts with the rider offline —
+  // an orphaned "You're online" notification is worse than none.
+  useEffect(() => {
+    return () => {
+      if (isDutyServiceActive()) {
+        void stopDutyService();
+      }
+    };
+  }, []);
+
+  // ─── Notifee foreground events (alert actions) ───────────────────────────
+  useEffect(() => {
+    return notifee.onForegroundEvent(({type, detail}) => {
+      const orderId = detail.notification?.data?.orderId;
+      if (type === EventType.ACTION_PRESS) {
+        void dismissIncomingOrderAlert();
+        if (detail.pressAction?.id === ORDER_ACTION_REJECT && orderId) {
+          void orderApi
+            .cancel(String(orderId), 'rider_rejected')
+            .catch(() => {});
+          actions.dismissIncomingOrder();
+        } else if (detail.pressAction?.id === ORDER_ACTION_ACCEPT) {
+          // Accept is confirmed on IncomingOrderScreen so the rider still sees
+          // the payout and addresses before committing.
+          navigate('IncomingOrder');
+        }
+      } else if (type === EventType.PRESS) {
+        void dismissIncomingOrderAlert();
+        navigate('IncomingOrder');
+      }
+    });
+    // `actions` is memoized with [] in RiderContext, so this runs once.
+  }, [actions]);
+
+  // The ongoing alert must not outlive the order it belongs to.
+  useEffect(() => {
+    if (!state.incomingOrder) {
+      void dismissIncomingOrderAlert();
+    }
+  }, [state.incomingOrder]);
 
   // ─── Push token registration ─────────────────────────────────────────────
   // Register for ALL authenticated riders (including pending/docs_required) so
@@ -137,6 +207,20 @@ export function RiderRealtimeServices() {
     }
     actions.showIncomingOrder(payload);
     navigate('IncomingOrder');
+    // The socket can deliver while the app is backgrounded but not yet frozen
+    // (duty foreground service keeps it alive). Navigation alone is invisible
+    // then, so raise the same full-screen alert the FCM path uses.
+    if (AppState.currentState !== 'active') {
+      void displayIncomingOrderAlert({
+        orderId: payload.orderId,
+        orderNum: payload.orderNum,
+        pickup: payload.pickup,
+        deliver: payload.deliver,
+        payout: payload.payout,
+        distance: payload.distance,
+        pickupDistance: payload.pickupDistance,
+      });
+    }
   };
 
   // ─── WebSocket: order:assigned ────────────────────────────────────────────
@@ -160,12 +244,18 @@ export function RiderRealtimeServices() {
       void orderApi
         .listAvailable('all', stateRef.current.epHubId || stateRef.current.obHub)
         .then(orders => {
-          const assigned = orders.find(
+          // Keep whichever order the rider is working on; only adopt another
+          // when they have none. A rider can hold several at once.
+          const held = orders.filter(
             o =>
               o.assignedToMe ||
               o.riderStage === 'accepted' ||
+              o.riderStage === 'at_store' ||
               o.riderStage === 'picked_up',
           );
+          const current = stateRef.current.activeId;
+          const assigned =
+            held.find(o => o.id === current) ?? (current ? null : held[0]);
           if (assigned) {
             actions.patch({
               activeId: assigned.id,
@@ -180,8 +270,23 @@ export function RiderRealtimeServices() {
       DeviceEventEmitter.emit('delivery:chat_message', raw);
     };
 
+    /**
+     * Another rider claimed an order we were offered. Drop the card and the
+     * alert immediately rather than leaving a dead offer on screen until its
+     * timer runs out.
+     */
+    const handleTaken = (raw: unknown) => {
+      const orderId = String((raw as {orderId?: unknown})?.orderId ?? '').trim();
+      if (!orderId) {
+        return;
+      }
+      actions.dismissIncomingOrderById(orderId);
+      void dismissIncomingOrderAlert();
+    };
+
     const unsubs = [
       riderSocketService.on('order:assigned', handleAssigned),
+      riderSocketService.on('order:taken', handleTaken),
       riderSocketService.on('reconnect', handleReconnect),
       riderSocketService.on('chat:message', handleChatMessage),
     ];
@@ -215,6 +320,18 @@ export function RiderRealtimeServices() {
       if (!s.isAuthenticated || s.accountStatus !== 'approved') {
         return;
       }
+      // A reject tapped on the alert while backgrounded is only recorded to
+      // storage there — the API call happens once the app is alive again.
+      void storageService
+        .get(STORAGE_KEYS.rejectedNotificationOrderId)
+        .then(async rejectedId => {
+          if (!rejectedId) {
+            return;
+          }
+          await storageService.remove(STORAGE_KEYS.rejectedNotificationOrderId);
+          await orderApi.cancel(rejectedId, 'rider_rejected').catch(() => {});
+        });
+
       // Read any pending notification stored by the background handler.
       void storageService
         .get(STORAGE_KEYS.pendingNotificationOrderId)
@@ -236,6 +353,7 @@ export function RiderRealtimeServices() {
             deliver: typeof d.delivery === 'string' ? d.delivery : (d.delivery as {address?: string})?.address ?? d.deliver ?? '',
             payout: d.payout ?? 0,
             distance: d.distance ?? '',
+            pickupDistance: d.pickupDistance ?? '',
             time: d.time ?? '',
             items: d.items ?? 0,
           });
@@ -259,6 +377,11 @@ export function RiderRealtimeServices() {
     }
     const unsubscribe = messaging.onMessage(async (message: RemoteMessage) => {
       const data = message.data ?? {};
+      if (data.type === 'order:taken' && data.orderId) {
+        actions.dismissIncomingOrderById(String(data.orderId));
+        void dismissIncomingOrderAlert();
+        return;
+      }
       if (data.type !== 'order:assigned') {
         return;
       }

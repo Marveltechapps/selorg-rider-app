@@ -1,4 +1,4 @@
-import type {RiderState} from './state';
+import type {OrderFlowState, RiderState} from './state';
 import {initialState} from './state';
 import {toggleVehicleType} from '../constants/vehicles';
 import {getAppConfig} from '../config/appConfig';
@@ -34,7 +34,9 @@ export type Action =
   | {type: 'TOGGLE_VEHICLE_MODE'}
   | {type: 'RESUBMIT_DOCS'}
   | {type: 'SHOW_INCOMING_ORDER'; payload: IncomingOrderPayload}
-  | {type: 'DISMISS_INCOMING_ORDER'};
+  | {type: 'DISMISS_INCOMING_ORDER'}
+  | {type: 'DISMISS_INCOMING_ORDER_BY_ID'; orderId: string}
+  | {type: 'SWITCH_ACTIVE_ORDER'; orderId: string};
 
 const clearedFlow = {
   activeId: null as null,
@@ -46,6 +48,75 @@ const clearedFlow = {
   cancelReason: null as null,
   cancelNote: '',
 };
+
+/** A brand-new flow for an order the rider has just accepted. */
+const freshFlow: OrderFlowState = {
+  flowScreen: 'accept',
+  checked: {},
+  photoTaken: false,
+  bagItems: [],
+  cancelStage: null,
+  cancelReason: null,
+  cancelNote: '',
+};
+
+/** Lifts the live top-level flow fields out of state so they can be stored. */
+function snapshotFlow(state: RiderState): OrderFlowState {
+  return {
+    flowScreen: state.flowScreen,
+    checked: state.checked,
+    photoTaken: state.photoTaken,
+    bagItems: state.bagItems,
+    cancelStage: state.cancelStage,
+    cancelReason: state.cancelReason,
+    cancelNote: state.cancelNote,
+  };
+}
+
+/**
+ * Parks the active order's progress in `flowByOrder` so it survives a switch.
+ * No-op when there is no active order.
+ */
+function parkActiveFlow(state: RiderState): Record<string, OrderFlowState> {
+  if (!state.activeId) {
+    return state.flowByOrder;
+  }
+  return {...state.flowByOrder, [state.activeId]: snapshotFlow(state)};
+}
+
+/**
+ * Finishes or cancels the active order: forgets its saved flow and, if the
+ * rider still holds other accepted orders, moves them onto the next one rather
+ * than dropping them to an empty screen.
+ */
+function closeActiveOrder(state: RiderState): RiderState {
+  const rest = {...state.flowByOrder};
+  if (state.activeId) {
+    delete rest[state.activeId];
+  }
+  const nextId = Object.keys(rest)[0];
+  if (!nextId) {
+    return {...state, ...clearedFlow, flowByOrder: {}};
+  }
+  return {
+    ...state,
+    flowByOrder: rest,
+    activeId: nextId,
+    ...rest[nextId],
+  };
+}
+
+/** Makes `orderId` the working order, restoring its saved progress. */
+function activateOrder(state: RiderState, orderId: string, flow?: OrderFlowState): RiderState {
+  const parked = parkActiveFlow(state);
+  const next = flow ?? parked[orderId] ?? freshFlow;
+  return {
+    ...state,
+    flowByOrder: {...parked, [orderId]: next},
+    activeId: orderId,
+    ...next,
+  };
+}
 
 export function reducer(state: RiderState, action: Action): RiderState {
   switch (action.type) {
@@ -62,18 +133,15 @@ export function reducer(state: RiderState, action: Action): RiderState {
       };
     }
 
+    // Accepting a second order must not discard the first one's progress.
     case 'ACCEPT_ORDER':
-      return {
-        ...state,
-        activeId: action.orderId,
-        flowScreen: 'accept',
-        checked: {},
-        photoTaken: false,
-        bagItems: [],
-        cancelStage: null,
-        cancelReason: null,
-        cancelNote: '',
-      };
+      return activateOrder(state, action.orderId, freshFlow);
+
+    case 'SWITCH_ACTIVE_ORDER':
+      if (state.activeId === action.orderId) {
+        return state;
+      }
+      return activateOrder(state, action.orderId);
 
     case 'TOGGLE_ITEM':
       return {
@@ -161,10 +229,10 @@ export function reducer(state: RiderState, action: Action): RiderState {
     }
 
     case 'FINISH_CANCEL':
-      return {...state, ...clearedFlow};
+      return closeActiveOrder(state);
 
     case 'FINISH_FLOW':
-      return {...state, ...clearedFlow};
+      return closeActiveOrder(state);
 
     case 'LOGOUT':
       return {
@@ -337,6 +405,29 @@ export function reducer(state: RiderState, action: Action): RiderState {
         incomingOrder: next ?? null,
         incomingOrderQueue: rest,
       };
+    }
+
+    /**
+     * Removes one specific offer, leaving the rest of the stack untouched.
+     * The offers screen shows every pending order at once, so accepting or
+     * rejecting a card must not disturb the others — unlike
+     * DISMISS_INCOMING_ORDER, which advances a one-at-a-time queue.
+     */
+    case 'DISMISS_INCOMING_ORDER_BY_ID': {
+      const {orderId} = action;
+      if (state.incomingOrder?.orderId === orderId) {
+        const [next, ...rest] = state.incomingOrderQueue;
+        return {
+          ...state,
+          incomingOrder: next ?? null,
+          incomingOrderQueue: rest,
+        };
+      }
+      const queue = state.incomingOrderQueue.filter(o => o.orderId !== orderId);
+      if (queue.length === state.incomingOrderQueue.length) {
+        return state;
+      }
+      return {...state, incomingOrderQueue: queue};
     }
 
     default:

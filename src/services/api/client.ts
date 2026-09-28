@@ -337,8 +337,16 @@ export async function request<T>(
       return request<T>(path, {...init, skipRefresh: true});
     }
     if (!skipUnauthorized) {
-      void clearToken();
-      _onUnauthorized?.();
+      // The handler owns credential clearing. This used to call `clearToken()`
+      // itself first, which erased the persisted token even when the app
+      // deliberately suppressed the logout (e.g. a 401 racing cold-start
+      // restore). The session then looked alive until the next launch, which
+      // found no token and dropped the rider on the login screen.
+      if (_onUnauthorized) {
+        _onUnauthorized();
+      } else {
+        void clearToken();
+      }
     }
     return {
       ok: false,

@@ -9,7 +9,7 @@ import {EmptyState} from '../../components/feedback/EmptyState';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {
-  activeOrder,
+  acceptedOrders,
   availableOrders,
   deliveryMode,
   FLOW_LABELS,
@@ -58,7 +58,7 @@ export function OrdersScreen() {
   const bulk = selectBulk(state);
   const isBulk = deliveryMode(state) === 'bulk';
   const avail = availableOrders(state);
-  const a = activeOrder(state);
+  const mine = acceptedOrders(state);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -107,13 +107,19 @@ export function OrdersScreen() {
       }
       const orders = await orderApi.listAvailable('all', hubId);
       const prev = stateRef.current;
+      // A rider can hold several orders. Keep whichever one they are working on
+      // if it is still theirs; only fall back to another when it is gone.
+      // Using `.find()` unconditionally used to re-point `activeId` at the
+      // first accepted order on every refresh, hiding all the others.
+      const held = orders.filter(
+        o =>
+          o.assignedToMe ||
+          o.riderStage === 'accepted' ||
+          o.riderStage === 'at_store' ||
+          o.riderStage === 'picked_up',
+      );
       const restored =
-        orders.find(
-          o =>
-            o.assignedToMe ||
-            o.riderStage === 'accepted' ||
-            o.riderStage === 'picked_up',
-        ) ?? null;
+        held.find(o => o.id === prev.activeId) ?? held[0] ?? null;
       const restore: {
         activeId?: string | null;
         flowScreen?: FlowScreen;
@@ -284,23 +290,54 @@ export function OrdersScreen() {
         </>
       ) : (
         <>
-          {!!state.activeId && a && (
+          {mine.length > 0 && (
             <View style={styles.section}>
               <View style={styles.sectionHead}>
-                <AppText style={styles.sectionTitle}>Active Order</AppText>
+                <AppText style={styles.sectionTitle}>
+                  {mine.length > 1 ? 'Your Orders' : 'Active Order'}
+                </AppText>
                 <View style={styles.countBadge}>
-                  <AppText style={styles.countBadgeText}>1</AppText>
+                  <AppText style={styles.countBadgeText}>{mine.length}</AppText>
                 </View>
               </View>
-              <ActiveOrderCard
-                statusLabel={
-                  FLOW_LABELS[state.flowScreen || ''] || 'In progress'
-                }
-                num={a.num}
-                deliver={a.deliver}
-                meta={`${a.distance} · ${a.items} items · ₹${a.payout}`}
-                onPress={resume}
-              />
+              {mine.length > 1 && (
+                <AppText style={styles.multiHint}>
+                  Tap an order to switch to it — your progress on each is kept.
+                </AppText>
+              )}
+              <View style={styles.list}>
+                {mine.map(o => {
+                  const isActive = o.id === state.activeId;
+                  return (
+                    <ActiveOrderCard
+                      key={o.id}
+                      isActive={isActive}
+                      ctaLabel={
+                        isActive ? undefined : 'Switch to this order →'
+                      }
+                      statusLabel={
+                        isActive
+                          ? FLOW_LABELS[state.flowScreen || ''] || 'In progress'
+                          : FLOW_LABELS[
+                              state.flowByOrder[o.id]?.flowScreen || ''
+                            ] || 'Waiting'
+                      }
+                      num={o.num}
+                      deliver={o.deliver}
+                      meta={`${o.distance} · ${o.items} items · ₹${o.payout}`}
+                      onPress={() => {
+                        if (isActive) {
+                          resume();
+                        } else {
+                          // Park the current order and pick this one up where
+                          // the rider last left it.
+                          actions.switchActiveOrder(o.id);
+                        }
+                      }}
+                    />
+                  );
+                })}
+              </View>
             </View>
           )}
 
@@ -404,5 +441,10 @@ const styles = StyleSheet.create({
   },
   countBadgeText: {color: colors.primary, fontWeight: '700', fontSize: 11},
   loadingWrap: {paddingVertical: 32, alignItems: 'center'},
+  multiHint: {
+    fontSize: 12,
+    color: colors.textMuted,
+    marginBottom: 10,
+  },
   list: {gap: 12},
 });

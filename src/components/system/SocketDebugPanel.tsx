@@ -158,7 +158,9 @@ export function SocketDebugPanel() {
 const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
-    bottom: 130,
+    // Clears a two-button footer (e.g. Travel's "I've Arrived" + "Open in
+    // Maps"), which these used to sit on top of and block.
+    bottom: 260,
     right: 16,
     width: 44,
     height: 44,

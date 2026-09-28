@@ -1,7 +1,20 @@
-import React, {useEffect, useRef, useState} from 'react';
+/**
+ * Incoming order offers.
+ *
+ * Shows every pending offer at once as a stack of cards — payout, the two legs
+ * (rider → pickup hub, hub → customer) and per-card Accept / ✕ — rather than
+ * one order at a time. Riders compare offers before committing, and a second
+ * order arriving must not replace the one being read.
+ *
+ * Each card expires on its own `expiresAt`; the list closes when the last one
+ * is gone. Opened by the socket, by the FCM full-screen alert, and on cold
+ * start from a stored pending orderId.
+ */
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   View,
@@ -10,196 +23,210 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
-import {PickupDropTimeline} from '../../components/cards/PickupDropTimeline';
 import {useRider} from '../../store/RiderContext';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {orderApi} from '../../services/api/orderApi';
 import {orderAlertSound} from '../../services/audio/orderAlertSound';
 import {colors} from '../../theme';
+import type {IncomingOrderPayload} from '../../types';
 
-const ORDER_TIMEOUT_SEC = 30;
+const REJECT_REASONS = [
+  {id: 'too_far', label: 'Too far away'},
+  {id: 'busy', label: 'Already on another order'},
+  {id: 'vehicle', label: 'Vehicle issue'},
+  {id: 'other', label: 'Other'},
+];
+
+/**
+ * The push carries `time` as a bare minute count (e.g. "35"), while the API
+ * sends it pre-formatted ("35 min"). Render a unit either way rather than a
+ * naked number.
+ */
+function formatEta(time: string): string {
+  const trimmed = String(time).trim();
+  return /^\d+$/.test(trimmed) ? `${trimmed} min` : trimmed;
+}
+
+/** Seconds left on an offer, floored at 0. */
+function secondsLeft(expiresAt: number, now: number): number {
+  return Math.max(0, Math.ceil((expiresAt - now) / 1000));
+}
 
 export function IncomingOrderScreen() {
   const insets = useSafeAreaInsets();
   const nav = useAppNavigation();
   const {state, actions} = useRider();
-  const order = state.incomingOrder;
 
-  const [timeLeft, setTimeLeft] = useState(ORDER_TIMEOUT_SEC);
-  const [accepting, setAccepting] = useState(false);
-  const [apiError, setApiError] = useState('');
-  const [expired, setExpired] = useState(false);
-  const [rejectOpen, setRejectOpen] = useState(false);
+  // The head order plus the queue behind it — one flat list of live offers.
+  const offers = useMemo<IncomingOrderPayload[]>(
+    () =>
+      state.incomingOrder
+        ? [state.incomingOrder, ...state.incomingOrderQueue]
+        : state.incomingOrderQueue,
+    [state.incomingOrder, state.incomingOrderQueue],
+  );
+
+  const [now, setNow] = useState(() => Date.now());
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorById, setErrorById] = useState<Record<string, string>>({});
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string | null>(null);
+  /** Brief message after an offer disappears from under the rider. */
+  const [toast, setToast] = useState('');
 
-  const orderIdRef = useRef(order?.orderId ?? '');
-  // Prevents the auto-goBack effect from firing when we intentionally navigate away (e.g., Accept).
+  // Suppresses the auto-close effect while navigating to the accepted order.
   const navigatingAwayRef = useRef(false);
 
-  // Reset everything when a new order is queued (after current one is dismissed).
   useEffect(() => {
-    if (!order) {
+    if (!toast) {
       return;
     }
-    if (order.orderId !== orderIdRef.current) {
-      orderIdRef.current = order.orderId;
-      setTimeLeft(ORDER_TIMEOUT_SEC);
-      setAccepting(false);
-      setApiError('');
-      setExpired(false);
-    }
-  }, [order?.orderId]);
+    const t = setTimeout(() => setToast(''), 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  // Start sound when order appears; stop when it changes or unmounts.
+  // One ticker drives every card's countdown.
   useEffect(() => {
-    if (!order) {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Alert rings while any offer is live.
+  const hasOffers = offers.length > 0;
+  useEffect(() => {
+    if (!hasOffers) {
+      orderAlertSound.stop();
       return;
     }
     orderAlertSound.start();
     return () => orderAlertSound.stop();
-  }, [order?.orderId]);
+  }, [hasOffers]);
 
-  // When incomingOrder becomes null and queue is exhausted, go back.
-  // Suppressed when we are intentionally navigating away (e.g., to AcceptScreen).
+  // Drop offers whose timer has run out.
   useEffect(() => {
-    if (
-      !order &&
-      state.incomingOrderQueue.length === 0 &&
-      !navigatingAwayRef.current &&
-      nav.canGoBack()
-    ) {
+    for (const offer of offers) {
+      if (secondsLeft(offer.expiresAt, now) === 0) {
+        actions.dismissIncomingOrderById(offer.orderId);
+      }
+    }
+  }, [now, offers, actions]);
+
+  // Close once the last offer is gone.
+  useEffect(() => {
+    if (offers.length === 0 && !navigatingAwayRef.current && nav.canGoBack()) {
       nav.goBack();
     }
-  }, [order, state.incomingOrderQueue.length]);
+  }, [offers.length, nav]);
 
-  // Countdown timer.
-  useEffect(() => {
-    if (!order || expired) {
-      return;
-    }
-    if (timeLeft <= 0) {
-      setExpired(true);
-      orderAlertSound.stop();
-      actions.dismissIncomingOrder();
-      return;
-    }
-    const t = setTimeout(() => setTimeLeft(s => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [timeLeft, order, expired]);
+  const setError = useCallback((orderId: string, message: string) => {
+    setErrorById(prev => ({...prev, [orderId]: message}));
+  }, []);
 
-  if (!order) {
-    return null;
-  }
-
-  const handleAccept = async () => {
-    if (accepting) {
-      return;
-    }
-    setAccepting(true);
-    setApiError('');
-    orderAlertSound.stop();
-    try {
-      const result = await orderApi.accept(order.orderId);
-      if (!result.ok) {
-        const msg =
-          result.appCode === 'ORDER_ALREADY_ASSIGNED'
-            ? 'Another rider accepted this order.'
-            : result.error || 'Could not accept order';
-        setApiError(msg);
-        setAccepting(false);
-        orderAlertSound.start();
+  const handleAccept = useCallback(
+    async (offer: IncomingOrderPayload) => {
+      if (busyId) {
         return;
       }
-      // Set flag so the auto-goBack effect doesn't race with navigate('Accept').
-      navigatingAwayRef.current = true;
-      actions.acceptOrder(order.orderId);
-      actions.dismissIncomingOrder();
-      nav.navigate('Accept');
-    } catch {
-      setApiError('Network error. Please try again.');
-      setAccepting(false);
-      orderAlertSound.start();
-    }
-  };
+      setBusyId(offer.orderId);
+      setErrorById(prev => ({...prev, [offer.orderId]: ''}));
+      orderAlertSound.stop();
+      try {
+        const result = await orderApi.accept(offer.orderId);
+        if (!result.ok) {
+          setBusyId(null);
+          // Lost the race: the order is gone for good, so drop the card instead
+          // of leaving a dead offer the rider can tap again.
+          if (
+            result.appCode === 'ORDER_ALREADY_ASSIGNED' ||
+            result.appCode === 'ORDER_CANCELLED'
+          ) {
+            setToast(
+              result.appCode === 'ORDER_CANCELLED'
+                ? 'That order was cancelled.'
+                : 'Another rider accepted that order.',
+            );
+            actions.dismissIncomingOrderById(offer.orderId);
+            return;
+          }
+          setError(offer.orderId, result.error || 'Could not accept order');
+          orderAlertSound.start();
+          return;
+        }
+        navigatingAwayRef.current = true;
+        actions.acceptOrder(offer.orderId);
+        actions.dismissIncomingOrderById(offer.orderId);
+        nav.navigate('Accept');
+      } catch {
+        setError(offer.orderId, 'Network error. Please try again.');
+        setBusyId(null);
+        orderAlertSound.start();
+      }
+    },
+    [busyId, actions, nav, setError],
+  );
 
-  const REJECT_REASONS = [
-    {id: 'too_far', label: 'Too far away'},
-    {id: 'busy', label: 'Already on another order'},
-    {id: 'vehicle', label: 'Vehicle issue'},
-    {id: 'other', label: 'Other'},
-  ];
-
-  const handleRejectConfirm = async () => {
-    orderAlertSound.stop();
-    setRejectOpen(false);
-    try {
-      await orderApi.cancel(order.orderId, rejectReason || 'rider_rejected');
-    } catch {
-      // best-effort
+  const handleRejectConfirm = useCallback(async () => {
+    const orderId = rejectingId;
+    if (!orderId) {
+      return;
     }
+    setRejectingId(null);
+    const reason = rejectReason || 'rider_rejected';
     setRejectReason(null);
-    actions.dismissIncomingOrder();
-  };
+    try {
+      await orderApi.cancel(orderId, reason);
+    } catch {
+      // Best-effort: the offer is dropped locally either way.
+    }
+    actions.dismissIncomingOrderById(orderId);
+  }, [rejectingId, rejectReason, actions]);
 
-  const pct = ((ORDER_TIMEOUT_SEC - timeLeft) / ORDER_TIMEOUT_SEC) * 100;
-  const urgentColor =
-    timeLeft <= 10 ? colors.danger : timeLeft <= 20 ? '#F59E0B' : colors.primary;
+  if (offers.length === 0) {
+    return <View style={styles.root} />;
+  }
 
   return (
-    <View style={[styles.root, {paddingTop: insets.top + 16}]}>
-      <StatusBar barStyle="light-content" backgroundColor="#111827" />
+    <View style={[styles.root, {paddingTop: insets.top}]}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.card} />
 
-      {/* Timer ring */}
-      <View style={styles.timerRow}>
-        <View style={styles.timerRing}>
-          <View
-            style={[
-              styles.timerArc,
-              {
-                borderColor: urgentColor,
-                opacity: pct / 100,
-              },
-            ]}
-          />
-          <AppText style={[styles.timerText, {color: urgentColor}]}>
-            {timeLeft}s
-          </AppText>
-        </View>
-        <View style={styles.timerLabels}>
-          <AppText style={styles.kicker}>NEW ORDER</AppText>
-          <AppText style={styles.orderNum}>{order.orderNum}</AppText>
-          <AppText style={styles.payoutText}>₹{order.payout} payout</AppText>
+      <View style={styles.header}>
+        <AppText style={styles.headerTitle}>
+          {offers.length} Order{offers.length > 1 ? 's' : ''}
+        </AppText>
+        <View style={styles.onPill}>
+          <AppText style={styles.onPillText}>ON</AppText>
+          <View style={styles.onPillDot} />
         </View>
       </View>
 
-      {/* Route card */}
-      <View style={styles.card}>
-        <PickupDropTimeline
-          pickup={order.pickup}
-          pickupSub=""
-          deliver={order.deliver}
-          minConnector={28}
-        />
-        <View style={styles.metaRow}>
-          <MetaChip value={order.distance} label="Distance" />
-          <MetaChip value={order.time} label="Est. time" />
-          <MetaChip value={String(order.items)} label="Items" />
-          {order.paymentMode === 'cod' && (
-            <View style={styles.codBadge}>
-              <AppText style={styles.codBadgeText}>COD</AppText>
-            </View>
-          )}
-        </View>
-      </View>
-
-      {!!apiError && (
-        <View style={styles.errorBanner}>
-          <AppText style={styles.errorText}>{apiError}</AppText>
+      {!!toast && (
+        <View style={styles.toast}>
+          <AppText style={styles.toastText}>{toast}</AppText>
         </View>
       )}
 
-      {/* Reject reason picker */}
-      {rejectOpen && (
+      <ScrollView
+        contentContainerStyle={[
+          styles.list,
+          {paddingBottom: insets.bottom + 24},
+        ]}
+        showsVerticalScrollIndicator={false}>
+        {offers.map((offer, index) => (
+          <OfferCard
+            key={offer.orderId}
+            offer={offer}
+            highlighted={index === 0}
+            secondsLeft={secondsLeft(offer.expiresAt, now)}
+            busy={busyId === offer.orderId}
+            disabled={!!busyId && busyId !== offer.orderId}
+            error={errorById[offer.orderId] || ''}
+            onAccept={() => void handleAccept(offer)}
+            onReject={() => setRejectingId(offer.orderId)}
+          />
+        ))}
+      </ScrollView>
+
+      {!!rejectingId && (
         <View style={styles.rejectSheet}>
           <AppText style={styles.rejectTitle}>Why are you rejecting?</AppText>
           <View style={styles.rejectOptions}>
@@ -224,7 +251,10 @@ export function IncomingOrderScreen() {
           <View style={styles.rejectActions}>
             <OutlineButton
               label="Back"
-              onPress={() => setRejectOpen(false)}
+              onPress={() => {
+                setRejectingId(null);
+                setRejectReason(null);
+              }}
               style={styles.rejectHalf}
             />
             <PrimaryButton
@@ -235,44 +265,121 @@ export function IncomingOrderScreen() {
           </View>
         </View>
       )}
-
-      {/* Actions */}
-      {!rejectOpen && (
-        <View style={styles.actions}>
-          {accepting ? (
-            <ActivityIndicator color={colors.primary} size="large" />
-          ) : (
-            <>
-              <PrimaryButton
-                label="Accept Order"
-                onPress={() => void handleAccept()}
-                style={styles.acceptBtn}
-              />
-              <OutlineButton
-                label="Reject"
-                onPress={() => setRejectOpen(true)}
-                style={styles.rejectBtn}
-              />
-            </>
-          )}
-        </View>
-      )}
-
-      {state.incomingOrderQueue.length > 0 && (
-        <AppText style={styles.queueHint}>
-          +{state.incomingOrderQueue.length} more order
-          {state.incomingOrderQueue.length > 1 ? 's' : ''} waiting
-        </AppText>
-      )}
     </View>
   );
 }
 
-function MetaChip({value, label}: {value: string; label: string}) {
+function OfferCard({
+  offer,
+  highlighted,
+  secondsLeft: timeLeft,
+  busy,
+  disabled,
+  error,
+  onAccept,
+  onReject,
+}: {
+  offer: IncomingOrderPayload;
+  highlighted: boolean;
+  secondsLeft: number;
+  busy: boolean;
+  disabled: boolean;
+  error: string;
+  onAccept: () => void;
+  onReject: () => void;
+}) {
+  const urgent = timeLeft <= 10;
+
   return (
-    <View style={styles.metaChip}>
-      <AppText style={styles.metaValue}>{value || '—'}</AppText>
-      <AppText style={styles.metaLabel}>{label}</AppText>
+    <View style={[styles.card, highlighted && styles.cardHighlighted]}>
+      <View style={styles.cardTopRow}>
+        <AppText style={styles.payout}>₹{offer.payout}</AppText>
+        <View style={[styles.timerChip, urgent && styles.timerChipUrgent]}>
+          <AppText
+            style={[styles.timerText, urgent && styles.timerTextUrgent]}>
+            {timeLeft}s
+          </AppText>
+        </View>
+      </View>
+
+      <View style={styles.legs}>
+        <View style={styles.gutter}>
+          <View style={styles.dotPickup} />
+          <View style={styles.legLine} />
+          <View style={styles.arrowHead} />
+        </View>
+
+        <View style={styles.legBodies}>
+          <View style={styles.leg}>
+            {/* Blank when the rider has no recent GPS fix — never a fake 0 km. */}
+            {!!offer.pickupDistance && (
+              <AppText style={styles.legDistance}>
+                {offer.pickupDistance}
+              </AppText>
+            )}
+            <AppText style={styles.legAddress} numberOfLines={2}>
+              {offer.pickup || 'Pickup hub'}
+            </AppText>
+          </View>
+
+          <View style={[styles.leg, styles.legDrop]}>
+            {!!offer.distance && (
+              <AppText style={styles.legDistance}>{offer.distance}</AppText>
+            )}
+            <AppText style={styles.legAddress} numberOfLines={3}>
+              {offer.deliver || 'Delivery address'}
+            </AppText>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.metaRow}>
+        {!!offer.time && <MetaPill text={formatEta(offer.time)} />}
+        {offer.items > 0 && (
+          <MetaPill text={`${offer.items} item${offer.items > 1 ? 's' : ''}`} />
+        )}
+        {offer.paymentMode === 'cod' && <MetaPill text="COD" tone="warn" />}
+      </View>
+
+      {!!error && (
+        <View style={styles.errorBanner}>
+          <AppText style={styles.errorText}>{error}</AppText>
+        </View>
+      )}
+
+      <View style={styles.cardActions}>
+        {busy ? (
+          <ActivityIndicator color={colors.primary} style={styles.cardBusy} />
+        ) : (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Reject order"
+              onPress={onReject}
+              disabled={disabled}
+              style={[styles.rejectCircle, disabled && styles.actionDisabled]}>
+              <AppText style={styles.rejectCircleText}>✕</AppText>
+            </Pressable>
+            <PrimaryButton
+              label="Accept"
+              onPress={onAccept}
+              disabled={disabled}
+              style={styles.acceptBtn}
+            />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function MetaPill({text, tone}: {text: string; tone?: 'warn'}) {
+  return (
+    <View style={[styles.metaPill, tone === 'warn' && styles.metaPillWarn]}>
+      <AppText
+        style={[styles.metaPillText, tone === 'warn' && styles.metaPillTextWarn]}>
+        {text}
+      </AppText>
     </View>
   );
 }
@@ -280,130 +387,267 @@ function MetaChip({value, label}: {value: string; label: string}) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#111827',
-    paddingHorizontal: 20,
-    paddingBottom: 28,
+    backgroundColor: colors.screen,
   },
-  timerRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 20,
-    marginBottom: 24,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  timerRing: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 4,
-    borderColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timerArc: {
-    position: 'absolute',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 4,
-  },
-  timerText: {
-    fontWeight: '900',
-    fontSize: 20,
-  },
-  timerLabels: {flex: 1},
-  kicker: {
+  headerTitle: {
+    fontSize: 18,
     fontWeight: '700',
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.55)',
-    letterSpacing: 1.2,
+    color: colors.ink,
   },
-  orderNum: {
-    fontWeight: '800',
-    fontSize: 22,
-    color: '#FFFFFF',
-    marginTop: 2,
+  onPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  payoutText: {
-    fontWeight: '600',
-    fontSize: 14,
-    color: colors.primary,
-    marginTop: 2,
+  onPillText: {
+    color: colors.white,
+    fontWeight: '700',
+    fontSize: 13,
+    letterSpacing: 0.4,
+  },
+  onPillDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.white,
+  },
+  toast: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    backgroundColor: colors.fieldBg2,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  toastText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  list: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    gap: 16,
   },
   card: {
-    backgroundColor: '#1F2937',
-    borderRadius: 16,
+    backgroundColor: colors.card,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    padding: 16,
-    marginBottom: 16,
+    borderColor: colors.border,
+    padding: 18,
+  },
+  cardHighlighted: {
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  payout: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  timerChip: {
+    backgroundColor: colors.primaryTint,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  timerChipUrgent: {
+    backgroundColor: colors.dangerBg,
+  },
+  timerText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  timerTextUrgent: {
+    color: colors.danger,
+  },
+  legs: {
+    flexDirection: 'row',
+    marginTop: 16,
+    gap: 12,
+  },
+  gutter: {
+    alignItems: 'center',
+    paddingTop: 6,
+  },
+  dotPickup: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.ink,
+  },
+  legLine: {
+    width: 2,
+    flex: 1,
+    minHeight: 40,
+    backgroundColor: colors.borderStrong,
+    marginVertical: 4,
+  },
+  arrowHead: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: colors.ink,
+  },
+  legBodies: {
+    flex: 1,
+  },
+  leg: {
+    flex: 1,
+  },
+  legDrop: {
+    marginTop: 18,
+  },
+  legDistance: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.ink,
+    marginBottom: 2,
+  },
+  legAddress: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
   },
   metaRow: {
     flexDirection: 'row',
-    gap: 12,
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
   },
-  metaChip: {flex: 1, alignItems: 'center'},
-  metaValue: {fontWeight: '800', fontSize: 15, color: '#FFFFFF'},
-  metaLabel: {fontWeight: '400', fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 2},
+  metaPill: {
+    backgroundColor: colors.fieldBg2,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  metaPillWarn: {
+    backgroundColor: colors.warnBg,
+  },
+  metaPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  metaPillTextWarn: {
+    color: colors.warn,
+  },
   errorBanner: {
-    backgroundColor: 'rgba(239,68,68,0.15)',
+    marginTop: 12,
+    backgroundColor: colors.dangerBg,
     borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginBottom: 12,
-  },
-  errorText: {fontWeight: '600', fontSize: 13, color: '#FCA5A5'},
-  codBadge: {
-    alignSelf: 'center',
-    backgroundColor: '#FEF3C7',
-    borderRadius: 6,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  codBadgeText: {fontWeight: '800', fontSize: 11, color: '#92400E'},
-  rejectSheet: {
-    backgroundColor: '#1F2937',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    padding: 16,
-    marginBottom: 12,
-  },
-  rejectTitle: {fontWeight: '700', fontSize: 14, color: '#FFFFFF', marginBottom: 12},
-  rejectOptions: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  rejectChip: {
+    paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: 13,
+  },
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 18,
+  },
+  cardBusy: {
+    flex: 1,
+    height: 52,
+  },
+  rejectCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rejectCircleText: {
+    fontSize: 20,
+    color: colors.textMuted,
+    lineHeight: 24,
+  },
+  actionDisabled: {
+    opacity: 0.4,
+  },
+  acceptBtn: {
+    flex: 1,
+    height: 52,
+    borderRadius: 26,
+  },
+  rejectSheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.card,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    paddingBottom: 32,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  rejectTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 14,
+  },
+  rejectOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  rejectChip: {
     paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: colors.inputBorder,
+    backgroundColor: colors.fieldBg,
   },
   rejectChipSelected: {
-    borderColor: colors.danger,
-    backgroundColor: 'rgba(239,68,68,0.15)',
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryTint,
   },
-  rejectChipText: {fontWeight: '600', fontSize: 13, color: 'rgba(255,255,255,0.7)'},
-  rejectChipTextSelected: {color: '#FCA5A5'},
-  rejectActions: {flexDirection: 'row', gap: 10, marginTop: 14},
-  rejectHalf: {flex: 1, width: undefined},
-  actions: {
-    flex: 1,
-    justifyContent: 'flex-end',
+  rejectChipText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  rejectChipTextSelected: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  rejectActions: {
+    flexDirection: 'row',
     gap: 12,
+    marginTop: 18,
   },
-  acceptBtn: {},
-  rejectBtn: {},
-  queueHint: {
-    textAlign: 'center',
-    fontWeight: '600',
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
-    marginTop: 12,
+  rejectHalf: {
+    flex: 1,
   },
 });

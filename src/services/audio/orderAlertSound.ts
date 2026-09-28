@@ -2,12 +2,19 @@
  * Looping order-alert sound.
  *
  * Requires react-native-sound + a bundled audio file:
- *   Android → android/app/src/main/res/raw/order_alert.mp3
- *   iOS     → add order_alert.mp3 to Xcode project (Copy Bundle Resources)
+ *   Android → android/app/src/main/res/raw/order_alert.wav
+ *   iOS     → add order_alert.wav to Xcode project (Copy Bundle Resources)
+ *
+ * Android resolves this through `Resources.getIdentifier(name, "raw", pkg)`,
+ * which rejects a name containing a dot — so the extension must be stripped
+ * there. iOS looks the file up in the bundle and needs the full filename.
  *
  * If the library is not linked the service is silently no-op so the rest of the
  * incoming-order flow still works.
  */
+import {Platform} from 'react-native';
+
+const ALERT_FILENAME = Platform.OS === 'android' ? 'order_alert' : 'order_alert.wav';
 
 type SoundClass = {
   new (
@@ -55,7 +62,7 @@ class OrderAlertSound {
     }
     this.active = true;
     this.instance = new SoundLib(
-      'order_alert.mp3',
+      ALERT_FILENAME,
       SoundLib.MAIN_BUNDLE,
       (err: unknown) => {
         if (err || !this.instance) {

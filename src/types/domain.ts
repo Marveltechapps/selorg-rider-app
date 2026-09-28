@@ -50,6 +50,8 @@ export interface Order {
   bay: string;
   deliver: string;
   distance: string;
+  /** Rider → pickup hub, e.g. "0.4 km". Empty when GPS is stale or absent. */
+  pickupDistance: string;
   time: string;
   items: number;
   priority: boolean;
@@ -68,6 +70,8 @@ export interface Order {
   codAmount?: number | null;
   deliveryNote?: string;
   tip?: number | null;
+  /** ISO timestamp of when the customer placed the order. */
+  placedAt?: string | null;
 }
 
 export interface OrderItem {
@@ -198,6 +202,7 @@ export interface IncomingOrderPayload {
   deliver: string;
   payout: number;
   distance: string;
+  pickupDistance?: string;
   time: string;
   items: number;
   expiresAt: number;

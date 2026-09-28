@@ -19,6 +19,17 @@ import type {
   VehicleType,
 } from '../types';
 
+/** The slice of state that belongs to one order's delivery flow. */
+export interface OrderFlowState {
+  flowScreen: FlowScreen;
+  checked: Record<number, boolean>;
+  photoTaken: boolean;
+  bagItems: OrderItem[];
+  cancelStage: null | 'form' | 'done';
+  cancelReason: CancelReasonId | null;
+  cancelNote: string;
+}
+
 export interface RiderState {
   sessionReady: boolean;
   isAuthenticated: boolean;
@@ -41,7 +52,19 @@ export interface RiderState {
   booked: Record<string, boolean>;
   shifts: ShiftSlot[];
 
+  /**
+   * The order the rider is currently working. A rider may hold several accepted
+   * orders at once (see `flowByOrder`); this is the one whose flow is mirrored
+   * into the top-level fields below.
+   */
   activeId: string | null;
+  /**
+   * Saved delivery-flow progress per accepted order, so switching between them
+   * does not lose which items were checked or which step they were on. The
+   * active order's entry is mirrored into the top-level fields so every screen
+   * can keep reading `state.flowScreen` / `state.checked` unchanged.
+   */
+  flowByOrder: Record<string, OrderFlowState>;
   flowScreen: FlowScreen;
   checked: Record<number, boolean>;
   photoTaken: boolean;
@@ -151,6 +174,7 @@ export const initialState: RiderState = {
   shifts: [],
 
   activeId: null,
+  flowByOrder: {},
   flowScreen: null,
   checked: {},
   photoTaken: false,

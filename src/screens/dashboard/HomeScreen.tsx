@@ -1,5 +1,10 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Animated, Modal, Pressable, StyleSheet, View} from 'react-native';
+import {Alert, Animated, Modal, Pressable, StyleSheet, View} from 'react-native';
+import {
+  checkBatteryOptimization,
+  openBatteryOptimizationSettings,
+} from '../../services/background/dutyService';
+import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {
@@ -12,6 +17,8 @@ import {
   VanIcon,
   BellIcon,
   WarningIcon,
+  PauseIcon,
+  PlayIcon,
 } from '../../components/common/Icons';
 import {Banner} from '../../components/feedback/Banner';
 import {StatCard} from '../../components/cards/StatCard';
@@ -119,8 +126,19 @@ export function HomeScreen() {
   const [incentive, setIncentive] = useState<IncentiveTodayDto | null>(null);
   const [homeError, setHomeError] = useState('');
   const [homeLoading, setHomeLoading] = useState(true);
+  /** True while the rider is online but the OS may freeze the app in the background. */
+  const [batteryRestricted, setBatteryRestricted] = useState(false);
+
+  // Timestamp of the rider's last manual toggle. `state.isOnline` lives only in
+  // memory, so a reload silently reset it to false while the backend still had
+  // the rider online — Home then used the server's order count and Orders used
+  // the stale local flag, which is why Home showed "2 new orders" and the Orders
+  // tab showed "0 available" plus a bogus "You are offline" banner. We re-sync
+  // from the dashboard payload, ignoring it if the rider toggled mid-flight.
+  const lastToggleAtRef = useRef(0);
 
   const loadHome = useCallback(async () => {
+    const startedAt = Date.now();
     setHomeLoading(true);
     setHomeError('');
     try {
@@ -159,6 +177,16 @@ export function HomeScreen() {
         setIncentive(incentiveRes.data);
       }
       const patch: Partial<typeof state> = {shifts};
+      if (
+        dashRes.ok &&
+        typeof dashRes.data?.isOnline === 'boolean' &&
+        lastToggleAtRef.current < startedAt
+      ) {
+        patch.isOnline = dashRes.data.isOnline;
+        if (!dashRes.data.isOnline) {
+          patch.isOnBreak = false;
+        }
+      }
       if (profileRes.ok && profileRes.data) {
         if (profileRes.data.name) {
           patch.epName = profileRes.data.name;
@@ -189,7 +217,55 @@ export function HomeScreen() {
     loadHome();
   }, [loadHome]);
 
+  // Re-sync on focus so returning from the delivery flow cannot leave Home and
+  // the Orders tab disagreeing about whether the rider is online.
+  useFocusEffect(
+    useCallback(() => {
+      loadHome();
+    }, [loadHome]),
+  );
+
   const availableCount = dashboard?.availableOrdersCount ?? 0;
+
+  // Stamped before the await so an in-flight loadHome cannot overwrite the
+  // rider's deliberate toggle with the server's pre-toggle value.
+  const toggleOnline = useCallback(async () => {
+    lastToggleAtRef.current = Date.now();
+    if (state.isOnline) {
+      return actions.goOffline();
+    }
+    await actions.goOnline();
+    // Measured on a Samsung device: with battery optimisation ON, a
+    // high-priority FCM push does NOT arrive while the phone is in deep Doze.
+    // The rider stays "online" server-side and silently receives nothing, so
+    // this is asked on every go-online until it is actually granted.
+    const optimised = await checkBatteryOptimization();
+    setBatteryRestricted(optimised);
+    if (optimised) {
+      Alert.alert(
+        'Allow background running',
+        'Your phone is set to stop Selorg Rider in the background. While the screen is off you will NOT receive new orders. Turn battery optimisation off for this app to keep getting orders.',
+        [
+          {text: 'Not now', style: 'cancel'},
+          {
+            text: 'Fix it',
+            onPress: () => void openBatteryOptimizationSettings(),
+          },
+        ],
+      );
+    }
+  }, [state.isOnline, actions]);
+
+  // Keep the warning banner honest after the rider returns from Settings.
+  useFocusEffect(
+    useCallback(() => {
+      if (!state.isOnline) {
+        setBatteryRestricted(false);
+        return;
+      }
+      void checkBatteryOptimization().then(setBatteryRestricted);
+    }, [state.isOnline]),
+  );
 
   const openBulk = () => {
     if (state.bulkBatchStatus === 'assigned') {
@@ -230,36 +306,45 @@ export function HomeScreen() {
             style={styles.bellBtn}>
             <BellIcon size={14} color={colors.ink} />
           </Pressable>
-          <ToggleSwitch
-            size="lg"
-            value={state.isOnline}
-            onToggle={
-              state.isOnline ? actions.goOffline : actions.goOnline
-            }
-          />
+          {/* Break control sits to the LEFT of the Online switch so the two
+              shift controls read as one row instead of a stray floating icon. */}
+          <View style={styles.toggleRow}>
+            {state.isOnline && (
+              <Pressable
+                onPress={actions.toggleBreak}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  state.isOnBreak ? 'Resume taking orders' : 'Pause taking orders'
+                }
+                style={[
+                  styles.breakBtn,
+                  state.isOnBreak && styles.breakBtnActive,
+                ]}>
+                {state.isOnBreak ? (
+                  <PlayIcon size={14} color={colors.breakActiveInk} />
+                ) : (
+                  <PauseIcon size={14} color={colors.textSecondary} />
+                )}
+              </Pressable>
+            )}
+            <ToggleSwitch
+              size="lg"
+              value={state.isOnline}
+              onToggle={toggleOnline}
+            />
+          </View>
           <AppText
             style={[
               styles.onlineLabel,
               {color: state.isOnline ? colors.primary : colors.textFaint},
             ]}>
-            {state.isOnline ? 'Online' : 'Offline'}
+            {state.isOnBreak
+              ? 'On break'
+              : state.isOnline
+                ? 'Online'
+                : 'Offline'}
           </AppText>
-          {state.isOnline && (
-            <Pressable
-              onPress={actions.toggleBreak}
-              style={[
-                styles.breakBtn,
-                state.isOnBreak && styles.breakBtnActive,
-              ]}>
-              <AppText
-                style={[
-                  styles.breakBtnText,
-                  state.isOnBreak && styles.breakBtnTextActive,
-                ]}>
-                {state.isOnBreak ? '▶' : '⏸'}
-              </AppText>
-            </Pressable>
-          )}
         </View>
       </View>
 
@@ -311,12 +396,24 @@ export function HomeScreen() {
         </Pressable>
       )}
 
+      {/* Background execution warning — a restricted app gets no orders with the
+          screen off, so this stays visible until the rider fixes it. */}
+      {state.isOnline && batteryRestricted && (
+        <Pressable onPress={() => void openBatteryOptimizationSettings()}>
+          <Banner
+            tone="warning"
+            icon={<WarningIcon size={14} color={colors.warnText} />}
+            text="Battery optimisation is on — you will miss orders when your screen is off. Tap to fix."
+          />
+        </Pressable>
+      )}
+
       {/* break mode banner */}
       {state.isOnBreak && (
         <Banner
           tone="warning"
-          icon="⏸"
-          text="You're on a break — orders are paused. Tap ▶ to resume."
+          icon={<PauseIcon size={14} color={colors.warnText} />}
+          text="You're on a break — orders are paused. Tap the play button to resume."
         />
       )}
 
@@ -645,7 +742,8 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   bulkChipText: {fontWeight: '700', fontSize: 11, color: colors.bulk},
-  toggleCol: {alignItems: 'center', gap: 5},
+  toggleCol: {alignItems: 'flex-end', gap: 5},
+  toggleRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
   bellBtn: {
     width: 34,
     height: 34,
@@ -691,8 +789,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF9C3',
     borderColor: '#FDE047',
   },
-  breakBtnText: {fontWeight: '800', fontSize: 14, color: colors.textSecondary},
-  breakBtnTextActive: {color: '#92400E'},
 
   section: {gap: 12},
   sectionHead: {

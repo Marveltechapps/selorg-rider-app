@@ -30,7 +30,14 @@ import {
 import {
   enableAndReadGps,
   setLocationSharingEnabled,
+  setBackgroundLocationEnabled,
+  startLocationTracking,
+  stopLocationTracking,
 } from '../services/location/locationTracker';
+import {
+  startDutyService,
+  stopDutyService,
+} from '../services/background/dutyService';
 import {registerPushTokenIfAvailable, unregisterPushToken} from '../services/push/pushService';
 import type {
   BulkExceptionReasonId,
@@ -121,6 +128,8 @@ interface RiderActions {
   toggleBooked(id: string): Promise<{ok: boolean; error?: string}>;
 
   acceptOrder(orderId: string): void;
+  /** Focus a different accepted order, keeping the current one's progress. */
+  switchActiveOrder(orderId: string): void;
   setFlow(f: Exclude<FlowScreen, null>): void;
   toggleItem(index: number): void;
   togglePhoto(): void;
@@ -172,6 +181,7 @@ interface RiderActions {
 
   showIncomingOrder(payload: IncomingOrderPayload): void;
   dismissIncomingOrder(): void;
+  dismissIncomingOrderById(orderId: string): void;
   setPendingNotificationOrderId(id: string | null): void;
 
   toggleVehicleMode(): Promise<void>;
@@ -262,12 +272,24 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
     (async () => {
       let user: AuthUserDto | null = null;
       try {
-        const {platform, appVersion} = configQueryParams();
-        void configApi.getConfig(platform, appVersion).then(remoteConfig => {
-          if (!cancelled && remoteConfig.ok) {
-            applyRemoteConfig(remoteConfig.data);
-          }
-        });
+        // Remote config is best-effort decoration and must never be able to
+        // abort session restore. It used to sit bare in this try block, so when
+        // `getConfig` threw synchronously the whole restore jumped to `catch`
+        // before `hydrateToken()` had even run, and a signed-in rider was shown
+        // the login screen on every cold start.
+        try {
+          const {platform, appVersion} = configQueryParams();
+          void configApi
+            .getConfig(platform, appVersion)
+            .then(remoteConfig => {
+              if (!cancelled && remoteConfig.ok) {
+                applyRemoteConfig(remoteConfig.data);
+              }
+            })
+            .catch(() => {});
+        } catch {
+          // Ignore: a config failure is not a session failure.
+        }
 
         const token = await hydrateToken();
         if (cancelled) {
@@ -552,6 +574,11 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         const result = await riderApi.goOnline();
         if (result.ok) {
           dispatch({type: 'TOGGLE_ONLINE_ON'});
+          // Foreground service + background GPS keep the socket and location
+          // pings alive once the app leaves the screen. Never block the toggle.
+          setBackgroundLocationEnabled(true);
+          void startDutyService();
+          void startLocationTracking();
         } else if (__DEV__) {
           console.warn('[goOnline] failed:', result.error, result.status);
         }
@@ -563,6 +590,9 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
         await riderApi.goOffline().catch(() => {});
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
+        stopLocationTracking();
+        setBackgroundLocationEnabled(false);
+        void stopDutyService();
       },
       toggleBreak: () => dispatch({type: 'TOGGLE_BREAK'}),
       openShiftSheet: () =>
@@ -600,6 +630,8 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       },
 
       acceptOrder: orderId => dispatch({type: 'ACCEPT_ORDER', orderId}),
+      switchActiveOrder: orderId =>
+        dispatch({type: 'SWITCH_ACTIVE_ORDER', orderId}),
       setFlow: f => p({flowScreen: f}),
       toggleItem: index => dispatch({type: 'TOGGLE_ITEM', index}),
       togglePhoto: () => p({photoTaken: !stateRef.current.photoTaken}),
@@ -722,6 +754,8 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       showIncomingOrder: payload =>
         dispatch({type: 'SHOW_INCOMING_ORDER', payload}),
       dismissIncomingOrder: () => dispatch({type: 'DISMISS_INCOMING_ORDER'}),
+      dismissIncomingOrderById: orderId =>
+        dispatch({type: 'DISMISS_INCOMING_ORDER_BY_ID', orderId}),
       setPendingNotificationOrderId: id =>
         p({pendingNotificationOrderId: id}),
 

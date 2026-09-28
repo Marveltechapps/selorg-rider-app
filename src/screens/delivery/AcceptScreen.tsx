@@ -14,6 +14,7 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
+import {placedAgo, placedAtTime} from '../../utils/orderTime';
 import {colors} from '../../theme';
 
 export function AcceptScreen() {
@@ -21,6 +22,8 @@ export function AcceptScreen() {
   const insets = useSafeAreaInsets();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const placedTime = placedAtTime(a?.placedAt);
+  const placedRelative = placedAgo(a?.placedAt);
 
   if (!a) {
     return (
@@ -60,6 +63,15 @@ export function AcceptScreen() {
               <AppText style={styles.payoutLabel}>Estimated payout</AppText>
               <AppText style={styles.payoutValue}>₹{a.payout}</AppText>
             </View>
+            {!!placedTime && (
+              <View style={styles.placedRow}>
+                <AppText style={styles.placedLabel}>Order placed</AppText>
+                <AppText style={styles.placedValue}>
+                  {placedTime}
+                  {placedRelative ? ` · ${placedRelative}` : ''}
+                </AppText>
+              </View>
+            )}
             <View style={styles.divider} />
             <PickupDropTimeline
               pickup={a.pickup}
@@ -70,8 +82,8 @@ export function AcceptScreen() {
           </View>
 
           <View style={styles.stats}>
-            <MiniStat value={a.distance} label="Distance" />
-            <MiniStat value={a.time} label="Est. time" />
+            <MiniStat value={a.distance || '—'} label="Distance" />
+            <MiniStat value={a.time || '—'} label="Est. time" />
             <MiniStat value={String(a.items)} label="Items" />
           </View>
 
@@ -152,6 +164,14 @@ const styles = StyleSheet.create({
   payoutRow: {flexDirection: 'row', justifyContent: 'space-between'},
   payoutLabel: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
   payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primary},
+  placedRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  placedLabel: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
+  placedValue: {fontWeight: '600', fontSize: 12, color: colors.textSecondary},
   divider: {height: 1, backgroundColor: colors.divider, marginVertical: 14},
   stats: {flexDirection: 'row', gap: 11},
   instrBanner: {

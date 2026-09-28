@@ -12,8 +12,20 @@
     <!-- The user is prompted at runtime via NotificationManager.canUseFullScreenIntent(). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Allows the app to start activities from the background (for FCM full-screen intents). -->
+
+    <!-- ── On-duty background operation ───────────────────────────────────── -->
+    <!-- Keeps the socket + location pings alive while the app is backgrounded  -->
+    <!-- or the screen is off. Hosted by the notifee foreground service.        -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android 14+ requires the specific service types to be declared too. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- "Allow all the time" — GPS keeps updating once the app leaves the screen. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Holds the CPU awake long enough to deliver an order alert under Doze. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Lets the rider whitelist the app so OEM battery savers stop killing duty. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <queries>
         <intent>
@@ -48,6 +60,15 @@
         android:value="selorg_order_alerts"
         tools:replace="android:value" />
 
+      <!-- Notifee hosts the on-duty foreground service. Android 14+ refuses to  -->
+      <!-- start it unless the service types are declared here as well as at     -->
+      <!-- runtime (see dutyService.ts foregroundServiceTypes).                  -->
+      <service
+        android:name="app.notifee.core.ForegroundService"
+        android:foregroundServiceType="location|dataSync"
+        android:stopWithTask="false"
+        tools:replace="android:foregroundServiceType" />
+
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
@@ -55,7 +76,9 @@
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
         android:exported="true"
-        android:showOnLockScreen="true">
+        android:showOnLockScreen="true"
+        android:showWhenLocked="true"
+        android:turnScreenOn="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

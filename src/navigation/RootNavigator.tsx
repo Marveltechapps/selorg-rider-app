@@ -4,12 +4,19 @@ import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import type {LinkingOptions} from '@react-navigation/native';
 import type {RootStackParamList} from '../types/navigation';
-import {navigationRef, resetTo, navigate} from './navigationRef';
+import {
+  navigationRef,
+  resetTo,
+  navigate,
+  flushPendingNavigation,
+} from './navigationRef';
 import {BottomTabNavigator} from './BottomTabNavigator';
 import {GlobalSheets} from '../components/bottomSheets';
 import {useRider} from '../store/RiderContext';
 import {colors} from '../theme';
-import {getMessagingInstance} from '../services/push/pushService';
+import notifee from '@notifee/react-native';
+import {dismissIncomingOrderAlert} from '../services/background/orderAlertNotification';
+import {storageService, STORAGE_KEYS} from '../services/storage/storageService';
 import {orderApi} from '../services/api/orderApi';
 import type {IncomingOrderPayload} from '../types';
 
@@ -117,24 +124,28 @@ export function RootNavigator() {
     return () => clearTimeout(t);
   }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
 
-  // ─── FCM cold-start: getInitialNotification ───────────────────────────────
+  // ─── Cold start: which order did the rider tap? ───────────────────────────
+  //
+  // The alert is drawn by NOTIFEE (the backend sends data-only messages), so
+  // `messaging().getInitialNotification()` is always null for it — FCM never
+  // displayed anything. The tap that launched the app is on
+  // `notifee.getInitialNotification()`. The stored id is the fallback for the
+  // case where the background handler ran but the rider opened the app from the
+  // launcher instead of the notification.
   useEffect(() => {
     if (!state.sessionReady || !state.isAuthenticated || state.accountStatus !== 'approved') {
       return;
     }
-    const messaging = getMessagingInstance();
-    if (!messaging) {
-      return;
-    }
-    messaging.getInitialNotification().then(async message => {
-      const data = message?.data ?? {};
-      if (data.type !== 'order:assigned' || !data.orderId) {
+    let cancelled = false;
+
+    const openOrder = async (orderId: string) => {
+      if (cancelled || !orderId) {
         return;
       }
-      const orderId = String(data.orderId);
-      // Re-fetch to confirm order is still pending.
+      // Re-fetch rather than trusting the payload: another rider may already
+      // have taken it while the app was closed.
       const detail = await orderApi.getOrderDetail(orderId).catch(() => null);
-      if (!detail?.ok || !detail.data) {
+      if (cancelled || !detail?.ok || !detail.data) {
         return;
       }
       const d = detail.data;
@@ -148,6 +159,7 @@ export function RootNavigator() {
             : (d.delivery as {address?: string})?.address ?? d.deliver ?? '',
         payout: d.payout ?? 0,
         distance: d.distance ?? '',
+        pickupDistance: d.pickupDistance ?? '',
         time: d.time ?? '',
         items: d.items ?? 0,
       });
@@ -155,7 +167,36 @@ export function RootNavigator() {
         actions.showIncomingOrder(payload);
         navigate('IncomingOrder');
       }
-    });
+    };
+
+    void (async () => {
+      // 1. The notification the rider actually tapped to launch the app.
+      try {
+        const initial = await notifee.getInitialNotification();
+        const tappedId = initial?.notification?.data?.orderId;
+        if (tappedId) {
+          await storageService.remove(STORAGE_KEYS.pendingNotificationOrderId);
+          await dismissIncomingOrderAlert();
+          await openOrder(String(tappedId));
+          return;
+        }
+      } catch {
+        // Fall through to the stored id.
+      }
+
+      // 2. An offer that arrived while the app was closed, opened from the
+      //    launcher. AppState never fires 'change' on a cold start, so this
+      //    read has to happen on mount.
+      const storedId = await storageService.get(STORAGE_KEYS.pendingNotificationOrderId);
+      if (storedId) {
+        await storageService.remove(STORAGE_KEYS.pendingNotificationOrderId);
+        await openOrder(storedId);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
 
   // ─── Pending notification stored by background/tap handlers ──────────────
@@ -180,6 +221,7 @@ export function RootNavigator() {
             : (d.delivery as {address?: string})?.address ?? d.deliver ?? '',
         payout: d.payout ?? 0,
         distance: d.distance ?? '',
+        pickupDistance: d.pickupDistance ?? '',
         time: d.time ?? '',
         items: d.items ?? 0,
       });
@@ -196,7 +238,10 @@ export function RootNavigator() {
 
   return (
     <>
-      <NavigationContainer ref={navigationRef} linking={linking}>
+      <NavigationContainer
+        ref={navigationRef}
+        linking={linking}
+        onReady={flushPendingNavigation}>
         <Stack.Navigator
           initialRouteName="AuthLanding"
           screenOptions={{headerShown: false, animation: 'slide_from_right'}}>

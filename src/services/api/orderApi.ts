@@ -35,6 +35,20 @@ function mapOrder(dto: OrderListItemDto): Order {
     distance:
       dto.distance ??
       (dto.distanceKm != null ? `${dto.distanceKm} km` : ''),
+    pickupDistance:
+      dto.pickupDistance ??
+      (dto.pickupDistanceKm != null ? `${dto.pickupDistanceKm} km` : ''),
+    // Carrying the drop coordinates in the list means the Nav map can pin the
+    // customer immediately, instead of showing an empty map until the
+    // order-detail request comes back.
+    ...(dto.deliverLatitude != null && dto.deliverLongitude != null
+      ? {
+          deliverCoords: {
+            latitude: dto.deliverLatitude,
+            longitude: dto.deliverLongitude,
+          },
+        }
+      : {}),
     time:
       dto.time ??
       (dto.etaMinutes != null ? `${dto.etaMinutes} min` : ''),
@@ -46,6 +60,7 @@ function mapOrder(dto: OrderListItemDto): Order {
     codAmount: dto.codAmount ?? null,
     deliveryNote: dto.deliveryNote ?? undefined,
     tip: dto.tip ?? null,
+    placedAt: dto.placedAt ?? null,
   };
 }
 
@@ -73,6 +88,7 @@ export interface OrderApi {
   getOrderDetail(orderId: string): Promise<ApiResult<OrderDetailDto>>;
   getBagItems(orderId: string): Promise<OrderItem[]>;
   accept(orderId: string): Promise<ApiResult<OrderStatusUpdateDto>>;
+  markArrivedAtStore(orderId: string): Promise<ApiResult<OrderStatusUpdateDto>>;
   confirmPickup(
     orderId: string,
     itemsVerified?: boolean,
@@ -183,6 +199,29 @@ export const orderApi: OrderApi = {
       {
         method: 'PUT',
         body: JSON.stringify({status: 'accepted'}),
+        idempotent: true,
+      },
+    );
+  },
+
+  /**
+   * Rider is physically at the darkstore. Shows the picker on the HSD device
+   * that someone is waiting, and starts the wait-time clock.
+   */
+  async markArrivedAtStore(orderId) {
+    if (isMockOrder(orderId)) {
+      return mockOk({
+        id: orderId,
+        status: 'at_store',
+        riderStage: 'at_store',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    return request<OrderStatusUpdateDto>(
+      `/picker/shared-orders/${orderId}/status`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({status: 'at_store'}),
         idempotent: true,
       },
     );

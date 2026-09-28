@@ -35,7 +35,8 @@ export function DevNetworkLogger() {
 const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
-    bottom: 80,
+    // Stacked just under the socket-debug FAB, both clear of screen footers.
+    bottom: 208,
     right: 16,
     width: 44,
     height: 44,

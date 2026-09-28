@@ -53,7 +53,9 @@ class MainApplication : Application(), ReactApplication {
    * referenced in AndroidManifest.xml as the FCM default channel.
    *
    * Audio file must be present at:
-   *   android/app/src/main/res/raw/order_alert.mp3
+   *   android/app/src/main/res/raw/order_alert.wav
+   * The URI below is extension-less on purpose — Android resolves raw
+   * resources by name, so the file may be .wav, .mp3 or .ogg.
    */
   private fun createOrderAlertNotificationChannel() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

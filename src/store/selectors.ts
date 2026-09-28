@@ -12,12 +12,23 @@ export const activeOrder = (s: RiderState): Order | null => {
   return s.orders.find(o => o.id === s.activeId) ?? null;
 };
 
+/** Every order this rider currently holds — one card each on the Orders tab. */
+export const acceptedOrders = (s: RiderState): Order[] =>
+  s.orders.filter(
+    o =>
+      o.assignedToMe ||
+      o.riderStage === 'accepted' ||
+      o.riderStage === 'at_store' ||
+      o.riderStage === 'picked_up',
+  );
+
 export const availableOrders = (s: RiderState): Order[] =>
   s.orders.filter(
     o =>
       o.id !== s.activeId &&
       !o.assignedToMe &&
       o.riderStage !== 'accepted' &&
+      o.riderStage !== 'at_store' &&
       o.riderStage !== 'picked_up' &&
       o.riderStage !== 'delivered',
   );

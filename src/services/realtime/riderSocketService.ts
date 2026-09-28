@@ -138,6 +138,10 @@ class RiderSocketService {
       'order.rider_accepted',
       'order.out_for_delivery',
       'order:assigned',
+      // Withdrawal of an offer another rider just won, and the arrival ping the
+      // darkstore shows the picker. Both are hub-room broadcasts.
+      'order:taken',
+      'order:rider_at_store',
       'order:status',
       'rider:docs_required',
       'rider:status_update',

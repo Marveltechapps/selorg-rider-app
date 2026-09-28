@@ -19,7 +19,17 @@ import {
   checkedCount,
 } from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
+import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {colors} from '../../theme';
+
+/** Rider-facing wording for the darkstore's preparation progress. */
+const PREP_LABELS: Record<string, string> = {
+  awaiting_picker: 'Waiting for a picker to start',
+  picking: 'Store is picking your order…',
+  packed: 'Packed — being moved to the rack',
+  ready_for_pickup: 'Ready for pickup — collect your bag',
+  handed_over: 'Handed over',
+};
 
 export function BagScreen() {
   const nav = useAppNavigation();
@@ -30,6 +40,27 @@ export function BagScreen() {
   const allDone = allItemsChecked(state);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  /** Live darkstore progress for this order, pushed from the HSD device. */
+  const [prepStage, setPrepStage] = useState('');
+
+  useEffect(() => {
+    if (!a?.id) {
+      return;
+    }
+    const onStage = (raw: unknown) => {
+      const p = (raw ?? {}) as {orderId?: string; preparationStage?: string};
+      // Socket rooms are per-hub, so ignore progress for other riders' orders.
+      if (p.preparationStage && (!p.orderId || p.orderId === a.id)) {
+        setPrepStage(p.preparationStage);
+      }
+    };
+    const unsubs = [
+      riderSocketService.on('order.picked', onStage),
+      riderSocketService.on('order:status', onStage),
+    ];
+    return () => unsubs.forEach(u => u());
+  }, [a?.id]);
+
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -109,6 +140,22 @@ export function BagScreen() {
       </View>
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
+        {!!prepStage && (
+          <View
+            style={[
+              styles.prepBanner,
+              prepStage === 'ready_for_pickup' && styles.prepBannerReady,
+            ]}>
+            <AppText
+              style={[
+                styles.prepText,
+                prepStage === 'ready_for_pickup' && styles.prepTextReady,
+              ]}>
+              {PREP_LABELS[prepStage] ?? prepStage}
+            </AppText>
+          </View>
+        )}
+
         <View style={styles.bagBanner}>
           <View style={styles.bagIcon}>
             <BagIcon size={22} color={colors.primary} />
@@ -209,6 +256,24 @@ const styles = StyleSheet.create({
   title: {fontWeight: '800', fontSize: 18, color: colors.ink},
   sub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
   body: {padding: 16},
+  prepBanner: {
+    backgroundColor: colors.fieldBg2,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  prepBannerReady: {
+    backgroundColor: colors.primaryTint,
+  },
+  prepText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  prepTextReady: {
+    color: colors.primary,
+  },
   bagBanner: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -64,6 +64,8 @@ export const colors = {
   warnBg: '#FFF7ED',
   warnBorder: '#FFEAD5',
   warnText: '#9a5b16',
+  /** Amber ink for the Home "on break" control, matching its tinted chip. */
+  breakActiveInk: '#92400E',
   info: '#2196F3',
   infoBg: '#EFF6FF',
   purpleChipBg: '#FAF5FF',
