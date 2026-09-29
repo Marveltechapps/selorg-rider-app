@@ -46,6 +46,7 @@ export interface RefreshTokenData {
 
 export interface RiderProfileDto {
   id: string;
+  uniqueId?: string;
   name: string | null;
   email: string | null;
   phone: string | null;

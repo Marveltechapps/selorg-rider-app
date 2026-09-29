@@ -1,5 +1,5 @@
 import React, {useEffect, useRef} from 'react';
-import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Image, StyleSheet, View} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import type {LinkingOptions} from '@react-navigation/native';
@@ -19,7 +19,6 @@ import {dismissIncomingOrderAlert} from '../services/background/orderAlertNotifi
 import {storageService, STORAGE_KEYS} from '../services/storage/storageService';
 import {orderApi} from '../services/api/orderApi';
 import type {IncomingOrderPayload} from '../types';
-
 import {AuthLandingScreen} from '../screens/auth/AuthLandingScreen';
 import {LoginScreen} from '../screens/auth/LoginScreen';
 import {OtpScreen} from '../screens/auth/OtpScreen';
@@ -63,6 +62,8 @@ import {SupportScreen} from '../screens/profile/SupportScreen';
 import {SettingsScreen} from '../screens/profile/SettingsScreen';
 import {PrivacyScreen} from '../screens/profile/PrivacyScreen';
 import {TermsScreen} from '../screens/profile/TermsScreen';
+
+const logo = require('../assets/images/selorg-logo.png');
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -311,6 +312,9 @@ export function RootNavigator() {
       </NavigationContainer>
       {!state.sessionReady && (
         <View style={styles.splash} pointerEvents="auto">
+          <View style={styles.splashLogoTile}>
+            <Image source={logo} style={styles.splashLogo} resizeMode="cover" />
+          </View>
           <ActivityIndicator color={colors.primary} size="large" />
         </View>
       )}
@@ -326,4 +330,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.screen,
     zIndex: 100,
   },
+  splashLogoTile: {
+    width: 120,
+    height: 120,
+    borderRadius: 28,
+    overflow: 'hidden',
+    marginBottom: 28,
+  },
+  splashLogo: {width: '100%', height: '100%'},
 });

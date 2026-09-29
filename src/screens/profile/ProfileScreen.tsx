@@ -49,6 +49,7 @@ export function ProfileScreen() {
   const [kycVerified, setKycVerified] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState('');
+  const [uniqueId, setUniqueId] = useState('');
 
   const loadProfile = useCallback(async () => {
     const [result, dashRes] = await Promise.all([
@@ -67,6 +68,7 @@ export function ProfileScreen() {
         floatingCash: p.floatCash ?? 0,
       });
       setPhotoUrl(p.photoUrl || null);
+      setUniqueId(p.uniqueId || '');
       setKycVerified(!!p.kycVerified);
       if (p.stats?.totalTrips != null) {
         setTrips(p.stats.totalTrips.toLocaleString('en-IN'));
@@ -216,6 +218,9 @@ export function ProfileScreen() {
               <AppText style={styles.name}>{state.epName || '—'}</AppText>
               <AppText style={styles.email} numberOfLines={1}>
                 {state.epEmail || '—'}
+              </AppText>
+              <AppText style={styles.riderId} numberOfLines={1}>
+                {uniqueId ? `ID ${uniqueId}` : 'ID —'}
               </AppText>
               <View style={styles.ratingPill}>
                 <AppText style={styles.ratingText}>
@@ -388,6 +393,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.onPrimarySoft,
     marginTop: 2,
+  },
+  riderId: {
+    fontWeight: '800',
+    fontSize: 12,
+    letterSpacing: 0.4,
+    color: colors.white,
+    marginTop: 4,
   },
   ratingPill: {
     alignSelf: 'flex-start',
