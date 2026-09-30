@@ -6,22 +6,24 @@ import {PopIn} from '../../components/feedback/PopIn';
 import {Banner} from '../../components/feedback/Banner';
 import {BackArrowIcon, CheckIcon, CameraIcon, InfoIcon} from '../../components/common/Icons';
 import {Checkbox} from '../../components/inputs/Checkbox';
-import {OtpInput} from '../../components/inputs/OtpInput';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {orderApi} from '../../services/api/orderApi';
 import {activeOrder} from '../../store/selectors';
-import {pickDocumentImage} from '../../services/media/pickDocumentImage';
+import {captureCameraPhoto, ensureCameraPermission} from '../../services/media/pickDocumentImage';
 import {colors} from '../../theme';
+
+function savedPhotoId(value?: string | null): string | null {
+  return value && /^[a-f\d]{24}$/i.test(value) ? value : null;
+}
 
 export function PhotoScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const taken = state.photoTaken;
   const a = activeOrder(state);
-  const [otp, setOtp] = useState('');
-  const [otpError, setOtpError] = useState('');
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -30,6 +32,19 @@ export function PhotoScreen() {
   const [codAmount, setCodAmount] = useState<number | null>(a?.codAmount ?? null);
   const [codConfirmed, setCodConfirmed] = useState(false);
   const [noContact, setNoContact] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void ensureCameraPermission().then(ok => {
+      if (!cancelled) {
+        setCameraReady(ok);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Fetch fresh payment mode + COD amount in case they weren't populated at accept time
   useEffect(() => {
@@ -58,9 +73,8 @@ export function PhotoScreen() {
     };
   }, [state.activeId]);
 
-  // No-contact delivery skips OTP and COD cash collection (customer is absent).
   const canConfirm =
-    taken && !!photoId && (noContact || (otp.length === 4 && (!isCod || codConfirmed)));
+    taken && !!photoId && (noContact || !isCod || codConfirmed);
 
   const capturePhoto = async () => {
     if (capturing || loading) {
@@ -69,22 +83,32 @@ export function PhotoScreen() {
     if (!state.activeId) {
       return;
     }
-    const picked = await pickDocumentImage('Proof of delivery');
+    const allowed = await ensureCameraPermission();
+    setCameraReady(allowed);
+    if (!allowed) {
+      return;
+    }
+    const picked = await captureCameraPhoto();
     if (!picked) {
       return;
     }
     setCapturing(true);
-    setOtpError('');
+    setError('');
     try {
       const result = await orderApi.uploadProofPhoto(state.activeId, picked.uri, {
         mimeType: picked.mimeType,
         fileName: picked.fileName,
       });
       if (!result.ok) {
-        setOtpError(result.error || 'Photo upload failed. Please try again.');
+        setError(result.error || 'Photo upload failed. Please try again.');
         return;
       }
-      setPhotoId(result.data?.photoId || 'uploaded');
+      const id = savedPhotoId(result.data?.photoId);
+      if (!id) {
+        setError('The photo did not save. Please take it again.');
+        return;
+      }
+      setPhotoId(id);
       if (!state.photoTaken) {
         actions.togglePhoto();
       }
@@ -96,22 +120,27 @@ export function PhotoScreen() {
   async function handleConfirm() {
     if (!state.activeId) return;
     setLoading(true);
-    setOtpError('');
+    setError('');
     try {
-      const result = await orderApi.confirmDelivery(state.activeId, noContact ? '' : otp, {
+      const id = savedPhotoId(photoId);
+      if (!id) {
+        setError('Take a photo of the package before confirming.');
+        return;
+      }
+      const result = await orderApi.confirmDelivery(state.activeId, '', {
         photo: true,
-        photoId: photoId || undefined,
+        photoId: id,
         noContactDelivery: noContact || undefined,
-        ...(isCod && codAmount != null ? {codCollected: noContact ? 0 : codAmount} : {}),
+        ...(isCod && !noContact && codAmount != null ? {codCollected: codAmount} : {}),
       });
       if (!result.ok) {
-        setOtpError(result.error || 'Incorrect OTP. Please try again.');
+        setError(result.error || 'Could not confirm delivery. Please retry.');
         return;
       }
       actions.setFlow('complete');
       nav.navigate('Complete');
     } catch {
-      setOtpError('Could not confirm delivery. Please retry.');
+      setError('Could not confirm delivery. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -126,7 +155,7 @@ export function PhotoScreen() {
         <View>
           <AppText style={styles.title}>Proof of Delivery</AppText>
           <AppText style={styles.sub}>
-            {noContact ? 'No-contact — photo proof required' : 'Photo + customer OTP required'}
+            Photo of the package. No customer code.
           </AppText>
         </View>
       </View>
@@ -157,9 +186,13 @@ export function PhotoScreen() {
               <View style={styles.cameraTile}>
                 <CameraIcon size={36} color={colors.textFaint} />
               </View>
-              <AppText style={styles.boxTitle}>Tap to capture photo</AppText>
+              <AppText style={styles.boxTitle}>
+                {cameraReady ? 'Tap to capture photo' : 'Allow camera to take the photo'}
+              </AppText>
               <AppText style={styles.boxSub}>
-                Show the package at the door
+                {cameraReady
+                  ? 'Show the package at the door'
+                  : 'Camera access is required for proof of delivery'}
               </AppText>
             </View>
           )}
@@ -183,25 +216,12 @@ export function PhotoScreen() {
           <View style={styles.noContactText}>
             <AppText style={styles.codTitle}>No-contact delivery</AppText>
             <AppText style={styles.codSub}>
-              Customer not present — leave at door (no OTP needed)
+              Customer not present — leave the package at the door
             </AppText>
           </View>
         </Pressable>
 
-        {!noContact && (
-          <View style={styles.otpSection}>
-            <AppText style={styles.otpLabel}>Customer delivery OTP</AppText>
-            <AppText style={styles.otpHint}>
-              Ask the customer for the 4-digit code shown in their app
-            </AppText>
-            <View style={styles.otpWrap}>
-              <OtpInput value={otp} onChange={setOtp} />
-            </View>
-            {!!otpError && (
-              <AppText style={styles.otpError}>{otpError}</AppText>
-            )}
-          </View>
-        )}
+        {!!error && <AppText style={styles.errorText}>{error}</AppText>}
 
         {!noContact && isCod && codAmount != null && codAmount > 0 && (
           <Pressable
@@ -287,17 +307,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   tip: {marginTop: 16},
-  otpSection: {marginTop: 24},
-  otpLabel: {fontWeight: '700', fontSize: 15, color: colors.ink},
-  otpHint: {
-    fontWeight: '400',
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-    marginBottom: 12,
-  },
-  otpWrap: {alignItems: 'flex-start'},
-  otpError: {
+  errorText: {
     fontWeight: '500',
     fontSize: 13,
     color: colors.danger,

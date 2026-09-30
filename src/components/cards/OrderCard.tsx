@@ -35,7 +35,7 @@ export function OrderCard({order, onAccept}: OrderCardProps) {
         <View style={styles.timelineWrap}>
           <PickupDropTimeline
             pickup={order.pickup}
-            pickupSub={order.bay}
+            pickupSub={order.bay || 'Waiting for the picker to place the bag'}
             deliver={order.deliver}
           />
         </View>

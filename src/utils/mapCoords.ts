@@ -3,18 +3,21 @@ import type {HubDto, OrderDetailDto} from '../types/api';
 import {HUBS} from '../mock/onboarding';
 
 export function toLatLng(
-  lat?: number | null,
-  lng?: number | null,
+  lat?: number | string | null,
+  lng?: number | string | null,
 ): LatLngPoint | null {
+  const latitude = lat == null || lat === '' ? NaN : Number(lat);
+  const longitude = lng == null || lng === '' ? NaN : Number(lng);
   if (
-    lat == null ||
-    lng == null ||
-    !Number.isFinite(lat) ||
-    !Number.isFinite(lng)
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180 ||
+    (latitude === 0 && longitude === 0)
   ) {
     return null;
   }
-  return {latitude: lat, longitude: lng};
+  return {latitude, longitude};
 }
 
 /** Hub pin from mock HUBS or API HubDto coordinates. */

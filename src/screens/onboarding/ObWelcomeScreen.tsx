@@ -18,7 +18,6 @@ import {
   DocumentIcon,
   GraduationIcon,
   BarChartIcon,
-  CalendarIcon,
   HeadphonesIcon,
   ClockMiniIcon,
 } from '../../components/common/Icons';
@@ -36,13 +35,13 @@ const OB_STEPS = [
 ];
 
 /**
- * Each highlight names something the app actually ships — the Earnings tab, shift
- * booking and in-app support — so the welcome screen never makes a pay or perk
- * promise the product cannot back up.
+ * Each highlight names something the app actually ships — the Earnings tab,
+ * going online anytime, and in-app support — so the welcome screen never makes
+ * a pay or perk promise the product cannot back up.
  */
 const HIGHLIGHTS = [
   {Icon: BarChartIcon, label: 'Track every\npayout'},
-  {Icon: CalendarIcon, label: 'Pick your\nown shifts'},
+  {Icon: ClockMiniIcon, label: 'Go online\nanytime'},
   {Icon: HeadphonesIcon, label: 'Support in\nthe app'},
 ];
 

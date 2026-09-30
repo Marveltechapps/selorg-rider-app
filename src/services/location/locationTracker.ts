@@ -58,8 +58,22 @@ export function setBackgroundLocationEnabled(enabled: boolean): void {
   }
 }
 
+const ACTIVE_ORDER_PING_MS = 5000;
+
 export function setLocationContext(next: {orderId?: string; batchId?: string}): void {
+  const hadOrder = Boolean(context.orderId || context.batchId);
   context = next;
+  const hasOrder = Boolean(context.orderId || context.batchId);
+  if (hadOrder === hasOrder || watchId == null) {
+    return;
+  }
+  nextPingMs = hasOrder
+    ? ACTIVE_ORDER_PING_MS
+    : getAppConfig().locationPingSeconds * 1000;
+  schedulePings();
+  if (hasOrder && lastPoint) {
+    void sendPing(lastPoint);
+  }
 }
 
 export function setLocationSharingEnabled(enabled: boolean): void {
@@ -144,30 +158,64 @@ export function getLastGpsPoint(): GpsPoint | null {
   return lastPoint;
 }
 
-/** High-frequency GPS watch for live maps. Independent of ping tracking. */
-export function watchGps(onPoint: (point: GpsPoint) => void): () => void {
-  const id = Geolocation.watchPosition(
+type WatchOptions = {
+  enableHighAccuracy: boolean;
+  distanceFilter: number;
+  interval: number;
+  fastestInterval: number;
+};
+
+function startWatch(
+  onPoint: (point: GpsPoint) => void,
+  options: WatchOptions,
+): number {
+  return Geolocation.watchPosition(
     pos => {
       const point = toPoint(pos);
       lastPoint = point;
       onPoint(point);
     },
     () => {
-      // Keep last known point; LiveMap still renders destination.
+      // Keep last known point; LiveMap still renders the destination pin.
     },
-    {
-      enableHighAccuracy: true,
-      distanceFilter: 5,
-      interval: 2000,
-      fastestInterval: 1000,
-    },
+    options,
   );
+}
+
+/** High-frequency GPS watch for live maps. Independent of ping tracking. */
+export function watchGps(onPoint: (point: GpsPoint) => void): () => void {
+  let gotFix = false;
+  const publish = (point: GpsPoint) => {
+    gotFix = true;
+    onPoint(point);
+  };
+  let id = startWatch(publish, {
+    enableHighAccuracy: true,
+    distanceFilter: 5,
+    interval: 2000,
+    fastestInterval: 1000,
+  });
+  // If the GPS chip never answers (indoors), fall back to network location
+  // so the rider marker still moves instead of staying blank.
+  const fallback = setTimeout(() => {
+    if (gotFix) {
+      return;
+    }
+    Geolocation.clearWatch(id);
+    id = startWatch(publish, {
+      enableHighAccuracy: false,
+      distanceFilter: 8,
+      interval: 3000,
+      fastestInterval: 1500,
+    });
+  }, 8000);
   return () => {
+    clearTimeout(fallback);
     Geolocation.clearWatch(id);
   };
 }
 
-export function getCurrentPosition(): Promise<GpsPoint> {
+function readPosition(enableHighAccuracy: boolean, timeout: number): Promise<GpsPoint> {
   return new Promise((resolve, reject) => {
     Geolocation.getCurrentPosition(
       pos => {
@@ -178,9 +226,17 @@ export function getCurrentPosition(): Promise<GpsPoint> {
       (err: GeolocationError) => {
         reject(new Error(err.message || 'Could not read GPS'));
       },
-      {enableHighAccuracy: true, timeout: 15000, maximumAge: 10000},
+      {
+        enableHighAccuracy,
+        timeout,
+        maximumAge: 10000,
+      },
     );
   });
+}
+
+export function getCurrentPosition(): Promise<GpsPoint> {
+  return readPosition(true, 12000).catch(() => readPosition(false, 12000));
 }
 
 function schedulePings(): void {
@@ -218,7 +274,10 @@ async function sendPing(point: GpsPoint): Promise<void> {
     return;
   }
   if (result.data?.nextPingSeconds && result.data.nextPingSeconds > 0) {
-    const ms = result.data.nextPingSeconds * 1000;
+    const requested = result.data.nextPingSeconds * 1000;
+    const ms = context.orderId || context.batchId
+      ? Math.min(requested, ACTIVE_ORDER_PING_MS)
+      : requested;
     if (ms !== nextPingMs) {
       nextPingMs = ms;
       if (watchId != null) {
@@ -236,6 +295,9 @@ export async function startLocationTracking(): Promise<void> {
   if (!allowed) {
     return;
   }
+  if (context.orderId || context.batchId) {
+    nextPingMs = ACTIVE_ORDER_PING_MS;
+  }
   watchId = Geolocation.watchPosition(
     pos => {
       lastPoint = toPoint(pos);
@@ -243,7 +305,12 @@ export async function startLocationTracking(): Promise<void> {
     () => {
       // Keep last known point; next ping uses it if available.
     },
-    {enableHighAccuracy: true, distanceFilter: 25, interval: 10000},
+    {
+      enableHighAccuracy: true,
+      distanceFilter: 10,
+      interval: 5000,
+      fastestInterval: 2000,
+    },
   );
   schedulePings();
   void getCurrentPosition()

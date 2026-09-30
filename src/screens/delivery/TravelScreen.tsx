@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
@@ -10,20 +10,25 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
+import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {
   applyDetailCoords,
   pickupDestination,
 } from '../../utils/mapCoords';
 import {openMapsNavigation} from '../../utils/openMaps';
+import {geocodePlace} from '../../services/maps/directions';
 import {colors} from '../../theme';
 
 export function TravelScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const ordersRef = useRef(state.orders);
+  ordersRef.current = state.orders;
   const [destination, setDestination] = useState(
     () => pickupDestination(a, state.epHubId || state.obHub),
   );
+  const [routeLabel, setRouteLabel] = useState<string | null>(null);
 
   useEffect(() => {
     setDestination(pickupDestination(a, state.epHubId || state.obHub));
@@ -42,8 +47,14 @@ export function TravelScreen() {
           o.id === a.id ? {...o, ...enriched} : o,
         ),
       });
-      const next = pickupDestination(enriched, state.epHubId || state.obHub);
-      if (next) {
+      let next = pickupDestination(enriched, state.epHubId || state.obHub);
+      if (!next) {
+        const label = [enriched.pickup, detail.data.pickup && typeof detail.data.pickup === 'object' ? detail.data.pickup.address : '']
+          .filter(Boolean)
+          .join(', ');
+        next = await geocodePlace(label || enriched.pickup || a.pickup);
+      }
+      if (!cancelled && next) {
         setDestination(next);
       }
     })();
@@ -53,6 +64,30 @@ export function TravelScreen() {
     // Intentionally depend on order id + hub only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a?.id, state.epHubId, state.obHub]);
+
+  useEffect(() => {
+    if (!a?.id) {
+      return;
+    }
+    const applyRack = (raw: unknown) => {
+      const payload = (raw ?? {}) as {orderId?: string; dispatchBay?: string; rackCode?: string};
+      const bay = String(payload.dispatchBay || payload.rackCode || '').trim();
+      if (!bay || (payload.orderId && payload.orderId !== a.id)) {
+        return;
+      }
+      actions.patch({
+        orders: ordersRef.current.map(order =>
+          order.id === a.id ? {...order, bay} : order,
+        ),
+      });
+    };
+    const offs = [
+      riderSocketService.on('order.picked', applyRack),
+      riderSocketService.on('order.handed_over', applyRack),
+      riderSocketService.on('order:ready_for_dispatch', applyRack),
+    ];
+    return () => offs.forEach(off => off());
+  }, [a?.id, actions]);
 
   if (!a) {
     return (
@@ -70,8 +105,14 @@ export function TravelScreen() {
         <LiveMap
           fill
           direction="toStore"
+          destinationLabel="Store"
           accent={colors.primary}
-          destination={destination}>
+          destination={destination}
+          onRouteInfo={info => {
+            if (info?.distanceText && info?.durationText) {
+              setRouteLabel(`${info.distanceText} · ${info.durationText}`);
+            }
+          }}>
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
             style={styles.backBtn}>
@@ -84,7 +125,8 @@ export function TravelScreen() {
             <View style={styles.floatText}>
               <AppText style={styles.floatTitle}>{a.pickup}</AppText>
               <AppText style={styles.floatSub}>
-                {a.time ? `${a.distance} · ${a.time}` : a.distance || '—'}
+                {routeLabel ||
+                  (a.time ? `${a.distance} · ${a.time}` : a.distance || '—')}
               </AppText>
             </View>
           </View>
@@ -93,8 +135,14 @@ export function TravelScreen() {
         <View style={styles.body}>
           <AppText style={styles.heading}>Heading to darkstore</AppText>
           <AppText style={styles.copy}>
-            Navigate to <AppText style={styles.bay}>{a.bay}</AppText> and tap
-            the button below once you reach the store.
+            {a.bay ? (
+              <>
+                Collect the bag from <AppText style={styles.bay}>{a.bay}</AppText> once
+                you reach the store.
+              </>
+            ) : (
+              'Head to the darkstore. The rack number appears after the picker places the bag.'
+            )}
           </AppText>
         </View>
 
@@ -114,7 +162,7 @@ export function TravelScreen() {
           />
           {destination && (
             <OutlineButton
-              label="Open in Maps"
+              label="Navigate"
               height={44}
               borderRadius={999}
               onPress={() =>

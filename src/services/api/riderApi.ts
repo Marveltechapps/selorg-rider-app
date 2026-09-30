@@ -3,8 +3,10 @@ import type {
   CashSummaryDto,
   CashTxnDto,
   DashboardTodayDto,
-  DepositResultDto,
   EarningsBreakdownDto,
+  FloatDepositCompleteDto,
+  FloatDepositSessionDto,
+  FloatDepositStatusDto,
   EarningsHistoryDayDto,
   HistoryOrderDto,
   IncentiveTodayDto,
@@ -70,10 +72,16 @@ export interface RiderApi {
   ): Promise<Array<HistoryEntry & {id?: string; type?: string}>>;
   getCashSummary(): Promise<ApiResult<CashSummaryDto>>;
   getCashTransactions(): Promise<CashTxnDto[]>;
-  recordDeposit(
+  startFloatDeposit(
     amount: number,
     method: string,
-  ): Promise<ApiResult<DepositResultDto>>;
+  ): Promise<ApiResult<FloatDepositSessionDto>>;
+  completeFloatDeposit(
+    orderId: string,
+    txnId: string,
+    response: unknown,
+  ): Promise<ApiResult<FloatDepositCompleteDto>>;
+  floatDepositStatus(orderId: string): Promise<ApiResult<FloatDepositStatusDto>>;
   getWallet(): Promise<ApiResult<WalletBalanceDto>>;
   getWalletTransactions(
     page?: number,
@@ -257,12 +265,24 @@ export const riderApi: RiderApi = {
       : [];
   },
 
-  async recordDeposit(amount, method) {
-    return request<DepositResultDto>('/picker/cash/deposits', {
+  async startFloatDeposit(amount, method) {
+    return request<FloatDepositSessionDto>('/picker/cash/deposits/session', {
       method: 'POST',
       body: JSON.stringify({amount, method}),
-      idempotent: true,
     });
+  },
+
+  async completeFloatDeposit(orderId, txnId, response) {
+    return request<FloatDepositCompleteDto>('/picker/cash/deposits/complete', {
+      method: 'POST',
+      body: JSON.stringify({orderId, txnId, response}),
+    });
+  },
+
+  async floatDepositStatus(orderId) {
+    return request<FloatDepositStatusDto>(
+      `/picker/cash/deposits/status?orderId=${encodeURIComponent(orderId)}`,
+    );
   },
 
   async getWallet() {

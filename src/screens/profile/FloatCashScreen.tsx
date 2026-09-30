@@ -22,7 +22,7 @@ export function FloatCashScreen() {
   const [limitText, setLimitText] = useState(
     `Deposit limit: ₹${cfg.codDepositLimit.toLocaleString(
       'en-IN',
-    )} · Deposit before end of shift`,
+    )} · Deposit before going offline`,
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -42,7 +42,7 @@ export function FloatCashScreen() {
         if (limit != null) {
           setLimitText(
             `Deposit limit: ₹${limit.toLocaleString('en-IN')}${
-              due ? ` · Due ${due}` : ' · Deposit before end of shift'
+              due ? ` · Due ${due}` : ' · Deposit before going offline'
             }`,
           );
         }

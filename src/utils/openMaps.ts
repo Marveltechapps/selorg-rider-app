@@ -6,39 +6,42 @@ export interface MapTarget {
   label?: string;
 }
 
+async function tryOpen(url: string): Promise<boolean> {
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Opens turn-by-turn navigation in Google Maps (preferred) with Apple Maps
- * as the fallback on iOS. Passes the destination as a lat/lng pin.
+ * Opens turn-by-turn navigation in Google Maps, then the platform maps app,
+ * then the Google Maps website. Android 11+ needs the schemes declared in
+ * the manifest or every custom-scheme open fails silently.
  */
 export async function openMapsNavigation(target: MapTarget): Promise<void> {
   const {latitude, longitude, label} = target;
-  const encodedLabel = label ? encodeURIComponent(label) : 'Destination';
+  const dest = `${latitude},${longitude}`;
+  const encodedLabel = encodeURIComponent(label || 'Destination');
+  const web = `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving&dir_action=navigate`;
 
-  const googleUrl =
-    Platform.OS === 'ios'
-      ? `comgooglemaps://?daddr=${latitude},${longitude}&directionsmode=driving`
-      : `google.navigation:q=${latitude},${longitude}`;
+  const candidates =
+    Platform.OS === 'android'
+      ? [
+          `google.navigation:q=${dest}&mode=d`,
+          `geo:${dest}?q=${dest}(${encodedLabel})`,
+          web,
+        ]
+      : [
+          `comgooglemaps://?daddr=${dest}&directionsmode=driving`,
+          `maps://?daddr=${dest}&dirflg=d`,
+          web,
+        ];
 
-  const appleUrl = `maps://?daddr=${latitude},${longitude}&dirflg=d`;
-
-  const fallbackUrl = `https://maps.google.com/maps?daddr=${latitude},${longitude}&q=${encodedLabel}`;
-
-  if (Platform.OS === 'android') {
-    try {
-      await Linking.openURL(googleUrl);
+  for (const url of candidates) {
+    if (await tryOpen(url)) {
       return;
-    } catch {
-      // Google Maps not installed — open in browser
-      await Linking.openURL(fallbackUrl);
     }
-    return;
-  }
-
-  // iOS: try Google Maps first, fall back to Apple Maps
-  const canGoogle = await Linking.canOpenURL('comgooglemaps://').catch(() => false);
-  if (canGoogle) {
-    await Linking.openURL(googleUrl);
-  } else {
-    await Linking.openURL(appleUrl);
   }
 }

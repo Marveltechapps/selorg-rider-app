@@ -48,15 +48,8 @@ export const FLOW_LABELS: Record<string, string> = {
   complete: 'Delivered',
 };
 
-export const activeShiftLabel = (s: RiderState): string => {
-  if (!s.isOnline) {
-    return 'Not working · tap to go online';
-  }
-  const slot =
-    s.shifts.find(x => x.id === s.activeShiftId) ||
-    s.shifts.find(x => x.id === s.pickedShiftId);
-  return slot?.time || 'On shift';
-};
+export const activeShiftLabel = (s: RiderState): string =>
+  s.isOnline ? 'Online · work anytime' : 'Offline · go online anytime';
 
 export const phoneMasked = (s: RiderState): string =>
   s.phone ? `${s.phone.slice(0, 5)} ${s.phone.slice(5)}` : '';

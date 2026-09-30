@@ -56,6 +56,10 @@ export function decodePolyline(encoded: string): LatLng[] {
   return coords;
 }
 
+function mapsKey(): string {
+  return (GOOGLE_MAPS_API_KEY || '').trim();
+}
+
 function metersBetween(a: LatLng, b: LatLng): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
   const R = 6371000;
@@ -80,17 +84,57 @@ export function movedFarEnough(
   return metersBetween(from, to) >= meters;
 }
 
-/**
- * Driving route via Google Directions. Falls back to null when the key is
- * missing, the API is disabled, or the network fails — caller draws a straight line.
- */
+/** Address → pin when an order has a label but no stored coordinates. */
+export async function geocodePlace(address: string): Promise<LatLng | null> {
+  const key = mapsKey();
+  const query = address.trim();
+  if (!key || query.length < 3) {
+    return null;
+  }
+  try {
+    const url =
+      'https://maps.googleapis.com/maps/api/geocode/json' +
+      `?address=${encodeURIComponent(query)}&key=${key}`;
+    const res = await fetch(url);
+    const json = (await res.json()) as {
+      status?: string;
+      results?: Array<{geometry?: {location?: {lat?: number; lng?: number}}}>;
+    };
+    const loc = json.results?.[0]?.geometry?.location;
+    if (json.status !== 'OK' || loc?.lat == null || loc.lng == null) {
+      return null;
+    }
+    if (!Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) {
+      return null;
+    }
+    return {latitude: loc.lat, longitude: loc.lng};
+  } catch {
+    return null;
+  }
+}
+
+function straightLineRoute(origin: LatLng, destination: LatLng): RouteInfo {
+  const distanceMeters = metersBetween(origin, destination);
+  const durationSeconds = Math.max(60, Math.round((distanceMeters / 1000) * 3 * 60));
+  return {
+    points: [origin, destination],
+    distanceMeters,
+    durationSeconds,
+    distanceText:
+      distanceMeters >= 1000
+        ? `${(distanceMeters / 1000).toFixed(1)} km`
+        : `${Math.round(distanceMeters)} m`,
+    durationText: `${Math.max(1, Math.round(durationSeconds / 60))} min`,
+  };
+}
+
 export async function fetchDrivingRoute(
   origin: LatLng,
   destination: LatLng,
 ): Promise<RouteInfo | null> {
-  const key = (GOOGLE_MAPS_API_KEY || '').trim();
+  const key = mapsKey();
   if (!key) {
-    return null;
+    return straightLineRoute(origin, destination);
   }
   const id = cacheKey(origin, destination);
   const hit = cache.get(id);
@@ -115,7 +159,7 @@ export async function fetchDrivingRoute(
       }>;
     };
     if (json.status !== 'OK' || !json.routes?.[0]) {
-      return null;
+      return straightLineRoute(origin, destination);
     }
     const route = json.routes[0];
     const encoded = route.overview_polyline?.points;
@@ -145,6 +189,6 @@ export async function fetchDrivingRoute(
     cache.set(id, info);
     return info;
   } catch {
-    return null;
+    return straightLineRoute(origin, destination);
   }
 }

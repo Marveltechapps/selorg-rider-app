@@ -585,10 +585,6 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
       },
       goOffline: async () => {
-        const s = stateRef.current;
-        if (s.activeShiftId) {
-          await riderApi.endShift(s.activeShiftId);
-        }
         await riderApi.goOffline().catch(() => {});
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
         stopLocationTracking();

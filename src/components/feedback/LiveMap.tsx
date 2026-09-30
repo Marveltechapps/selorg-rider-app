@@ -3,7 +3,6 @@ import {
   Platform,
   StyleProp,
   StyleSheet,
-  UIManager,
   View,
   ViewStyle,
 } from 'react-native';
@@ -33,6 +32,7 @@ import {BikeMarkerView} from './BikeMarker';
 import {
   curvedPath,
   densifyRoute,
+  headingBetween,
   positionOnRoute,
 } from '../../utils/bikeAnim';
 
@@ -46,6 +46,8 @@ export interface LiveMapProps {
   direction?: LiveMapDirection;
   /** Destination pin (store or customer). */
   destination?: LatLng | null;
+  /** Pin title, e.g. Store or Customer. */
+  destinationLabel?: string;
   /** Optional fixed origin; otherwise live GPS is used. */
   origin?: LatLng | null;
   /** When true, a delivery bike rides the route toward the destination (loops). */
@@ -53,23 +55,6 @@ export interface LiveMapProps {
   onRouteInfo?: (info: RouteInfo | null) => void;
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-}
-
-/** True when the native AIRMap / AIRGoogleMap view manager is linked in the APK. */
-function isNativeMapsAvailable(): boolean {
-  try {
-    const getConfig =
-      typeof UIManager.getViewManagerConfig === 'function'
-        ? UIManager.getViewManagerConfig.bind(UIManager)
-        : null;
-    if (getConfig) {
-      return getConfig('AIRMap') != null || getConfig('AIRGoogleMap') != null;
-    }
-    const managers = UIManager as unknown as Record<string, unknown>;
-    return managers.AIRMap != null || managers.AIRGoogleMap != null;
-  } catch {
-    return false;
-  }
 }
 
 type MapBoundaryProps = {
@@ -151,6 +136,7 @@ export function LiveMap({
   accent = colors.primary,
   direction = 'toStore',
   destination,
+  destinationLabel,
   origin,
   animateBike = false,
   onRouteInfo,
@@ -158,8 +144,10 @@ export function LiveMap({
   style,
 }: LiveMapProps) {
   const mapRef = useRef<MapView | null>(null);
-  const didFit = useRef(false);
   const lastRouteOrigin = useRef<LatLng | null>(null);
+  const fittedKey = useRef('');
+  const followFrom = useRef<LatLng | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   const [rider, setRider] = useState<GpsPoint | null>(
     () => getLastGpsPoint() || null,
   );
@@ -216,7 +204,8 @@ export function LiveMap({
       : null;
 
   useEffect(() => {
-    didFit.current = false;
+    fittedKey.current = '';
+    followFrom.current = null;
     lastRouteOrigin.current = null;
     setRoute(null);
   }, [dest?.latitude, dest?.longitude]);
@@ -294,20 +283,83 @@ export function LiveMap({
     return () => clearInterval(id);
   }, [animateBike, routePoints]);
 
-  useEffect(() => {
-    if (!mapRef.current || routePoints.length === 0 || didFit.current) {
+  const fitFrame = (points: LatLng[]) => {
+    const map = mapRef.current;
+    if (!map || points.length === 0) {
       return;
     }
-    didFit.current = true;
-    if (routePoints.length === 1) {
-      mapRef.current.animateToRegion(regionFor(routePoints), 400);
+    if (points.length === 1) {
+      map.animateToRegion(regionFor(points), 450);
       return;
     }
-    mapRef.current.fitToCoordinates(routePoints, {
-      edgePadding: {top: 48, right: 40, bottom: 120, left: 40},
+    map.fitToCoordinates(points, {
+      edgePadding: {top: 88, right: 56, bottom: 190, left: 56},
       animated: true,
     });
-  }, [routePoints]);
+  };
+
+  // Overview of rider + destination once the map is ready and again when the
+  // drop changes (store, then customer). Later GPS ticks must not refit.
+  useEffect(() => {
+    if (!mapReady || !mapRef.current) {
+      return;
+    }
+    const frame: LatLng[] = [];
+    if (riderPoint) {
+      frame.push(riderPoint);
+    }
+    if (dest) {
+      frame.push(dest);
+    }
+    if (frame.length === 0) {
+      return;
+    }
+    const key = `${dest?.latitude ?? 'x'},${dest?.longitude ?? 'x'}|${
+      riderPoint ? 'gps' : 'none'
+    }`;
+    if (fittedKey.current === key) {
+      return;
+    }
+    fittedKey.current = key;
+    followFrom.current = riderPoint;
+    fitFrame(frame);
+    // riderPoint identity changes every GPS tick; only the first fix should fit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, dest?.latitude, dest?.longitude, riderPoint ? 1 : 0]);
+
+  // After the rider actually moves, follow them at street zoom toward the pin.
+  // animateCamera without an explicit zoom resets the map to the whole world.
+  useEffect(() => {
+    if (!mapReady || animateBike || !riderPoint || !followFrom.current) {
+      return;
+    }
+    if (!movedFarEnough(followFrom.current, riderPoint, 40)) {
+      return;
+    }
+    followFrom.current = riderPoint;
+    const bearing =
+      rider &&
+      rider.speed != null &&
+      rider.speed > 0.8 &&
+      rider.heading != null
+        ? rider.heading
+        : dest
+          ? headingBetween(riderPoint, dest)
+          : 0;
+    mapRef.current?.animateCamera(
+      {center: riderPoint, zoom: 16, heading: bearing, pitch: 0},
+      {duration: 700},
+    );
+  }, [
+    mapReady,
+    animateBike,
+    riderPoint?.latitude,
+    riderPoint?.longitude,
+    rider?.heading,
+    rider?.speed,
+    dest?.latitude,
+    dest?.longitude,
+  ]);
 
   const wrapStyle: StyleProp<ViewStyle> = fill
     ? [styles.wrap, styles.fill, style]
@@ -336,34 +388,35 @@ export function LiveMap({
     </View>
   );
 
-  if (!isNativeMapsAvailable()) {
-    if (dest || riderPoint) {
-      return webFallback;
-    }
-    return placeholder;
-  }
-
   if (!dest && !riderPoint) {
     return placeholder;
   }
 
   const storeIsDest = direction === 'toStore';
+  const riderHeading =
+    rider && rider.speed != null && rider.speed > 0.8 && rider.heading != null
+      ? rider.heading
+      : riderPoint && dest
+        ? headingBetween(riderPoint, dest)
+        : 0;
 
   return (
     <MapErrorBoundary fallback={webFallback}>
-      <View style={wrapStyle} pointerEvents="box-none">
+      <View style={wrapStyle} collapsable={false} pointerEvents="box-none">
         <MapView
           ref={mapRef}
           style={StyleSheet.absoluteFill}
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
           initialRegion={initialRegion}
-          showsUserLocation={!fixedOrigin && !animateBike}
+          onMapReady={() => setMapReady(true)}
+          showsUserLocation={false}
           showsMyLocationButton={false}
           showsCompass={false}
           toolbarEnabled={false}
-          rotateEnabled={false}
+          rotateEnabled
           pitchEnabled={false}
-          followsUserLocation={!fixedOrigin && !dest && !animateBike}>
+          followsUserLocation={false}
+          moveOnMarkerPress={false}>
           {animateBike && bike ? (
             <Marker
               coordinate={bike.coord}
@@ -376,18 +429,23 @@ export function LiveMap({
               identifier="bike">
               <BikeMarkerView />
             </Marker>
-          ) : riderPoint && !fixedOrigin ? null : riderPoint ? (
+          ) : riderPoint ? (
             <Marker
               coordinate={riderPoint}
               title="You"
-              pinColor={accent}
-              identifier="rider"
-            />
+              anchor={{x: 0.5, y: 0.5}}
+              rotation={riderHeading - 90}
+              flat
+              zIndex={8}
+              tracksViewChanges={Platform.OS === 'android'}
+              identifier="rider">
+              <BikeMarkerView />
+            </Marker>
           ) : null}
           {dest ? (
             <Marker
               coordinate={dest}
-              title={storeIsDest ? 'Darkstore' : 'Adyar'}
+              title={destinationLabel || (storeIsDest ? 'Store' : 'Customer')}
               pinColor={colors.dangerBright}
               identifier="destination"
             />
@@ -396,8 +454,7 @@ export function LiveMap({
             <Polyline
               coordinates={routePoints}
               strokeColor={accent}
-              strokeWidth={4}
-              lineDashPattern={route ? undefined : [8, 10]}
+              strokeWidth={5}
             />
           ) : null}
         </MapView>
@@ -413,7 +470,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#e6ede6',
     borderBottomWidth: 1,
     borderBottomColor: colors.neutralTile,
-    overflow: 'hidden',
   },
   fill: {flex: 1},
 });

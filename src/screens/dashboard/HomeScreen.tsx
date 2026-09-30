@@ -9,11 +9,9 @@ import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {
   BoxIcon,
-  CalendarIcon,
   ClockMiniIcon,
   BoxSmallIcon,
   ClockSmallIcon,
-  CalendarSmallIcon,
   VanIcon,
   BellIcon,
   WarningIcon,
@@ -22,7 +20,6 @@ import {
 } from '../../components/common/Icons';
 import {Banner} from '../../components/feedback/Banner';
 import {StatCard} from '../../components/cards/StatCard';
-import {Card} from '../../components/cards/Card';
 import {GradientView} from '../../components/common/GradientView';
 import {ProgressBar} from '../../components/feedback/ProgressBar';
 import {ToggleSwitch} from '../../components/inputs/ToggleSwitch';
@@ -142,10 +139,9 @@ export function HomeScreen() {
     setHomeLoading(true);
     setHomeError('');
     try {
-      const [dashRes, profileRes, shifts, incentiveRes] = await Promise.all([
+      const [dashRes, profileRes, incentiveRes] = await Promise.all([
         riderApi.getDashboardToday(),
         profileApi.getProfile(),
-        riderApi.getShifts().catch(() => [] as Awaited<ReturnType<typeof riderApi.getShifts>>),
         riderApi.getIncentiveToday(),
       ]);
       if (dashRes.ok && dashRes.data) {
@@ -176,7 +172,7 @@ export function HomeScreen() {
       if (incentiveRes.ok && incentiveRes.data) {
         setIncentive(incentiveRes.data);
       }
-      const patch: Partial<typeof state> = {shifts};
+      const patch: Partial<typeof state> = {};
       if (
         dashRes.ok &&
         typeof dashRes.data?.isOnline === 'boolean' &&
@@ -541,13 +537,6 @@ export function HomeScreen() {
             value={fmtStat(dashboard?.onlineHours, '0')}
             label="Online Hours"
           />
-          <StatCard
-            style={styles.gridItem}
-            iconBg={colors.warnBg}
-            icon={<CalendarSmallIcon />}
-            value={fmtStat(dashboard?.slotsCompleted, '0')}
-            label="Slots Completed"
-          />
           {dashboard?.distanceKmToday != null && (
             <StatCard
               style={styles.gridItem}
@@ -602,30 +591,6 @@ export function HomeScreen() {
           </AppText>
         </View>
       </GradientView>
-
-      {/* book slots */}
-      <Card
-        onPress={() => {
-          actions.setPrev('home');
-          nav.navigate('Shifts');
-        }}
-        padded={false}
-        style={styles.bookRow}>
-        <View style={styles.bookInner}>
-          <View style={styles.bookLeft}>
-            <View style={styles.bookIconTile}>
-              <CalendarIcon />
-            </View>
-            <View>
-              <AppText style={styles.bookTitle}>Book More Slots</AppText>
-              <AppText style={styles.bookSub}>
-                Schedule your upcoming shifts
-              </AppText>
-            </View>
-          </View>
-          <AppText style={styles.chevGrey}>›</AppText>
-        </View>
-      </Card>
 
       {/* ── Documents Required Modal ── */}
       <Modal

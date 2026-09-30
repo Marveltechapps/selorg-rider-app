@@ -41,14 +41,24 @@ function mapOrder(dto: OrderListItemDto): Order {
     // Carrying the drop coordinates in the list means the Nav map can pin the
     // customer immediately, instead of showing an empty map until the
     // order-detail request comes back.
-    ...(dto.deliverLatitude != null && dto.deliverLongitude != null
-      ? {
-          deliverCoords: {
-            latitude: dto.deliverLatitude,
-            longitude: dto.deliverLongitude,
-          },
-        }
-      : {}),
+    ...(() => {
+      const latitude = Number(dto.deliverLatitude);
+      const longitude = Number(dto.deliverLongitude);
+      return Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        !(latitude === 0 && longitude === 0)
+        ? {deliverCoords: {latitude, longitude}}
+        : {};
+    })(),
+    ...(() => {
+      const latitude = Number(dto.pickupLatitude);
+      const longitude = Number(dto.pickupLongitude);
+      return Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        !(latitude === 0 && longitude === 0)
+        ? {pickupCoords: {latitude, longitude}}
+        : {};
+    })(),
     time:
       dto.time ??
       (dto.etaMinutes != null ? `${dto.etaMinutes} min` : ''),
@@ -69,12 +79,14 @@ function extractItems(detail: OrderDetailDto): OrderItem[] {
     return detail.itemsList.map(i => ({
       name: i.name,
       qty: i.qty,
+      image: i.image || null,
     }));
   }
   if (Array.isArray(detail.items)) {
     return detail.items.map(i => ({
       name: i.name,
       qty: i.qty ?? i.quantity ?? '1',
+      image: i.image || null,
     }));
   }
   return [];
@@ -291,10 +303,12 @@ export const orderApi: OrderApi = {
       } as CompleteDeliveryDto);
     }
     const body: Record<string, unknown> = {
-      otp,
       photo: opts?.photo ?? false,
     };
-    if (opts?.photoId) {
+    if (otp && /^\d{4}$/.test(otp)) {
+      body.otp = otp;
+    }
+    if (opts?.photoId && /^[a-f\d]{24}$/i.test(opts.photoId)) {
       body.photoId = opts.photoId;
     }
     if (opts?.codCollected != null) {

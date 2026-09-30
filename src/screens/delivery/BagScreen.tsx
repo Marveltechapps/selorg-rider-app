@@ -1,6 +1,7 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -35,6 +36,8 @@ export function BagScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const ordersRef = useRef(state.orders);
+  ordersRef.current = state.orders;
   const items = state.bagItems;
   const done = checkedCount(state);
   const allDone = allItemsChecked(state);
@@ -58,8 +61,25 @@ export function BagScreen() {
       riderSocketService.on('order.picked', onStage),
       riderSocketService.on('order:status', onStage),
     ];
+    const applyRack = (raw: unknown) => {
+      const payload = (raw ?? {}) as {orderId?: string; dispatchBay?: string; rackCode?: string};
+      const bay = String(payload.dispatchBay || payload.rackCode || '').trim();
+      if (!bay || !a?.id || (payload.orderId && payload.orderId !== a.id)) {
+        return;
+      }
+      actions.patch({
+        orders: ordersRef.current.map(order =>
+          order.id === a.id ? {...order, bay} : order,
+        ),
+      });
+    };
+    unsubs.push(
+      riderSocketService.on('order.picked', applyRack),
+      riderSocketService.on('order.handed_over', applyRack),
+      riderSocketService.on('order:ready_for_dispatch', applyRack),
+    );
     return () => unsubs.forEach(u => u());
-  }, [a?.id]);
+  }, [a?.id, actions]);
 
   const [confirming, setConfirming] = useState(false);
 
@@ -134,7 +154,7 @@ export function BagScreen() {
         <View>
           <AppText style={styles.title}>Verify & Collect</AppText>
           <AppText style={styles.sub}>
-            {a.num} · {a.bay}
+            {a.bay ? `${a.num} · ${a.bay}` : `${a.num} · Waiting for the rack`}
           </AppText>
         </View>
       </View>
@@ -203,6 +223,11 @@ export function BagScreen() {
                     onToggle={() => actions.toggleItem(i)}
                     boxOnly
                   />
+                  {it.image ? (
+                    <Image source={{uri: it.image}} style={styles.itemImage} />
+                  ) : (
+                    <View style={styles.itemImage} />
+                  )}
                   <View style={styles.rowText}>
                     <AppText style={styles.itemName}>{it.name}</AppText>
                     <AppText style={styles.itemQty}>{it.qty}</AppText>
@@ -222,9 +247,15 @@ export function BagScreen() {
           <ActivityIndicator color={colors.primary} />
         ) : (
           <PrimaryButton
-            label={allDone ? 'Confirm Pickup' : 'Check all items to continue'}
+            label={
+              !a.bay
+                ? 'Waiting for the picker to place the bag'
+                : allDone
+                  ? 'Confirm Pickup'
+                  : 'Check all items to continue'
+            }
             onPress={handleConfirmPickup}
-            disabled={!allDone || loading}
+            disabled={!a.bay || !allDone || loading}
           />
         )}
       </View>
@@ -306,6 +337,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   rowText: {flex: 1},
+  itemImage: {width: 44, height: 44, borderRadius: 10, backgroundColor: colors.neutralTile},
   itemName: {fontWeight: '700', fontSize: 13, color: colors.ink},
   itemQty: {fontWeight: '400', fontSize: 11, color: colors.textMuted},
   footer: {padding: 16, borderTopWidth: 1, borderTopColor: colors.divider},

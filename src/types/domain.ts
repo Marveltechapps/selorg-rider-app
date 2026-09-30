@@ -77,6 +77,7 @@ export interface Order {
 export interface OrderItem {
   name: string;
   qty: string;
+  image?: string | null;
 }
 
 export interface BulkOrder {

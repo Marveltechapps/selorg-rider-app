@@ -13,6 +13,7 @@ import {orderApi} from '../../services/api/orderApi';
 import {applyDetailCoords, deliverDestination} from '../../utils/mapCoords';
 import {openDialer} from '../../utils/phone';
 import {openMapsNavigation} from '../../utils/openMaps';
+import {geocodePlace} from '../../services/maps/directions';
 import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {colors} from '../../theme';
 import type {LatLng} from 'react-native-maps';
@@ -52,8 +53,17 @@ export function NavScreen() {
         return;
       }
       const enriched = applyDetailCoords(a, detail.data);
-      const drop = deliverDestination(enriched, detail.data);
-      if (drop) {
+      let drop = deliverDestination(enriched, detail.data);
+      if (!drop) {
+        const delivery = detail.data.delivery;
+        const label =
+          (delivery && typeof delivery === 'object' && delivery.address) ||
+          detail.data.deliver ||
+          enriched.deliver ||
+          a.deliver;
+        drop = label ? await geocodePlace(label) : null;
+      }
+      if (!cancelled && drop) {
         setDestination(drop);
       }
       const delivery = detail.data.delivery;
@@ -112,8 +122,8 @@ export function NavScreen() {
       <View style={styles.flex}>
         <LiveMap
           fill
-          animateBike
           direction="toCustomer"
+          destinationLabel="Customer"
           accent={colors.primary}
           destination={destination}
           onRouteInfo={info => {

@@ -42,7 +42,12 @@ export function BulkVerifyScreen() {
         setError(result.error || 'Photo upload failed. Please try again.');
         return;
       }
-      setPhotoId(result.data?.photoId || 'uploaded');
+      const id = result.data?.photoId;
+      if (!id || !/^[a-f\d]{24}$/i.test(id)) {
+        setError('The photo did not save. Please take it again.');
+        return;
+      }
+      setPhotoId(id);
       if (!state.bulkPhotoTaken) {
         actions.toggleBulkPhoto();
       }

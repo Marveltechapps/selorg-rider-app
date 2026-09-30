@@ -6,7 +6,6 @@ import {AppText} from '../../components/common/AppText';
 import {
   GearIcon,
   DocumentIcon,
-  CalendarIcon as CalendarMenuIcon,
   MoneyIcon,
   WalletIcon,
   BellIcon,
@@ -101,13 +100,6 @@ export function ProfileScreen() {
           label: 'Documents & KYC',
           sub: 'View document status',
           route: 'Docs',
-        },
-        {
-          icon: <CalendarMenuIcon size={16} color={colors.info} />,
-          bg: colors.infoBg,
-          label: 'My Shifts',
-          sub: 'Manage upcoming slots',
-          route: 'Shifts',
         },
         {
           icon: <MoneyIcon size={16} color={colors.warn} />,

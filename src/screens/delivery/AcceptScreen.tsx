@@ -75,7 +75,7 @@ export function AcceptScreen() {
             <View style={styles.divider} />
             <PickupDropTimeline
               pickup={a.pickup}
-              pickupSub={a.bay}
+              pickupSub={a.bay || 'Waiting for the picker to place the bag'}
               deliver={a.deliver}
               minConnector={30}
             />

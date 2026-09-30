@@ -11,6 +11,8 @@ import {TextButton} from '../buttons/TextButton';
 import {useRider} from '../../store/RiderContext';
 import {PAY_METHODS, depositBtnLabel, payMethodName} from '../../mock';
 import {riderApi} from '../../services/api/riderApi';
+import {PaynimoCheckout} from '../payments/PaynimoCheckout';
+import type {FloatDepositSessionDto} from '../../types/api';
 import {colors, radius, FONT_FAMILY} from '../../theme';
 
 /** FloatCash → "Deposit cash" sheet (form + recorded state). */
@@ -19,6 +21,82 @@ export function DepositSheet() {
   const open = state.depositStage === 'form' || state.depositStage === 'done';
   const cash = state.floatingCash.toLocaleString('en-IN');
   const [submitting, setSubmitting] = useState(false);
+  const [checkout, setCheckout] = useState<FloatDepositSessionDto | null>(null);
+
+  function applyDeposit(ref: string, amount: number, methodName: string, cashInHand?: number) {
+    actions.confirmDeposit(ref, amount, methodName);
+    if (cashInHand != null) {
+      actions.patch({floatingCash: cashInHand});
+    }
+    setCheckout(null);
+  }
+
+  async function pollPaid(session: FloatDepositSessionDto) {
+    setSubmitting(true);
+    try {
+      const status = await riderApi.floatDepositStatus(session.orderId);
+      const settled = status.data?.deposit;
+      if (status.ok && status.data?.settled && settled?.ref) {
+        applyDeposit(
+          settled.ref,
+          settled.amount,
+          settled.methodLabel ?? payMethodName(state.payMethod),
+          status.data?.cashInHand ?? settled.cashInHand,
+        );
+        return;
+      }
+      actions.patch({depositError: status.error || 'Payment is not confirmed yet. Cash in hand is unchanged.'});
+      setCheckout(null);
+    } catch {
+      actions.patch({depositError: 'Could not confirm the Worldline payment'});
+      setCheckout(null);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function settleCheckout(session: FloatDepositSessionDto, response: unknown) {
+    setSubmitting(true);
+    actions.patch({depositError: ''});
+    try {
+      const result = await riderApi.completeFloatDeposit(session.orderId, session.txnId, response);
+      const paid = result.data?.deposit;
+      if (result.ok && paid?.ref) {
+        applyDeposit(
+          paid.ref,
+          paid.amount,
+          paid.methodLabel ?? payMethodName(state.payMethod),
+          result.data?.cashInHand ?? paid.cashInHand,
+        );
+        return;
+      }
+      const status = await riderApi.floatDepositStatus(session.orderId);
+      const settled = status.data?.deposit;
+      if (status.ok && status.data?.settled && settled?.ref) {
+        applyDeposit(
+          settled.ref,
+          settled.amount,
+          settled.methodLabel ?? payMethodName(state.payMethod),
+          status.data?.cashInHand ?? settled.cashInHand,
+        );
+        return;
+      }
+      const gatewayStatus = String(result.data?.status || '').toLowerCase();
+      if (gatewayStatus === 'cancelled' || gatewayStatus === 'canceled') {
+        actions.patch({depositError: 'Payment cancelled. Cash in hand is unchanged.'});
+      } else {
+        actions.patch({
+          depositError: result.error || result.data?.statusMessage || status.error || 'Payment was not completed',
+        });
+      }
+      setCheckout(null);
+    } catch {
+      actions.patch({depositError: 'Could not confirm the Worldline payment'});
+      setCheckout(null);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleConfirm() {
     const amt = Number(state.depositAmt);
@@ -32,22 +110,16 @@ export function DepositSheet() {
     setSubmitting(true);
     actions.patch({depositError: ''});
     try {
-      const result = await riderApi.recordDeposit(amt, state.payMethod);
-      if (!result.ok || !result.data?.ref) {
+      const result = await riderApi.startFloatDeposit(amt, state.payMethod);
+      if (!result.ok || !result.data?.sessionPayload || !result.data.orderId) {
         actions.patch({
-          depositError: result.error || 'Could not record deposit',
+          depositError: result.error || 'Could not open Worldline',
         });
         return;
       }
-      const ref = result.data.ref;
-      const methodName =
-        result.data.methodLabel ?? payMethodName(state.payMethod);
-      actions.confirmDeposit(ref, amt, methodName);
-      if (result.data?.cashInHand != null) {
-        actions.patch({floatingCash: result.data.cashInHand});
-      }
+      setCheckout(result.data);
     } catch {
-      actions.patch({depositError: 'Could not record deposit'});
+      actions.patch({depositError: 'Could not open Worldline'});
     } finally {
       setSubmitting(false);
     }
@@ -59,7 +131,7 @@ export function DepositSheet() {
         <>
           <SheetHeading
             title="Deposit cash"
-            subtitle="Hand cash to your hub and record it here"
+            subtitle="Pay Selorg through Worldline. Cash in hand drops only after payment succeeds."
           />
           <View style={styles.amountBox}>
             <AppText style={styles.rupee}>₹</AppText>
@@ -124,8 +196,8 @@ export function DepositSheet() {
           <AppText style={styles.doneTitle}>Deposit recorded</AppText>
           <AppText style={styles.doneBody}>
             ₹{Number(state.depositedAmt || 0).toLocaleString('en-IN')} deposited
-            via {state.depositMethodName}.{'\n'}A receipt has been sent to your
-            app.
+            via Worldline ({state.depositMethodName}).{'\n'}Cash in hand updates
+            after the payment is verified.
           </AppText>
           <View style={styles.remainCard}>
             <View>
@@ -145,6 +217,21 @@ export function DepositSheet() {
           />
         </View>
       )}
+      {checkout ? (
+        <PaynimoCheckout
+          session={checkout}
+          onResult={response => {
+            void settleCheckout(checkout, response);
+          }}
+          onReturn={() => {
+            void pollPaid(checkout);
+          }}
+          onClose={() => {
+            setCheckout(null);
+            actions.patch({depositError: 'Payment closed. Cash in hand is unchanged.'});
+          }}
+        />
+      ) : null}
     </BottomSheet>
   );
 }

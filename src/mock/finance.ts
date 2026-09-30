@@ -12,21 +12,21 @@ export const PAY_METHODS: Array<{
     icon: 'smartphone',
     iconBg: 'rgba(35,114,39,.1)',
     label: 'UPI',
-    sub: 'GPay, PhonePe, Paytm & more',
+    sub: 'Pay through Worldline',
   },
   {
     id: 'bank',
     icon: 'bank',
     iconBg: 'rgba(37,99,235,.1)',
     label: 'Bank transfer',
-    sub: 'NEFT / IMPS to hub account',
+    sub: 'Net banking through Worldline',
   },
   {
     id: 'card',
     icon: 'card',
     iconBg: 'rgba(124,58,237,.1)',
     label: 'Card',
-    sub: 'Debit or credit at the hub',
+    sub: 'Debit or credit through Worldline',
   },
 ];
 
@@ -36,10 +36,10 @@ export function payMethodName(id: string): string {
 
 export function depositBtnLabel(method: string): string {
   if (method === 'bank') {
-    return 'Confirm bank deposit';
+    return 'Pay with net banking';
   }
   if (method === 'card') {
-    return 'Confirm card deposit';
+    return 'Pay with card';
   }
-  return 'Confirm UPI deposit';
+  return 'Pay with UPI';
 }

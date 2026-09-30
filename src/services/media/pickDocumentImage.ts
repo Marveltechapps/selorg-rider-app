@@ -1,4 +1,4 @@
-import {Alert, Platform} from 'react-native';
+import {Alert, Linking, PermissionsAndroid, Platform} from 'react-native';
 import {
   launchCamera,
   launchImageLibrary,
@@ -64,16 +64,27 @@ function mimeFromName(name?: string, fallback = 'image/jpeg'): string {
   return fallback;
 }
 
-function validateAsset(asset?: Asset | null): PickedDocumentImage | null {
+function normalizeUri(uri: string): string {
+  if (Platform.OS === 'android' && uri.startsWith('/')) {
+    return `file://${uri}`;
+  }
+  return uri;
+}
+
+function validateAsset(
+  asset?: Asset | null,
+  fromCamera = false,
+): PickedDocumentImage | null {
   if (!asset?.uri) {
     return null;
   }
-  const fileName = asset.fileName || undefined;
-  const mime = (asset.type || mimeFromName(fileName || asset.uri)).toLowerCase();
-  const ext = extOf(fileName || asset.uri);
+  const uri = normalizeUri(asset.uri);
+  const fileName = asset.fileName || (fromCamera ? 'delivery.jpg' : undefined);
+  const mime = (asset.type || mimeFromName(fileName || uri)).toLowerCase();
+  const ext = extOf(fileName || uri);
   const mimeOk = ALLOWED_MIME.has(mime);
   const extOk = ALLOWED_EXT.has(ext);
-  if (!mimeOk && !extOk) {
+  if (!mimeOk && !extOk && !fromCamera) {
     Alert.alert(
       'Unsupported file',
       'Please upload a JPG, JPEG, PNG, WEBP, or HEIC image.',
@@ -85,30 +96,90 @@ function validateAsset(asset?: Asset | null): PickedDocumentImage | null {
     return null;
   }
   return {
-    uri: asset.uri,
-    fileName,
-    mimeType: mimeOk ? mime : mimeFromName(fileName || asset.uri),
+    uri,
+    fileName: fileName || 'delivery.jpg',
+    mimeType: mimeOk ? mime : 'image/jpeg',
   };
 }
 
-async function fromCamera(): Promise<PickedDocumentImage | null> {
-  const result = await launchCamera({
-    ...PICKER_OPTS,
-    saveToPhotos: false,
-    cameraType: 'back',
+export function openAppSettings(): void {
+  void Linking.openSettings();
+}
+
+/** Android only opens the camera when CAMERA is both declared and granted. */
+export async function ensureCameraPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+  const already = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
+  if (already) {
+    return true;
+  }
+  const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
+    title: 'Camera access',
+    message: 'Allow the camera so you can photograph the delivered package.',
+    buttonPositive: 'Allow',
+    buttonNegative: 'Not now',
   });
-  if (result.didCancel || result.errorCode) {
-    if (result.errorCode === 'permission') {
+  if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+    Alert.alert(
+      'Camera access is off',
+      'Turn on camera access for Selorg in Settings, then take the delivery photo.',
+      [
+        {text: 'Not now', style: 'cancel'},
+        {text: 'Open Settings', onPress: openAppSettings},
+      ],
+    );
+  }
+  return result === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/** Opens the camera directly. Used for proof of delivery, where a chooser dialog blocks the camera on Android. */
+export async function captureCameraPhoto(): Promise<PickedDocumentImage | null> {
+  const allowed = await ensureCameraPermission();
+  if (!allowed) {
+    Alert.alert(
+      'Permission needed',
+      'Allow camera access in Settings to photograph the delivery.',
+    );
+    return null;
+  }
+  return fromCamera();
+}
+
+async function fromCamera(): Promise<PickedDocumentImage | null> {
+  const allowed = await ensureCameraPermission();
+  if (!allowed) {
+    return null;
+  }
+  const result = await launchCamera({
+    mediaType: 'photo',
+    cameraType: 'back',
+    saveToPhotos: false,
+    quality: 0.8 as PhotoQuality,
+    maxWidth: 1600,
+    maxHeight: 1600,
+    includeBase64: false,
+  });
+  if (result.didCancel) {
+    return null;
+  }
+  if (result.errorCode) {
+    if (result.errorCode === 'permission' || /permission/i.test(result.errorMessage || '')) {
       Alert.alert(
-        'Permission needed',
-        'Allow camera access in Settings to photograph your documents.',
+        'Camera access is off',
+        'Allow camera access for Selorg, then take the delivery photo.',
+        [
+          {text: 'Not now', style: 'cancel'},
+          {text: 'Open Settings', onPress: openAppSettings},
+        ],
       );
     } else if (result.errorMessage) {
       Alert.alert('Camera', result.errorMessage);
     }
     return null;
   }
-  return validateAsset(result.assets?.[0]);
+  return validateAsset(result.assets?.[0], true);
 }
 
 async function fromGallery(): Promise<PickedDocumentImage | null> {

@@ -144,6 +144,8 @@ export interface OrderListItemDto {
   pickupDistance?: string;
   deliverLatitude?: number | null;
   deliverLongitude?: number | null;
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
   etaMinutes?: number;
   time?: string;
   items: number;
@@ -189,8 +191,8 @@ export interface OrderDetailDto {
   placedAt?: string | null;
   status?: string;
   bagCode?: string;
-  itemsList?: Array<{name: string; qty: string}>;
-  items?: number | Array<{name: string; qty?: string; quantity?: string}>;
+  itemsList?: Array<{name: string; qty: string; image?: string | null}>;
+  items?: number | Array<{name: string; qty?: string; quantity?: string; image?: string | null}>;
   customer?: {
     name?: string;
     phoneMasked?: string;
@@ -314,6 +316,38 @@ export interface CashTxnDto {
   ref?: string | null;
   method?: string | null;
   status?: string;
+}
+
+export interface FloatDepositSessionDto {
+  paymentId: string;
+  purpose: string;
+  orderId: string;
+  txnId: string;
+  amount: number;
+  method: string;
+  sessionPayload: {
+    features?: Record<string, unknown>;
+    consumerData: Record<string, unknown>;
+  };
+}
+
+export interface FloatDepositCompleteDto {
+  orderId: string;
+  txnId: string;
+  status: string;
+  statusMessage?: string;
+  purpose?: string;
+  deposit?: DepositResultDto | null;
+  cashInHand?: number;
+}
+
+export interface FloatDepositStatusDto {
+  orderId: string;
+  uiState?: string;
+  settled?: boolean;
+  deposit?: DepositResultDto | null;
+  cashInHand?: number;
+  purpose?: string;
 }
 
 export interface DepositResultDto {
