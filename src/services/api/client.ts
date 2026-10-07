@@ -1,4 +1,4 @@
-import {environment} from '../../config/environment';
+import {environment, getApiBaseUrl, pinApiBaseUrl} from '../../config/environment';
 import type {ServiceEnvelope} from '../../types/api';
 import {storageService, STORAGE_KEYS} from '../storage/storageService';
 
@@ -9,7 +9,97 @@ function apiHosts(): string[] {
   if (hosts.length > 0) {
     return hosts;
   }
-  return API_BASE_URL ? [API_BASE_URL] : [];
+  return getApiBaseUrl() ? [getApiBaseUrl()] : [];
+}
+
+const PROBE_TIMEOUT_MS = 2500;
+let reachablePinned = false;
+let probeInFlight: Promise<boolean> | null = null;
+
+function originOf(base: string): string {
+  return base.replace(/\/api\/v1\/?$/i, '');
+}
+
+async function probeBase(base: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${originOf(base)}/health`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Pin the first candidate whose GET /health succeeds. Parallel, so a dead host cannot stall OTP. */
+async function discoverReachableBase(): Promise<boolean> {
+  const bases = apiHosts();
+  if (bases.length === 0) {
+    return false;
+  }
+  if (bases.length === 1 && bases[0].startsWith('https://')) {
+    pinApiBaseUrl(bases[0]);
+    return true;
+  }
+
+  const winner = await new Promise<string | null>(resolve => {
+    let pending = bases.length;
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      resolve(value);
+    };
+    for (const base of bases) {
+      void probeBase(base).then(ok => {
+        if (ok) {
+          finish(base);
+        }
+        pending -= 1;
+        if (pending === 0) {
+          finish(null);
+        }
+      });
+    }
+  });
+
+  if (!winner) {
+    if (__DEV__) {
+      console.warn('[SelorgRider] No API host reachable. Tried:', bases.join(', '));
+    }
+    return false;
+  }
+  pinApiBaseUrl(winner);
+  if (__DEV__) {
+    console.log('[SelorgRider] API host pinned:', winner);
+  }
+  return true;
+}
+
+export async function ensureReachableApiHost(force = false): Promise<boolean> {
+  if (reachablePinned && !force) {
+    return true;
+  }
+  if (probeInFlight) {
+    return probeInFlight;
+  }
+  reachablePinned = false;
+  probeInFlight = discoverReachableBase()
+    .then(ok => {
+      reachablePinned = ok;
+      return ok;
+    })
+    .finally(() => {
+      probeInFlight = null;
+    });
+  return probeInFlight;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -22,12 +112,11 @@ function isAbortError(err: unknown): boolean {
 async function fetchWithHostFallback(
   path: string,
   init: RequestInit,
-): Promise<{res: Response} | {networkError: true; aborted: boolean}> {
-  // Use only the primary API host. Multi-host probing made Send/Verify OTP
-  // feel "stuck" for 12–20s+ whenever the first candidate was wrong or offline.
-  const host = apiHosts()[0];
-  if (!host) {
-    return {networkError: true, aborted: false};
+): Promise<{res: Response} | {networkError: true; aborted: boolean; retryable: boolean}> {
+  const discovered = await ensureReachableApiHost();
+  const host = getApiBaseUrl();
+  if (!discovered || !host) {
+    return {networkError: true, aborted: false, retryable: false};
   }
   const controller = new AbortController();
   const timeoutMs = Math.min(environment.requestTimeoutMs, 8000);
@@ -41,7 +130,7 @@ async function fetchWithHostFallback(
     return {res};
   } catch (err) {
     clearTimeout(timer);
-    return {networkError: true, aborted: isAbortError(err)};
+    return {networkError: true, aborted: isAbortError(err), retryable: true};
   }
 }
 
@@ -314,10 +403,20 @@ export async function request<T>(
     headers['Idempotency-Key'] = newIdempotencyKey();
   }
 
-  const fetched = await fetchWithHostFallback(path, {
+  let fetched = await fetchWithHostFallback(path, {
     ...restInit,
     headers,
   });
+  if ('networkError' in fetched && fetched.retryable) {
+    // The pinned host can go stale (Wi‑Fi change, adb reverse dropped). Probe again once.
+    const recovered = await ensureReachableApiHost(true);
+    if (recovered) {
+      fetched = await fetchWithHostFallback(path, {
+        ...restInit,
+        headers,
+      });
+    }
+  }
   if ('networkError' in fetched) {
     return {
       ok: false,
@@ -414,11 +513,21 @@ export async function requestMultipart<T>(
     headers['Idempotency-Key'] = newIdempotencyKey();
   }
 
-  const fetched = await fetchWithHostFallback(path, {
+  let fetched = await fetchWithHostFallback(path, {
     method: init?.method ?? 'POST',
     headers,
     body: formData,
   });
+  if ('networkError' in fetched && fetched.retryable) {
+    const recovered = await ensureReachableApiHost(true);
+    if (recovered) {
+      fetched = await fetchWithHostFallback(path, {
+        method: init?.method ?? 'POST',
+        headers,
+        body: formData,
+      });
+    }
+  }
   if ('networkError' in fetched) {
     return {
       ok: false,

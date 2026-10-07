@@ -5,12 +5,14 @@ import {
   DEV_API_BASE_URL as ENV_DEV_API_BASE_URL_DOT,
   PROD_API_BASE_URL as ENV_PROD_API_BASE_URL_DOT,
 } from '@env';
+import {DEV_LAN_HOSTS} from './devHosts.generated';
 
 /**
- * API host resolution matches the working Customer app:
- * 1. DEV_API_BASE_URL / API_BASE_URL from .env (via react-native-dotenv)
- * 2. Metro packager LAN IP → local selorg-service
- * 3. Android emulator / iOS simulator loopback
+ * Dev API host:
+ * Physical Android → the LAN IP Metro already loaded JS from, then this PC's
+ * current Wi‑Fi addresses. 127.0.0.1 only works while `adb reverse tcp:3333`
+ * is alive; pinning it first is what produced "Network unavailable."
+ * Android emulator → 10.0.2.2 (host loopback).
  *
  * Picker/Rider routes are mounted at `/api/v1/picker/*`, so the base is `/api/v1`
  * (Customer uses `/api/v1/customer`).
@@ -57,9 +59,36 @@ function isLoopbackHost(host: string): boolean {
   return h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0';
 }
 
-/** Android emulator host-loopback — useless on a physical phone. */
-function isEmulatorOnlyUrl(url: string): boolean {
-  return /:\/\/(10\.0\.2\.2|10\.0\.3\.2)(:|\/|$)/i.test(url);
+function isEmulatorOnlyHost(host: string): boolean {
+  return host === '10.0.2.2' || host === '10.0.3.2';
+}
+
+function isAndroidEmulator(): boolean {
+  if (Platform.OS !== 'android') {
+    return false;
+  }
+  const fromNative = (NativeModules.PlatformConstants || {}) as Record<string, string>;
+  const fromPlatform = (
+    (Platform as unknown as {constants?: Record<string, string>}).constants || {}
+  );
+  const constants = {...fromNative, ...fromPlatform};
+  const blob = `${constants.Fingerprint || ''} ${constants.Model || ''} ${constants.Brand || ''} ${constants.Manufacturer || ''}`.toLowerCase();
+  return (
+    blob.includes('generic') ||
+    blob.includes('emulator') ||
+    blob.includes('sdk_gphone') ||
+    blob.includes('goldfish') ||
+    blob.includes('ranchu')
+  );
+}
+
+function localBase(host: string): string {
+  return `http://${host}:${DEV_API_PORT}${DEV_API_PATH}`;
+}
+
+function hostOf(url: string): string {
+  const match = url.match(/^https?:\/\/([^/:?#]+)/i);
+  return (match?.[1] || '').trim();
 }
 
 function getDevApiCandidates(): string[] {
@@ -71,43 +100,48 @@ function getDevApiCandidates(): string[] {
     if (!url || preferred.includes(url)) {
       return;
     }
-    // Never put emulator-only hosts first when Metro is a real LAN IP.
-    if (
-      metroHost &&
-      !isLoopbackHost(metroHost) &&
-      isEmulatorOnlyUrl(url)
-    ) {
-      return;
-    }
     preferred.push(url);
   };
 
-  // adb reverse: Metro on localhost → API on 127.0.0.1 MUST win over LAN .env.
-  if (metroHost && isLoopbackHost(metroHost)) {
-    add(`http://127.0.0.1:${DEV_API_PORT}${DEV_API_PATH}`);
-    add(`http://localhost:${DEV_API_PORT}${DEV_API_PATH}`);
+  const addEnvIfRemote = () => {
+    for (const raw of [ENV_DEV_API_BASE_URL, ENV_API_BASE_URL]) {
+      const url = sanitizeApiBaseUrl(raw);
+      if (!url) {
+        continue;
+      }
+      const host = hostOf(url);
+      // Loopback in .env is not reachable from a phone unless adb reverse is up.
+      // It is added later as a fallback, never as the only target.
+      if (host && !isLoopbackHost(host) && !isEmulatorOnlyHost(host)) {
+        add(url);
+      }
+    }
+  };
+
+  if (Platform.OS === 'android') {
+    const emulator = isAndroidEmulator() || isEmulatorOnlyHost(metroHost);
+    if (emulator) {
+      add(localBase(metroHost === '10.0.3.2' ? '10.0.3.2' : '10.0.2.2'));
+      add(localBase('127.0.0.1'));
+    } else {
+      addEnvIfRemote();
+      if (metroHost && !isLoopbackHost(metroHost) && !isEmulatorOnlyHost(metroHost)) {
+        add(localBase(metroHost));
+      }
+      DEV_LAN_HOSTS.forEach(host => add(localBase(host)));
+      add(localBase('127.0.0.1'));
+    }
+  } else {
+    add(localBase('localhost'));
+    add(localBase('127.0.0.1'));
+    addEnvIfRemote();
+    if (metroHost && !isLoopbackHost(metroHost)) {
+      add(localBase(metroHost));
+    }
+    DEV_LAN_HOSTS.forEach(host => add(localBase(host)));
   }
 
-  // Explicit .env (127.0.0.1 for wireless ADB, or LAN IP when on same Wi‑Fi).
-  add(ENV_DEV_API_BASE_URL);
-  add(ENV_API_BASE_URL);
-
-  // Metro packager host → same machine as selorg-service.
-  if (metroHost && !isLoopbackHost(metroHost)) {
-    add(`http://${metroHost}:${DEV_API_PORT}${DEV_API_PATH}`);
-  }
-
-  // Emulator-only — do not prefer when Metro is already loopback via reverse.
-  if (Platform.OS === 'android' && !metroHost) {
-    add(`http://10.0.2.2:${DEV_API_PORT}${DEV_API_PATH}`);
-  }
-
-  // Do NOT append hosted dev-api as a silent fallback — it makes OTP slow and
-  // hits a different backend than local selorg-service.
-
-  return preferred.length > 0
-    ? preferred
-    : [HOSTED_DEV_API_BASE_URL];
+  return preferred.length > 0 ? preferred : [HOSTED_DEV_API_BASE_URL];
 }
 
 function getApiBaseUrls(): string[] {
@@ -123,8 +157,24 @@ function getApiBaseUrls(): string[] {
 
 const apiBaseUrls = getApiBaseUrls();
 
+let activeApiBaseUrl: string | null = null;
+
+/** Base URL of the host that last answered, or the first candidate. */
+export function getApiBaseUrl(): string {
+  return activeApiBaseUrl || apiBaseUrls[0] || '';
+}
+
+export function pinApiBaseUrl(url: string): void {
+  const next = sanitizeApiBaseUrl(url);
+  if (next) {
+    activeApiBaseUrl = next;
+  }
+}
+
 export const environment = {
-  apiBaseUrl: apiBaseUrls[0],
+  get apiBaseUrl() {
+    return getApiBaseUrl();
+  },
   apiBaseUrls,
   useMockData: false,
   otpLength: 4,

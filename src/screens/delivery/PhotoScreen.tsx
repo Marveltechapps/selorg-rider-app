@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, Pressable, StyleSheet, TextInput, View} from 'react-native';
+import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PopIn} from '../../components/feedback/PopIn';
@@ -73,12 +73,9 @@ export function PhotoScreen() {
     };
   }, [state.activeId]);
 
-  const [otp, setOtp] = useState('');
-  const otpValid = otp.length === 0 || otp.length === 4;
   // Cash must be handed over in person, so COD orders never allow no-contact.
   const noContactApplied = noContact && !isCod;
-  const canConfirm =
-    taken && !!photoId && otpValid && (!isCod || codConfirmed);
+  const canConfirm = taken && !!photoId && (!isCod || codConfirmed);
 
   const capturePhoto = async () => {
     if (capturing || loading) {
@@ -131,7 +128,7 @@ export function PhotoScreen() {
         setError('Take a photo of the package before confirming.');
         return;
       }
-      const result = await orderApi.confirmDelivery(state.activeId, otp, {
+      const result = await orderApi.confirmDelivery(state.activeId, '', {
         photo: true,
         photoId: id,
         noContactDelivery: noContactApplied || undefined,
@@ -159,7 +156,7 @@ export function PhotoScreen() {
         <View>
           <AppText style={styles.title}>Proof of Delivery</AppText>
           <AppText style={styles.sub}>
-            Photo of the package · customer code optional
+            Photo of the package
           </AppText>
         </View>
       </View>
@@ -208,24 +205,6 @@ export function PhotoScreen() {
           text="Make sure the package and door number are clearly visible for a valid delivery proof."
           style={styles.tip}
         />
-
-        {!noContactApplied && (
-          <View style={styles.otpRow}>
-            <AppText style={styles.codTitle}>Customer delivery code</AppText>
-            <AppText style={styles.codSub}>
-              Optional — ask the customer for the 4-digit code in their app
-            </AppText>
-            <TextInput
-              value={otp}
-              onChangeText={v => setOtp(v.replace(/\D/g, '').slice(0, 4))}
-              keyboardType="number-pad"
-              maxLength={4}
-              placeholder="• • • •"
-              placeholderTextColor={colors.textFaint}
-              style={[styles.otpInput, !otpValid && styles.otpInputError]}
-            />
-          </View>
-        )}
 
         {!isCod && (
           <Pressable
@@ -372,19 +351,4 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
   },
   noContactText: {flex: 1},
-  otpRow: {marginTop: 16},
-  otpInput: {
-    marginTop: 8,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.neutralTile,
-    backgroundColor: colors.fieldBg,
-    textAlign: 'center',
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 8,
-    color: colors.ink,
-  },
-  otpInputError: {borderColor: colors.danger},
 });

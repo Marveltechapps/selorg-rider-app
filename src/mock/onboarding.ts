@@ -68,7 +68,7 @@ export const KIT_LIST: KitItem[] = [
 /** `VEHICLES` — Auto / EV Auto are bulk-only; others are normal one-by-one. */
 export const VEHICLES: VehicleOption[] = [
   {id: 'bike', label: 'Motorbike', icon: 'bike'},
-  {id: 'scooter', label: 'Scooter', icon: 'scooter'},
+  {id: 'scooter', label: 'Scooty', icon: 'scooter'},
   {id: 'auto', label: 'Auto', icon: 'auto'},
   {id: 'ev_auto', label: 'EV Auto', icon: 'ev_auto'},
   {id: 'cycle', label: 'Bicycle', icon: 'cycle'},

@@ -10,16 +10,12 @@ import {
   WalletIcon,
   BellIcon,
   HeadphonesIcon,
-  MotorbikeIcon,
-  AutoRickshawIcon,
-  ClockSmallIcon,
 } from '../../components/common/Icons';
 import {GradientView} from '../../components/common/GradientView';
 import {StatTile} from '../../components/cards/StatTile';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {selectBulk} from '../../store/selectors';
 import {profileApi} from '../../services/api';
 import {riderApi} from '../../services/api/riderApi';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
@@ -41,8 +37,6 @@ export function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const {state, actions} = useRider();
   const t = useT();
-  const bulk = selectBulk(state);
-  const isBulk = bulk.deliveryMode === 'bulk';
   const [trips, setTrips] = useState('—');
   const [onTime, setOnTime] = useState('—');
   const [rating, setRating] = useState('—');
@@ -117,13 +111,6 @@ export function ProfileScreen() {
           label: t('profile.wallet'),
           sub: t('profile.walletSub'),
           route: 'Wallet',
-        },
-        {
-          icon: <ClockSmallIcon size={16} color={colors.info} />,
-          bg: colors.infoBg,
-          label: t('profile.shifts'),
-          sub: t('profile.shiftsSub'),
-          route: 'Shifts',
         },
       ],
     },
@@ -249,33 +236,6 @@ export function ProfileScreen() {
             />
           </View>
 
-          <AppText style={styles.groupTitle}>{t('profile.vehicleMode')}</AppText>
-          <View style={styles.vehicleCard}>
-            <View style={styles.vehicleIconTile}>
-              {isBulk
-                ? <AutoRickshawIcon size={19} color={colors.bulk} />
-                : <MotorbikeIcon size={19} color={colors.primary} />}
-            </View>
-            <View style={styles.vehicleText}>
-              <AppText style={styles.vehicleLine}>
-                {bulk.vehicleLabel} · {state.epVehicle || '—'}
-              </AppText>
-              <AppText
-                style={[
-                  styles.modeLine,
-                  {color: isBulk ? colors.bulk : colors.primary},
-                ]}>
-                {isBulk ? t('profile.bulk') : t('profile.standard')}
-              </AppText>
-            </View>
-            <Pressable
-              onPress={() => {
-                void actions.toggleVehicleMode();
-              }}>
-              <AppText style={styles.switchMode}>{t('profile.switchMode')}</AppText>
-            </Pressable>
-          </View>
-
           {groups.map(g => (
             <View key={g.title}>
               <AppText style={styles.groupTitle}>{g.title}</AppText>
@@ -340,14 +300,6 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vehicleIconTile: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: colors.bulkTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -430,21 +382,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     marginHorizontal: 4,
   },
-  vehicleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.xl,
-    padding: 16,
-    ...shadow('sm'),
-  },
-  vehicleText: {flex: 1, minWidth: 0},
-  vehicleLine: {fontWeight: '700', fontSize: 14, color: colors.ink},
-  modeLine: {fontWeight: '600', fontSize: 11, marginTop: 2},
-  switchMode: {fontWeight: '700', fontSize: 11, color: colors.primary},
   menuCard: {
     backgroundColor: colors.card,
     borderWidth: 1,

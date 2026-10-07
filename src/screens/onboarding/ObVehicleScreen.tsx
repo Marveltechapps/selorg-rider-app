@@ -18,11 +18,11 @@ import {vehicleRegistrationError} from '../../utils/validation';
 import {colors} from '../../theme';
 
 const VEHICLES = [
-  {id: 'bike', label: 'Motorbike', Icon: MotorbikeIcon},
-  {id: 'scooter', label: 'Scooter', Icon: ScooterIcon},
-  {id: 'auto', label: 'Auto', Icon: AutoRickshawIcon},
-  {id: 'ev_auto', label: 'EV Auto', Icon: EvAutoIcon},
-  {id: 'cycle', label: 'Bicycle', Icon: BicycleIcon},
+  {id: 'bike', label: 'Bike', hint: 'Single orders', Icon: MotorbikeIcon},
+  {id: 'scooter', label: 'Scooty', hint: 'Single orders', Icon: ScooterIcon},
+  {id: 'cycle', label: 'Cycle', hint: 'Single orders', Icon: BicycleIcon},
+  {id: 'auto', label: 'Auto', hint: 'Bulk orders', Icon: AutoRickshawIcon},
+  {id: 'ev_auto', label: 'EV Auto', hint: 'Bulk orders', Icon: EvAutoIcon},
 ];
 
 export function ObVehicleScreen() {
@@ -84,6 +84,9 @@ export function ObVehicleScreen() {
               <AppText style={[styles.label, sel && styles.labelSel]}>
                 {v.label}
               </AppText>
+              <AppText style={[styles.hint, sel && styles.hintSel]}>
+                {v.hint}
+              </AppText>
             </Pressable>
           );
         })}
@@ -128,6 +131,8 @@ const styles = StyleSheet.create({
   },
   label: {fontWeight: '700', fontSize: 13, color: colors.ink},
   labelSel: {color: colors.primary},
+  hint: {fontWeight: '500', fontSize: 11, color: colors.textMuted, textAlign: 'center'},
+  hintSel: {color: colors.primary},
   field: {marginTop: 22},
   regInput: {fontWeight: '700', letterSpacing: 1},
   fieldError: {fontWeight: '600', fontSize: 12, color: colors.danger, marginTop: 8},

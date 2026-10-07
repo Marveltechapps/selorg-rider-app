@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   Alert,
+  DeviceEventEmitter,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -44,7 +45,6 @@ export function SupportScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const [faqs, setFaqs] = useState<Faq[]>([]);
   const [faqError, setFaqError] = useState('');
-  const [chatLoaded, setChatLoaded] = useState(false);
   const [tickets, setTickets] = useState<SupportTicketDto[]>([]);
   const [ticketError, setTicketError] = useState('');
   const [ticketSubject, setTicketSubject] = useState('');
@@ -109,14 +109,24 @@ export function SupportScreen() {
         })),
       });
     }
-    setChatLoaded(true);
   }, [actions]);
 
   useEffect(() => {
-    if (state.contactVia === 'chat' && !chatLoaded) {
-      void loadChat();
+    if (state.contactVia !== 'chat') {
+      return;
     }
-  }, [state.contactVia, chatLoaded, loadChat]);
+    void loadChat();
+    const iv = setInterval(() => {
+      void loadChat();
+    }, 4000);
+    const sub = DeviceEventEmitter.addListener('support:chat_message', () => {
+      void loadChat();
+    });
+    return () => {
+      clearInterval(iv);
+      sub.remove();
+    };
+  }, [state.contactVia, loadChat]);
 
   const openSupportCall = useCallback(async () => {
     actions.setContactVia('call');
@@ -178,7 +188,6 @@ export function SupportScreen() {
       hintColor: chatOnline ? colors.primary : colors.textFaint,
       onPress: () => {
         actions.setContactVia('chat');
-        setChatLoaded(false);
         setTimeout(() => scrollRef.current?.scrollToEnd({animated: true}), 100);
       },
     },

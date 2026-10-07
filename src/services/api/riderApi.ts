@@ -220,9 +220,10 @@ export const riderApi: RiderApi = {
       hours:
         h.hours ??
         (h.hoursDecimal != null ? `${h.hoursDecimal}h` : '0h'),
-      amount:
+      amount: String(
         h.amount ??
         (h.amountValue != null ? `₹${h.amountValue}` : '₹0'),
+      ),
     }));
   },
 

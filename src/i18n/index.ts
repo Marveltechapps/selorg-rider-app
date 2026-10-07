@@ -21,8 +21,6 @@ const en = {
   'profile.floatSub': 'Cash in hand ₹{amount}',
   'profile.wallet': 'Wallet',
   'profile.walletSub': 'Balance and payouts',
-  'profile.shifts': 'My Shifts',
-  'profile.shiftsSub': 'Book slots and start a shift',
   'profile.notifications': 'Notifications',
   'profile.notificationsSub': 'Order and account alerts',
   'profile.support': 'Help & Support',

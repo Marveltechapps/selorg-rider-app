@@ -56,7 +56,6 @@ export type RootStackParamList = {
   // profile area
   Docs: undefined;
   ReuploadDocs: undefined;
-  Shifts: undefined;
   FloatCash: undefined;
   Wallet: undefined;
   Notifications: undefined;

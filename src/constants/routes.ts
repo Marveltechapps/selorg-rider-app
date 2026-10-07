@@ -34,7 +34,6 @@ export const ROUTES = {
   Pending: 'Pending',
   Rejected: 'Rejected',
   Docs: 'Docs',
-  Shifts: 'Shifts',
   FloatCash: 'FloatCash',
   Support: 'Support',
   Settings: 'Settings',

@@ -9,7 +9,6 @@ import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {
   BoxIcon,
-  ClockMiniIcon,
   BoxSmallIcon,
   ClockSmallIcon,
   VanIcon,
@@ -26,7 +25,7 @@ import {ToggleSwitch} from '../../components/inputs/ToggleSwitch';
 import {EmptyState} from '../../components/feedback/EmptyState';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {activeShiftLabel, activeOrder, selectBulk} from '../../store/selectors';
+import {activeOrder, selectBulk} from '../../store/selectors';
 import {profileApi} from '../../services/api/profileApi';
 import {riderApi} from '../../services/api/riderApi';
 import {normalizeVehicleType} from '../../constants/vehicles';
@@ -300,12 +299,6 @@ export function HomeScreen() {
         <View style={styles.headerLeft}>
           <AppText style={styles.welcome}>Welcome back,</AppText>
           <AppText style={styles.name}>{firstName(state.epName)}</AppText>
-          <View style={styles.shiftChip}>
-            <ClockMiniIcon />
-            <AppText style={styles.shiftChipText}>
-              {activeShiftLabel(state)}
-            </AppText>
-          </View>
           {isBulk && (
             <View style={styles.bulkChip}>
               <VanIcon size={12} color={colors.bulk} />
@@ -322,8 +315,6 @@ export function HomeScreen() {
             style={styles.bellBtn}>
             <BellIcon size={14} color={colors.ink} />
           </Pressable>
-          {/* Break control sits to the LEFT of the Online switch so the two
-              shift controls read as one row instead of a stray floating icon. */}
           <View style={styles.toggleRow}>
             {state.isOnline && (
               <Pressable
@@ -540,6 +531,13 @@ export function HomeScreen() {
             style={styles.gridItem}
             iconBg={colors.primaryTint}
             icon={<AppText style={styles.rupeeIcon}>₹</AppText>}
+            value={dashboard?.earnings != null ? `₹${dashboard.earnings}` : '₹0'}
+            label="Earnings"
+          />
+          <StatCard
+            style={styles.gridItem}
+            iconBg={colors.primaryTint}
+            icon={<AppText style={styles.rupeeIcon}>₹</AppText>}
             value={fmtCod(dashboard?.codCollected)}
             label="COD Collected"
           />
@@ -698,21 +696,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     marginTop: 2,
   },
-  shiftChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    alignSelf: 'flex-start',
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    marginTop: 8,
-    ...shadow('sm'),
-  },
-  shiftChipText: {fontWeight: '700', fontSize: 12, color: colors.textSecondary},
   bulkChip: {
     flexDirection: 'row',
     alignItems: 'center',

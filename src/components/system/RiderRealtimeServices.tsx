@@ -270,6 +270,9 @@ export function RiderRealtimeServices() {
     const handleChatMessage = (raw: unknown) => {
       DeviceEventEmitter.emit('delivery:chat_message', raw);
     };
+    const handleSupportChat = (raw: unknown) => {
+      DeviceEventEmitter.emit('support:chat_message', raw);
+    };
 
     /**
      * Another rider claimed an order we were offered. Drop the card and the
@@ -290,6 +293,7 @@ export function RiderRealtimeServices() {
       riderSocketService.on('order:taken', handleTaken),
       riderSocketService.on('reconnect', handleReconnect),
       riderSocketService.on('chat:message', handleChatMessage),
+      riderSocketService.on('support:chat', handleSupportChat),
     ];
     return () => unsubs.forEach(u => u());
   }, [state.isAuthenticated, state.accountStatus, actions, showOrder]);

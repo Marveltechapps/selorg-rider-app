@@ -4,14 +4,16 @@ export interface OrderChatMessage {
   id: string;
   me: boolean;
   text: string;
+  sender: string;
   createdAt: string;
 }
 
 interface DeliveryMessageDto {
   messageId: string;
   orderId: string;
-  senderType: 'rider' | 'customer';
+  senderType: 'rider' | 'customer' | 'admin';
   senderId: string;
+  senderName?: string;
   body: string;
   createdAt: string;
 }
@@ -21,6 +23,7 @@ function toLocal(dto: DeliveryMessageDto): OrderChatMessage {
     id: dto.messageId,
     me: dto.senderType === 'rider',
     text: dto.body,
+    sender: dto.senderName || (dto.senderType === 'admin' ? 'Support' : dto.senderType === 'rider' ? 'You' : 'Customer'),
     createdAt: typeof dto.createdAt === 'string' ? dto.createdAt : new Date(dto.createdAt).toISOString(),
   };
 }

@@ -55,7 +55,6 @@ import {ForceUpdateGate} from '../components/system/ForceUpdateGate';
 
 import {DocsScreen} from '../screens/profile/DocsScreen';
 import {ReuploadDocsScreen} from '../screens/profile/ReuploadDocsScreen';
-import {ShiftsScreen} from '../screens/profile/ShiftsScreen';
 import {FloatCashScreen} from '../screens/profile/FloatCashScreen';
 import {WalletScreen} from '../screens/profile/WalletScreen';
 import {NotificationsScreen} from '../screens/profile/NotificationsScreen';
@@ -310,7 +309,6 @@ export function RootNavigator() {
 
           <Stack.Screen name="Docs" component={DocsScreen} />
           <Stack.Screen name="ReuploadDocs" component={ReuploadDocsScreen} />
-          <Stack.Screen name="Shifts" component={ShiftsScreen} />
           <Stack.Screen name="FloatCash" component={FloatCashScreen} />
           <Stack.Screen name="Wallet" component={WalletScreen} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />

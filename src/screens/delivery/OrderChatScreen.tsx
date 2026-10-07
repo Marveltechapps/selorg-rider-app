@@ -39,21 +39,21 @@ export function OrderChatScreen({navigation, route}: Props) {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!orderId) {
-        return;
-      }
-      const list = await loadOrderChat(orderId, customerName);
-      if (!cancelled) {
-        setMessages(list);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const refresh = useCallback(async () => {
+    if (!orderId) {
+      return;
+    }
+    const list = await loadOrderChat(orderId, customerName);
+    setMessages(list);
   }, [orderId, customerName]);
+
+  useEffect(() => {
+    void refresh();
+    const iv = setInterval(() => {
+      void refresh();
+    }, 4000);
+    return () => clearInterval(iv);
+  }, [refresh]);
 
   useEffect(() => {
     const t = setTimeout(
@@ -67,14 +67,16 @@ export function OrderChatScreen({navigation, route}: Props) {
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener(
       'delivery:chat_message',
-      (raw: {messageId: string; senderType: string; body: string; createdAt: string; orderId: string}) => {
-        if (raw.orderId !== orderId || raw.senderType === 'rider') {
+      (raw: {messageId: string; senderType: string; body: string; createdAt: string; orderId: string; orderIds?: string[]}) => {
+        const ids = [raw.orderId, ...(raw.orderIds ?? [])].filter(Boolean);
+        if (!ids.includes(orderId) || raw.senderType === 'rider') {
           return;
         }
         const incoming: OrderChatMessage = {
           id: raw.messageId,
           me: false,
           text: raw.body,
+          sender: raw.senderType === 'admin' ? 'Support' : 'Customer',
           createdAt: raw.createdAt,
         };
         setMessages(prev =>
@@ -147,6 +149,9 @@ export function OrderChatScreen({navigation, route}: Props) {
                   styles.bubble,
                   m.me ? styles.bubbleMe : styles.bubbleThem,
                 ]}>
+                {!m.me && (
+                  <AppText style={styles.sender}>{m.sender}</AppText>
+                )}
                 <AppText
                   style={[
                     styles.bubbleText,
@@ -227,6 +232,7 @@ const styles = StyleSheet.create({
     borderColor: colors.neutralTile,
     borderBottomLeftRadius: 4,
   },
+  sender: {fontWeight: '700', fontSize: 10, color: colors.primary, marginBottom: 2},
   bubbleText: {fontWeight: '400', fontSize: 13, lineHeight: 19},
   inputRow: {
     flexDirection: 'row',

@@ -782,9 +782,9 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           return;
         }
         dispatch({type: 'SEND_CHAT'});
-        await supportApi.sendChatMessage(t);
+        const sent = await supportApi.sendChatMessage(t);
         const msgs = await supportApi.getChatMessages();
-        if (msgs.ok && msgs.data?.messages) {
+        if (sent.ok && msgs.ok && msgs.data?.messages) {
           p({
             chat: msgs.data.messages.map(m => ({me: m.me, text: m.text})),
           });

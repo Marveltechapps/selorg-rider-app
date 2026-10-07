@@ -27,14 +27,23 @@ export function EarningsScreen() {
     setLoading(true);
     setError('');
     try {
-      const [s, d] = await Promise.all([
+      const [summaryResult, dailyResult] = await Promise.allSettled([
         riderApi.getEarningsSummary(p),
         riderApi.getDailyBreakdown(p),
       ]);
-      setSummary(s);
-      setDaily(d);
-    } catch {
-      setError('Could not load earnings. Pull to retry.');
+      if (summaryResult.status === 'rejected') {
+        const message = summaryResult.reason instanceof Error
+          ? summaryResult.reason.message
+          : 'Could not load earnings.';
+        setError(message);
+        setSummary(null);
+        setDaily([]);
+        return;
+      }
+      setSummary(summaryResult.value);
+      setDaily(dailyResult.status === 'fulfilled' ? dailyResult.value : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load earnings.');
       setSummary(null);
       setDaily([]);
     } finally {
@@ -181,7 +190,7 @@ export function EarningsScreen() {
                 </View>
               </View>
               <AppText style={styles.dayAmount}>
-                {d.amount.startsWith('₹') ? d.amount : `₹${d.amount}`}
+                {String(d.amount).startsWith('₹') ? String(d.amount) : `₹${d.amount}`}
               </AppText>
             </View>
           ))}
