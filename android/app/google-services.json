@@ -26,6 +26,25 @@
     },
     {
       "client_info": {
+        "mobilesdk_app_id": "1:858984299457:android:daf1fe69b9f467de3c8d40",
+        "android_client_info": {
+          "package_name": "com.selorg.rider"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXeDM4Emdkw19fWBWRqw5wAZqySRRWRlc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:858984299457:android:9b6a72954f5d53153c8d40",
         "android_client_info": {
           "package_name": "com.selorgriderapp"

@@ -6,6 +6,8 @@
     "android": "react-native run-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",
+    "env:dev": "node -e \"require('fs').copyFileSync('.env.development','.env')\"",
+    "env:prod": "node -e \"require('fs').copyFileSync('.env.production','.env')\"",
     "typecheck": "tsc --noEmit",
     "start": "react-native start",
     "test": "jest"

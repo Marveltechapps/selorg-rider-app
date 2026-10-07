@@ -145,7 +145,14 @@ function getDevApiCandidates(): string[] {
 }
 
 function getApiBaseUrls(): string[] {
-  if (ENV_APP_MODE === 'production') {
+  // APP_MODE=production wins even in a debug build (useful for testing against
+  // https://api.selorg.com from Metro). A release build never falls back to the
+  // local dev candidates unless APP_MODE explicitly says development.
+  const isProduction =
+    ENV_APP_MODE === 'production' ||
+    (!__DEV__ && ENV_APP_MODE !== 'development');
+
+  if (isProduction) {
     return [
       sanitizeApiBaseUrl(ENV_PROD_API_BASE_URL) ||
         sanitizeApiBaseUrl(ENV_API_BASE_URL) ||
