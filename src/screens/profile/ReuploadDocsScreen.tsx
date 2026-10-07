@@ -4,6 +4,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import {Screen} from '../../components/common/Screen';
@@ -23,18 +24,14 @@ import {
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {profileApi, type KycDocumentType, type KycDocumentSide} from '../../services/api/profileApi';
-import {pickDocumentImage, type PickedDocumentImage} from '../../services/media/pickDocumentImage';
+import {
+  captureCameraPhoto,
+  pickDocumentImage,
+  type PickedDocumentImage,
+} from '../../services/media/pickDocumentImage';
 import {colors, radius} from '../../theme';
 
 type UploadState = 'idle' | 'uploading' | 'done' | 'error';
-
-interface DocItem {
-  key: string;
-  label: string;
-  sub: string;
-  type: KycDocumentType | null;
-  side?: KycDocumentSide;
-}
 
 const ITEM_LABEL: Record<string, string> = {
   face_photo:   'Face Photo',
@@ -60,6 +57,7 @@ const ITEM_SUB: Record<string, string> = {
   bank_details: 'Bank passbook / cancelled cheque',
 };
 
+/** KYC document uploads; face_photo and bank_details have their own flows below. */
 const ITEM_UPLOAD: Record<string, {type: KycDocumentType; side?: KycDocumentSide} | null> = {
   face_photo:   null,
   aadhar_front: {type: 'aadhar', side: 'front'},
@@ -97,9 +95,75 @@ export function ReuploadDocsScreen() {
     setUploadStates(prev => ({...prev, [key]: s}));
   }
 
+  const [bankOpen, setBankOpen] = useState(false);
+  const [bankHolder, setBankHolder] = useState(state.epName || '');
+  const [bankAcc, setBankAcc] = useState('');
+  const [bankAccConfirm, setBankAccConfirm] = useState('');
+  const [bankIfsc, setBankIfsc] = useState('');
+  const [bankError, setBankError] = useState('');
+
+  const bankValid =
+    bankHolder.trim().length > 1 &&
+    /^\d{9,18}$/.test(bankAcc) &&
+    bankAcc === bankAccConfirm &&
+    /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc);
+
+  async function submitBank() {
+    if (!bankValid) {
+      setBankError(
+        bankAcc !== bankAccConfirm
+          ? 'Account numbers do not match'
+          : 'Enter holder name, a 9–18 digit account number and a valid IFSC',
+      );
+      return;
+    }
+    setBankError('');
+    setItemState('bank_details', 'uploading');
+    const result = await profileApi.addBankAccount({
+      accountHolderName: bankHolder.trim(),
+      accountNumber: bankAcc,
+      ifscCode: bankIfsc,
+    });
+    if (result.ok) {
+      setItemState('bank_details', 'done');
+      setBankOpen(false);
+    } else {
+      setItemState('bank_details', 'error');
+      setBankError(result.error || 'Could not save bank details');
+    }
+  }
+
+  async function handleFace() {
+    try {
+      setItemState('face_photo', 'uploading');
+      const picked = await captureCameraPhoto();
+      if (!picked) {
+        setItemState('face_photo', 'idle');
+        return;
+      }
+      const result = await profileApi.submitFacePhoto(picked.uri, {
+        fileName: picked.fileName,
+        mimeType: picked.mimeType,
+      });
+      setItemState('face_photo', result.ok ? 'done' : 'error');
+    } catch {
+      setItemState('face_photo', 'error');
+    }
+  }
+
   async function handleUpload(key: string) {
+    if (key === 'face_photo') {
+      await handleFace();
+      return;
+    }
+    if (key === 'bank_details') {
+      setBankOpen(open => !open);
+      return;
+    }
     const uploadCfg = ITEM_UPLOAD[key];
-    if (!uploadCfg) return;
+    if (!uploadCfg) {
+      return;
+    }
     try {
       setItemState(key, 'uploading');
       const picked: PickedDocumentImage | null = await pickDocumentImage();
@@ -122,7 +186,9 @@ export function ReuploadDocsScreen() {
     }
   }
 
-  const allUploadable = items.filter(k => ITEM_UPLOAD[k] !== null);
+  const isSupported = (k: string) =>
+    k === 'face_photo' || k === 'bank_details' || !!ITEM_UPLOAD[k];
+  const allUploadable = items.filter(isSupported);
   const allDone = allUploadable.length > 0 && allUploadable.every(k => uploadStates[k] === 'done');
 
   function handleDone() {
@@ -151,11 +217,14 @@ export function ReuploadDocsScreen() {
         {items.map(key => {
           const label = ITEM_LABEL[key] ?? key;
           const sub = ITEM_SUB[key] ?? '';
-          const canUpload = ITEM_UPLOAD[key] !== null;
+          const canUpload = isSupported(key);
+          const actionLabel =
+            key === 'face_photo' ? 'Take selfie' : key === 'bank_details' ? 'Add' : 'Upload';
           const uState = uploadStates[key] ?? 'idle';
 
           return (
-            <View key={key} style={[styles.card, uState === 'done' && styles.cardDone]}>
+            <React.Fragment key={key}>
+            <View style={[styles.card, uState === 'done' && styles.cardDone]}>
               <View style={[styles.iconTile, uState === 'done' && styles.iconTileDone]}>
                 {uState === 'done'
                   ? <CheckCircleSolidIcon size={20} color={colors.primary} />
@@ -180,7 +249,7 @@ export function ReuploadDocsScreen() {
                   <Pressable style={styles.uploadBtn} onPress={() => handleUpload(key)}>
                     <CameraIcon size={14} color={colors.white} />
                     <AppText style={styles.uploadBtnText}>
-                      {uState === 'error' ? 'Retry' : 'Upload'}
+                      {uState === 'error' ? 'Retry' : actionLabel}
                     </AppText>
                   </Pressable>
                 )
@@ -190,6 +259,49 @@ export function ReuploadDocsScreen() {
                 </View>
               )}
             </View>
+            {key === 'bank_details' && bankOpen && uState !== 'done' && (
+              <View style={styles.bankForm}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Account holder name"
+                  placeholderTextColor={colors.textMuted}
+                  value={bankHolder}
+                  onChangeText={setBankHolder}
+                  autoCapitalize="words"
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Account number"
+                  placeholderTextColor={colors.textMuted}
+                  value={bankAcc}
+                  onChangeText={t => setBankAcc(t.replace(/\D/g, ''))}
+                  keyboardType="number-pad"
+                  maxLength={18}
+                  secureTextEntry
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Confirm account number"
+                  placeholderTextColor={colors.textMuted}
+                  value={bankAccConfirm}
+                  onChangeText={t => setBankAccConfirm(t.replace(/\D/g, ''))}
+                  keyboardType="number-pad"
+                  maxLength={18}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="IFSC code (e.g. HDFC0001234)"
+                  placeholderTextColor={colors.textMuted}
+                  value={bankIfsc}
+                  onChangeText={t => setBankIfsc(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  autoCapitalize="characters"
+                  maxLength={11}
+                />
+                {!!bankError && <AppText style={styles.errorText}>{bankError}</AppText>}
+                <PrimaryButton label="Save bank details" onPress={() => { void submitBank(); }} disabled={!bankValid} />
+              </View>
+            )}
+            </React.Fragment>
           );
         })}
       </ScrollView>
@@ -201,7 +313,7 @@ export function ReuploadDocsScreen() {
           disabled={!allDone && allUploadable.length > 0}
         />
         {!allDone && (
-          <Pressable style={styles.skipBtn} onPress={handleDone}>
+          <Pressable style={styles.skipBtn} onPress={() => nav.goBack()}>
             <AppText style={styles.skipText}>I'll do this later</AppText>
           </Pressable>
         )}
@@ -285,6 +397,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   infoOnlyText: {fontWeight: '600', fontSize: 11, color: colors.textMuted},
+  bankForm: {
+    gap: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    marginTop: -4,
+    marginBottom: 10,
+  },
+  input: {
+    backgroundColor: colors.fieldBg,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: colors.ink,
+  },
   footer: {gap: 10, paddingTop: 12},
   skipBtn: {alignItems: 'center', paddingVertical: 8},
   skipText: {fontWeight: '600', fontSize: 13, color: colors.textMuted},

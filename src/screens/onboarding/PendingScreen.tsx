@@ -7,7 +7,9 @@ import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {profileApi} from '../../services/api';
-import {appId} from '../../store/selectors';
+import {resetTo} from '../../navigation/navigationRef';
+import {useRoute, type RouteProp} from '@react-navigation/native';
+import type {RootStackParamList} from '../../types/navigation';
 import {colors, radius} from '../../theme';
 
 type ReviewPhase = 'under_review' | 'pending' | 'approved' | 'rejected';
@@ -25,7 +27,10 @@ export function PendingScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const [checking, setChecking] = useState(false);
-  const [applicationId, setApplicationId] = useState(appId(state));
+  const route = useRoute<RouteProp<RootStackParamList, 'Pending'>>();
+  const [applicationId, setApplicationId] = useState(
+    route.params?.applicationId || 'Assigning…',
+  );
   const [hubName, setHubName] = useState('—');
   const [phase, setPhase] = useState<ReviewPhase>('pending');
   const finishedRef = useRef(false);
@@ -56,12 +61,19 @@ export function PendingScreen() {
     }
     if (result.ok && result.data) {
       const d = result.data;
-      if (d.applicationId) setApplicationId(d.applicationId);
-      if (d.hub?.name) setHubName(d.hub.name);
+      if (d.applicationId) {setApplicationId(d.applicationId);}
+      if (d.hub?.name) {setHubName(d.hub.name);}
       const st = (d.status || 'pending').toLowerCase();
       if (st === 'approved' || st === 'active') {
         setPhase('approved');
         finishApproved();
+        setChecking(false);
+        return;
+      }
+      if (st === 'not_started' || st === 'in_progress' || st === 'draft') {
+        finishedRef.current = true;
+        actions.patch({accountStatus: 'none'});
+        resetTo('ObWelcome');
         setChecking(false);
         return;
       }
@@ -72,11 +84,11 @@ export function PendingScreen() {
         setChecking(false);
         return;
       }
-      if (st === 'under_review') setPhase('under_review');
-      else setPhase('pending');
+      if (st === 'under_review') {setPhase('under_review');}
+      else {setPhase('pending');}
     }
     setChecking(false);
-  }, [finishApproved, nav]);
+  }, [finishApproved, nav, actions]);
 
   useEffect(() => {
     let cancelled = false;
@@ -145,6 +157,11 @@ export function PendingScreen() {
         />
         {checking && (
           <ActivityIndicator color={colors.primary} style={styles.spinner} />
+        )}
+        {phase !== 'approved' && (
+          <Pressable onPress={() => resetTo('Main')} hitSlop={8} style={styles.browseBtn}>
+            <AppText style={styles.browseText}>Browse the app while you wait</AppText>
+          </Pressable>
         )}
       </View>
     </SafeAreaView>
@@ -228,4 +245,6 @@ const styles = StyleSheet.create({
   },
   footer: {paddingHorizontal: 24, paddingBottom: 12, gap: 10},
   spinner: {alignSelf: 'center'},
+  browseBtn: {alignSelf: 'center', paddingVertical: 6},
+  browseText: {fontWeight: '700', fontSize: 13, color: colors.primary},
 });

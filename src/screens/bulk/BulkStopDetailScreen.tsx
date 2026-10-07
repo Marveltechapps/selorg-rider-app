@@ -1,5 +1,5 @@
 import React from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {Linking, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {BackArrowIcon, MapPinIcon, ClockSmallIcon, HourglassIcon, PhoneIcon} from '../../components/common/Icons';
@@ -8,6 +8,8 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {BULK_STATUS_META, selectBulk} from '../../store/selectors';
 import {useMaskedCall} from '../../hooks/useMaskedCall';
+import {stopLatLng} from '../../utils/mapCoords';
+import {openMapsNavigation} from '../../utils/openMaps';
 import {colors, radius} from '../../theme';
 
 export function BulkStopDetailScreen() {
@@ -65,7 +67,7 @@ export function BulkStopDetailScreen() {
 
         <View style={styles.actions}>
           <Pressable
-            onPress={() => void requestCall(d.id)}
+            onPress={() => { void requestCall(d.orderId || d.id || ''); }}
             disabled={callState === 'connecting'}
             style={[styles.callBtn, styles.callBtnRow, callState === 'connecting' && {opacity: 0.55}]}>
             {callState === 'connecting'
@@ -89,6 +91,14 @@ export function BulkStopDetailScreen() {
             label="Navigate to This Stop"
             variant="purple"
             onPress={() => {
+              const target = stopLatLng(d);
+              if (target) {
+                void openMapsNavigation({...target, label: d.customer});
+              } else if (d.addr) {
+                void Linking.openURL(
+                  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(d.addr)}&travelmode=driving`,
+                ).catch(() => {});
+              }
               actions.setBulkPhase('navigating');
               nav.navigate('BulkActive');
             }}

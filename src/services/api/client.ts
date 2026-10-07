@@ -406,6 +406,8 @@ export async function requestMultipart<T>(
   init?: {method?: string; idempotent?: boolean; skipRefresh?: boolean},
 ): Promise<ApiResult<T>> {
   const headers: Record<string, string> = {
+    // Identifies the rider app so support and other routing use the Rider queues.
+    'x-selorg-client': 'rider',
     ...authHeaders(),
   };
   if (init?.idempotent) {

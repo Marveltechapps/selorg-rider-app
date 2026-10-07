@@ -18,10 +18,12 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {useAppConfig} from '../../hooks/useAppConfig';
-import {supportApi} from '../../services/api';
+import {configApi, supportApi} from '../../services/api';
+import {applyRemoteConfig, configQueryParams} from '../../config/appConfig';
 import type {Faq} from '../../types';
 import type {SupportTicketDto} from '../../types/api';
 import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
+import {useT} from '../../i18n';
 
 const TICKET_CATEGORIES: Array<{
   id: 'payment' | 'order' | 'account' | 'app' | 'other';
@@ -38,6 +40,7 @@ export function SupportScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const cfg = useAppConfig();
+  const tr = useT();
   const scrollRef = useRef<ScrollView>(null);
   const [faqs, setFaqs] = useState<Faq[]>([]);
   const [faqError, setFaqError] = useState('');
@@ -50,6 +53,18 @@ export function SupportScreen() {
     'payment' | 'order' | 'account' | 'app' | 'other'
   >('other');
   const [ticketBusy, setTicketBusy] = useState(false);
+
+  const chatOnline = cfg.supportChatOnline;
+  const chatOfflineHint = `Offline · ${cfg.supportChatHours} IST`;
+
+  useEffect(() => {
+    const {platform, appVersion} = configQueryParams();
+    void configApi.getConfig(platform, appVersion).then(res => {
+      if (res.ok) {
+        applyRemoteConfig(res.data);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -136,7 +151,7 @@ export function SupportScreen() {
       id: 'call' as const,
       icon: <PhoneIcon size={18} color={colors.primary} />,
       bg: colors.primaryTint,
-      label: 'Call',
+      label: tr('support.call'),
       hint: cfg.supportHours || '24×7',
       hintColor: colors.textFaint,
       onPress: () => {
@@ -147,7 +162,7 @@ export function SupportScreen() {
       id: 'email' as const,
       icon: <MailIcon size={18} color={colors.info} />,
       bg: colors.infoBg,
-      label: 'Email',
+      label: tr('support.email'),
       hint: `~${cfg.supportEmailSlaHours} hrs`,
       hintColor: colors.textFaint,
       onPress: () => {
@@ -158,9 +173,9 @@ export function SupportScreen() {
       id: 'chat' as const,
       icon: <ChatBubbleIcon size={18} color={colors.primary} />,
       bg: colors.purpleChipBg,
-      label: 'Live Chat',
-      hint: '● Online',
-      hintColor: colors.primary,
+      label: tr('support.chat'),
+      hint: chatOnline ? '● Online' : chatOfflineHint,
+      hintColor: chatOnline ? colors.primary : colors.textFaint,
       onPress: () => {
         actions.setContactVia('chat');
         setChatLoaded(false);
@@ -176,8 +191,10 @@ export function SupportScreen() {
           <BackArrowIcon size={20} color={colors.textSecondary} />
         </Pressable>
         <View>
-          <AppText style={styles.headerTitle}>Help & Support</AppText>
-          <AppText style={styles.online}>● Support online</AppText>
+          <AppText style={styles.headerTitle}>{tr('support.title')}</AppText>
+          <AppText style={[styles.online, !chatOnline && styles.offline]}>
+            {chatOnline ? '● Support online' : `○ Chat offline · ${cfg.supportChatHours} IST`}
+          </AppText>
         </View>
       </View>
 
@@ -219,13 +236,15 @@ export function SupportScreen() {
                   ? `Rider helpline ${cfg.supportPhone}`
                   : state.contactVia === 'email'
                   ? `Email ${cfg.supportEmail}`
-                  : 'Live chat is below — send a message any time.'
+                  : chatOnline
+                  ? 'Live chat is below — an agent will reply shortly.'
+                  : 'Chat is offline right now — leave a message and we will reply when back.'
               }
               style={styles.note}
             />
           )}
 
-          <AppText style={styles.quickHelp}>Support tickets</AppText>
+          <AppText style={styles.quickHelp}>{tr('support.tickets')}</AppText>
           <View style={styles.ticketForm}>
             <TextInput
               value={ticketSubject}
@@ -316,7 +335,7 @@ export function SupportScreen() {
             </View>
           )}
 
-          <AppText style={styles.quickHelp}>Quick help</AppText>
+          <AppText style={styles.quickHelp}>{tr('support.quickHelp')}</AppText>
           <View style={styles.faqList}>
             {faqError ? (
               <AppText style={styles.faqA}>{faqError}</AppText>
@@ -402,6 +421,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {fontWeight: '800', fontSize: 17, color: colors.inkStrong},
   online: {fontWeight: '400', fontSize: 11, color: colors.primary},
+  offline: {color: colors.textFaint},
   scroll: {padding: 20, paddingBottom: 16},
   channels: {flexDirection: 'row', gap: 10},
   channelIconTile: {

@@ -61,3 +61,96 @@ jest.mock('@react-native-community/geolocation', () => ({
     clearWatch: jest.fn(),
   },
 }));
+
+jest.mock('@notifee/react-native', () => {
+  const api = {
+    createChannel: jest.fn(async () => 'channel'),
+    displayNotification: jest.fn(async () => 'id'),
+    cancelNotification: jest.fn(async () => {}),
+    cancelAllNotifications: jest.fn(async () => {}),
+    cancelDisplayedNotification: jest.fn(async () => {}),
+    stopForegroundService: jest.fn(async () => {}),
+    registerForegroundService: jest.fn(),
+    requestPermission: jest.fn(async () => ({authorizationStatus: 1})),
+    getNotificationSettings: jest.fn(async () => ({authorizationStatus: 1})),
+    getInitialNotification: jest.fn(async () => null),
+    onForegroundEvent: jest.fn(() => () => {}),
+    onBackgroundEvent: jest.fn(),
+    isBatteryOptimizationEnabled: jest.fn(async () => false),
+    openBatteryOptimizationSettings: jest.fn(async () => {}),
+    getPowerManagerInfo: jest.fn(async () => ({activity: null})),
+    openPowerManagerSettings: jest.fn(async () => {}),
+  };
+  return {
+    __esModule: true,
+    default: api,
+    AndroidImportance: {HIGH: 4, DEFAULT: 3, LOW: 2},
+    AndroidVisibility: {PUBLIC: 1, PRIVATE: 0},
+    AndroidCategory: {CALL: 'call', SERVICE: 'service'},
+    AndroidForegroundServiceType: {FOREGROUND_SERVICE_TYPE_LOCATION: 8},
+    AuthorizationStatus: {AUTHORIZED: 1, DENIED: 0},
+    EventType: {PRESS: 1, ACTION_PRESS: 2, DISMISSED: 0},
+  };
+});
+
+jest.mock('@react-native-firebase/app', () => ({
+  __esModule: true,
+  default: () => ({}),
+  getApp: jest.fn(() => ({})),
+}));
+
+jest.mock('@react-native-firebase/messaging', () => {
+  const instance = {
+    requestPermission: jest.fn(async () => 1),
+    getToken: jest.fn(async () => 'test-token'),
+    onTokenRefresh: jest.fn(() => () => {}),
+    onMessage: jest.fn(() => () => {}),
+    setBackgroundMessageHandler: jest.fn(),
+    getInitialNotification: jest.fn(async () => null),
+    onNotificationOpenedApp: jest.fn(() => () => {}),
+  };
+  const messaging = () => instance;
+  return {__esModule: true, default: messaging, getMessaging: () => instance};
+});
+
+jest.mock('react-native-maps', () => {
+  const React = require('react');
+  const {View} = require('react-native');
+  const Mock = props => React.createElement(View, props, props.children);
+  return {
+    __esModule: true,
+    default: Mock,
+    Marker: Mock,
+    Polyline: Mock,
+    Circle: Mock,
+    PROVIDER_GOOGLE: 'google',
+  };
+});
+
+jest.mock('react-native-sound', () => {
+  function Sound(_file, _base, cb) {
+    if (typeof cb === 'function') {
+      cb(null);
+    }
+  }
+  Sound.prototype.play = jest.fn();
+  Sound.prototype.stop = jest.fn();
+  Sound.prototype.release = jest.fn();
+  Sound.prototype.setNumberOfLoops = jest.fn();
+  Sound.prototype.setVolume = jest.fn();
+  Sound.setCategory = jest.fn();
+  Sound.MAIN_BUNDLE = '';
+  return Sound;
+});
+
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const {View} = require('react-native');
+  return {__esModule: true, WebView: props => React.createElement(View, props)};
+});
+
+jest.mock('react-native-network-logger', () => ({
+  __esModule: true,
+  default: () => null,
+  startNetworkLogging: jest.fn(),
+}));

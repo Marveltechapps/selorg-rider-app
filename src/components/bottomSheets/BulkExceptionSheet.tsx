@@ -7,7 +7,7 @@ import {RadioRow} from '../inputs/RadioRow';
 import {PrimaryButton} from '../buttons/PrimaryButton';
 import {OutlineButton} from '../buttons/OutlineButton';
 import {useRider} from '../../store/RiderContext';
-import {bulkApi} from '../../services/api/bulkApi';
+import {bulkApi, completedSummaryFrom} from '../../services/api/bulkApi';
 import {configApi} from '../../services/api/configApi';
 import {BULK_EXCEPTION_REASONS} from '../../mock';
 import {navigate} from '../../navigation/navigationRef';
@@ -105,8 +105,17 @@ export function BulkExceptionSheet() {
               setFailError(result.error || 'Could not mark this stop as failed');
               return;
             }
+            const willFinish =
+              Object.keys({...state.bulkStatuses, [target]: 'failed'}).length ===
+              state.bulkOrders.length;
+            const summary = completedSummaryFrom(result.data);
+            if (summary) {
+              actions.patch({bulkSummary: summary});
+            }
             actions.confirmException();
-            if (wasCurrent) {
+            if (willFinish) {
+              navigate('BulkComplete');
+            } else if (wasCurrent) {
               navigate('BulkActive');
             }
           }}

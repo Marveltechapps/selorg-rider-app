@@ -11,6 +11,7 @@ import {
   UserIcon,
 } from '../common/Icons';
 import {colors, shadow} from '../../theme';
+import {useT, type TranslationKey} from '../../i18n';
 
 const ICONS: Record<
   string,
@@ -32,6 +33,7 @@ function TabItem({
   focused: boolean;
   onPress: () => void;
 }) {
+  const t = useT();
   const scale = useRef(new Animated.Value(1)).current;
   const bgAnim = useRef(new Animated.Value(focused ? 1 : 0)).current;
 
@@ -98,7 +100,7 @@ function TabItem({
           styles.label,
           {color: focused ? colors.primary : colors.textFaint},
         ]}>
-        {route.name}
+        {ICONS[route.name] ? t(`tab.${route.name}` as TranslationKey) : route.name}
       </AppText>
     </Pressable>
   );

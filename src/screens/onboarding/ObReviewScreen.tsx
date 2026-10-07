@@ -73,7 +73,9 @@ export function ObReviewScreen() {
     const result = await profileApi.submitOnboarding();
     if (result.ok) {
       actions.submitOnboard();
-      nav.navigate('Pending');
+      const applicationId = (result.data as {applicationId?: string} | undefined)
+        ?.applicationId;
+      nav.navigate('Pending', applicationId ? {applicationId} : undefined);
       setSubmitting(false);
       return;
     }
@@ -121,7 +123,7 @@ export function ObReviewScreen() {
       <View style={styles.footer}>
         <PrimaryButton
           label={submitting ? 'Submitting…' : 'Submit Application'}
-          onPress={() => void onSubmit()}
+          onPress={() => { void onSubmit(); }}
           disabled={submitting || !docsComplete}
         />
       </View>

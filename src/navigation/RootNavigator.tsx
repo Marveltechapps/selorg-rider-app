@@ -51,6 +51,7 @@ import {ObReviewScreen} from '../screens/onboarding/ObReviewScreen';
 import {ObDoneScreen} from '../screens/onboarding/ObDoneScreen';
 import {PendingScreen} from '../screens/onboarding/PendingScreen';
 import {RejectedScreen} from '../screens/onboarding/RejectedScreen';
+import {ForceUpdateGate} from '../components/system/ForceUpdateGate';
 
 import {DocsScreen} from '../screens/profile/DocsScreen';
 import {ReuploadDocsScreen} from '../screens/profile/ReuploadDocsScreen';
@@ -118,12 +119,21 @@ export function RootNavigator() {
     }
     restored.current = true;
     const route =
-      state.accountStatus === 'approved' || state.accountStatus === 'pending'
+      state.accountStatus === 'approved' || state.accountStatus === 'docs_required'
         ? 'Main'
-        : 'ObWelcome';
+        : state.accountStatus === 'pending'
+          ? 'Pending'
+          : state.accountRejected
+          ? 'Rejected'
+          : 'ObWelcome';
     const t = setTimeout(() => resetTo(route), 0);
     return () => clearTimeout(t);
-  }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
+  }, [
+    state.sessionReady,
+    state.isAuthenticated,
+    state.accountStatus,
+    state.accountRejected,
+  ]);
 
   // ─── Cold start: which order did the rider tap? ───────────────────────────
   //
@@ -198,7 +208,7 @@ export function RootNavigator() {
     return () => {
       cancelled = true;
     };
-  }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
+  }, [state.sessionReady, state.isAuthenticated, state.accountStatus, actions]);
 
   // ─── Pending notification stored by background/tap handlers ──────────────
   useEffect(() => {
@@ -235,6 +245,7 @@ export function RootNavigator() {
     state.pendingNotificationOrderId,
     state.isAuthenticated,
     state.accountStatus,
+    actions,
   ]);
 
   return (
@@ -310,6 +321,7 @@ export function RootNavigator() {
         </Stack.Navigator>
         <GlobalSheets />
       </NavigationContainer>
+      <ForceUpdateGate />
       {!state.sessionReady && (
         <View style={styles.splash} pointerEvents="auto">
           <View style={styles.splashLogoTile}>

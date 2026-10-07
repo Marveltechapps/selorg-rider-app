@@ -30,7 +30,7 @@ export function BulkOverviewScreen() {
   const [noBatch, setNoBatch] = useState(false);
   const [distance, setDistance] = useState('—');
   const [estTime, setEstTime] = useState('—');
-  const [hubName, setHubName] = useState('Koramangala');
+  const hubName = state.bulkHubName || 'Hub';
 
   useEffect(() => {
     let cancelled = false;
@@ -63,9 +63,6 @@ export function BulkOverviewScreen() {
       }
       if (t?.estimatedMinutes != null) {
         setEstTime(formatEstMinutes(t.estimatedMinutes));
-      }
-      if (batch.hub?.name) {
-        setHubName(batch.hub.name);
       }
     })();
     return () => {

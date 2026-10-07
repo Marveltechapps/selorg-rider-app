@@ -10,6 +10,8 @@ export type RuntimeAppConfig = {
   supportEmail: string;
   supportHours: string;
   supportEmailSlaHours: number;
+  supportChatHours: string;
+  supportChatOnline: boolean;
   appVersion: string;
   minSupportedVersion: string;
   latestVersion: string;
@@ -31,6 +33,8 @@ let runtime: RuntimeAppConfig = {
   supportEmail: environment.supportEmail,
   supportHours: '24×7',
   supportEmailSlaHours: 4,
+  supportChatHours: '24x7',
+  supportChatOnline: true,
   appVersion: environment.appVersion,
   minSupportedVersion: '1.0.0',
   latestVersion: environment.appVersion,
@@ -39,28 +43,16 @@ let runtime: RuntimeAppConfig = {
   bulkDeliveryEnabled: true,
   emailLoginEnabled: true,
   locationPingSeconds: 15,
-  languages: [
-    {id: 'en', native: 'English', en: 'English'},
-    {id: 'hi', native: 'हिन्दी', en: 'Hindi'},
-    {id: 'kn', native: 'ಕನ್ನಡ', en: 'Kannada'},
-    {id: 'ta', native: 'தமிழ்', en: 'Tamil'},
-    {id: 'te', native: 'తెలుగు', en: 'Telugu'},
-  ],
+  languages: [{id: 'en', native: 'English', en: 'English'}],
 };
 
 export function getAppConfig(): RuntimeAppConfig {
   return runtime;
 }
 
-export function normalizeLanguage(code?: string | null): string {
-  const langs = runtime.languages;
-  if (code && langs.some(l => l.id === code)) {
-    return code;
-  }
-  const byName = langs.find(
-    l => l.en === code || l.native === code || l.id === String(code || '').toLowerCase(),
-  );
-  return byName?.id || 'en';
+/** The rider app is English-only; any stored or legacy code resolves to `en`. */
+export function normalizeLanguage(_code?: string | null): string {
+  return 'en';
 }
 
 export function subscribeAppConfig(listener: () => void): () => void {
@@ -78,14 +70,6 @@ export function applyRemoteConfig(dto: AppConfigDto | null | undefined): Runtime
   if (!dto) {
     return runtime;
   }
-  const languages = Array.isArray(dto.languages)
-    ? dto.languages.map(l => ({
-        id: l.code || l.id || 'en',
-        native: l.native || l.code || l.id || 'English',
-        en: l.english || l.en || l.code || l.id || 'English',
-      }))
-    : runtime.languages;
-
   runtime = {
     otpLength: dto.otpLength ?? runtime.otpLength,
     otpResendSeconds: dto.otpResendSeconds ?? runtime.otpResendSeconds,
@@ -94,6 +78,8 @@ export function applyRemoteConfig(dto: AppConfigDto | null | undefined): Runtime
     supportEmail: dto.support?.email ?? runtime.supportEmail,
     supportHours: dto.support?.hours ?? runtime.supportHours,
     supportEmailSlaHours: dto.support?.emailSlaHours ?? runtime.supportEmailSlaHours,
+    supportChatHours: dto.support?.chatHours ?? runtime.supportChatHours,
+    supportChatOnline: dto.support?.chatOnline ?? runtime.supportChatOnline,
     appVersion: environment.appVersion,
     minSupportedVersion:
       dto.app?.minSupportedVersion ?? runtime.minSupportedVersion,
@@ -109,7 +95,7 @@ export function applyRemoteConfig(dto: AppConfigDto | null | undefined): Runtime
         : runtime.emailLoginEnabled,
     locationPingSeconds:
       dto.locationPingSeconds ?? runtime.locationPingSeconds,
-    languages: languages.length > 0 ? languages : runtime.languages,
+    languages: runtime.languages,
   };
   notify();
   return runtime;

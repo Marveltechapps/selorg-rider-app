@@ -114,6 +114,7 @@ class RiderSocketService {
         clearTimeout(this.pongTimeout);
         this.pongTimeout = null;
       }
+      this.listeners.get('pong')?.forEach(cb => cb(null));
     });
 
     this.socket.on('realtime:ready', (data: unknown) => {
@@ -145,7 +146,19 @@ class RiderSocketService {
       'order:status',
       'rider:docs_required',
       'rider:status_update',
+      'rider:application_approved',
+      'rider:application_rejected',
+      'chat:message',
     ].forEach(event => this.socket?.on(event, fan(event)));
+  }
+
+  /** Manual liveness probe; the server answers with `pong`. Returns false when offline. */
+  ping(): boolean {
+    if (!this.socket?.connected) {
+      return false;
+    }
+    this.socket.emit('ping');
+    return true;
   }
 
   /** Push a fresh JWT without dropping the connection. */

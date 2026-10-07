@@ -1,5 +1,5 @@
 import React, {useCallback, useState} from 'react';
-import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
@@ -152,9 +152,14 @@ export function DocsScreen() {
           <AppText style={styles.emptyTitle}>{error || 'No documents on file'}</AppText>
           <AppText style={styles.emptySub}>
             {error
-              ? 'Pull back and open this screen again to retry.'
+              ? 'Check your connection and try again.'
               : 'Upload documents during onboarding to get verified'}
           </AppText>
+          {!!error && (
+            <Pressable onPress={() => { void load(); }} style={styles.retryBtn}>
+              <AppText style={styles.retryLabel}>Retry</AppText>
+            </Pressable>
+          )}
         </View>
       ) : (
         <>
@@ -219,6 +224,14 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
   },
+  retryBtn: {
+    marginTop: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primaryTint08,
+  },
+  retryLabel: {fontWeight: '700', fontSize: 14, color: colors.primary},
   sectionTitle: {
     fontWeight: '700',
     fontSize: 13,

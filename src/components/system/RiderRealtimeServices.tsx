@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react';
+import {useCallback, useEffect, useRef} from 'react';
 import {AppState, DeviceEventEmitter, type AppStateStatus} from 'react-native';
 import {useRider} from '../../store/RiderContext';
 import {
@@ -27,7 +27,7 @@ import {
 } from '../../services/background/dutyService';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {getToken} from '../../services/api/client';
-import {navigate} from '../../navigation/navigationRef';
+import {navigate, resetTo} from '../../navigation/navigationRef';
 import {orderApi} from '../../services/api/orderApi';
 import type {IncomingOrderPayload} from '../../types';
 import {storageService, STORAGE_KEYS} from '../../services/storage/storageService';
@@ -197,8 +197,9 @@ export function RiderRealtimeServices() {
   }, [state.isAuthenticated]);
 
   // ─── Order event handler (deduplicates WS + FCM) ─────────────────────────
-  const showOrder = (payload: IncomingOrderPayload) => {
-    if (!stateRef.current.isAuthenticated || !stateRef.current.isOnline) {
+  const showOrder = useCallback((payload: IncomingOrderPayload) => {
+    const s = stateRef.current;
+    if (!s.isAuthenticated || !s.isOnline || s.isOnBreak) {
       return;
     }
     // DISMISS_INCOMING_ORDER dedup is in reducer; extra guard for expired orders.
@@ -221,7 +222,7 @@ export function RiderRealtimeServices() {
         pickupDistance: payload.pickupDistance,
       });
     }
-  };
+  }, [actions]);
 
   // ─── WebSocket: order:assigned ────────────────────────────────────────────
   useEffect(() => {
@@ -291,7 +292,7 @@ export function RiderRealtimeServices() {
       riderSocketService.on('chat:message', handleChatMessage),
     ];
     return () => unsubs.forEach(u => u());
-  }, [state.isAuthenticated, state.accountStatus]);
+  }, [state.isAuthenticated, state.accountStatus, actions, showOrder]);
 
   // ─── WebSocket: rider:docs_required (all authenticated riders) ────────────
   useEffect(() => {
@@ -306,9 +307,29 @@ export function RiderRealtimeServices() {
         docsRequiredMessage: payload.body ?? payload.message ?? '',
       });
     };
-    const unsub = riderSocketService.on('rider:docs_required', handleDocsRequired);
-    return unsub;
-  }, [state.isAuthenticated]);
+    const handleApproved = () => {
+      actions.patch({accountStatus: 'approved', accountRejected: false, onboarded: true});
+    };
+    const handleRejected = () => {
+      actions.patch({accountStatus: 'none', accountRejected: true});
+      resetTo('Rejected');
+    };
+    const handleStatusUpdate = (raw: unknown) => {
+      const status = String((raw as {status?: unknown})?.status ?? '').toLowerCase();
+      if (status === 'approved' || status === 'active' || status === 'application_approved') {
+        handleApproved();
+      } else if (status === 'rejected' || status === 'application_rejected') {
+        handleRejected();
+      }
+    };
+    const unsubs = [
+      riderSocketService.on('rider:docs_required', handleDocsRequired),
+      riderSocketService.on('rider:application_approved', handleApproved),
+      riderSocketService.on('rider:application_rejected', handleRejected),
+      riderSocketService.on('rider:status_update', handleStatusUpdate),
+    ];
+    return () => unsubs.forEach(u => u());
+  }, [state.isAuthenticated, actions]);
 
   // ─── AppState: re-fetch on foreground resume ──────────────────────────────
   useEffect(() => {
@@ -364,7 +385,7 @@ export function RiderRealtimeServices() {
     };
     const sub = AppState.addEventListener('change', handleAppState);
     return () => sub.remove();
-  }, []);
+  }, [showOrder]);
 
   // ─── FCM foreground message handler ──────────────────────────────────────
   useEffect(() => {
@@ -391,7 +412,7 @@ export function RiderRealtimeServices() {
       }
     });
     return () => unsubscribe?.();
-  }, [state.isAuthenticated, state.accountStatus]);
+  }, [state.isAuthenticated, state.accountStatus, actions, showOrder]);
 
   // ─── FCM notification tap: background → foreground ───────────────────────
   useEffect(() => {
@@ -410,7 +431,7 @@ export function RiderRealtimeServices() {
       },
     );
     return () => unsubscribe?.();
-  }, []);
+  }, [actions]);
 
   return null;
 }

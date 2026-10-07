@@ -42,6 +42,13 @@ export function hubLatLng(
   return toLatLng(hub?.latitude, hub?.longitude);
 }
 
+/** Customer pin for a bulk stop, when the batch carries coordinates. */
+export function stopLatLng(
+  stop?: {latitude?: number | null; longitude?: number | null} | null,
+): LatLngPoint | null {
+  return stop ? toLatLng(stop.latitude ?? null, stop.longitude ?? null) : null;
+}
+
 /** Store destination for Travel map. */
 export function pickupDestination(
   order: Order | null | undefined,

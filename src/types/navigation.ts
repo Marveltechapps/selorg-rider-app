@@ -23,7 +23,9 @@ export type RootStackParamList = {
   Bag: undefined;
   Nav: undefined;
   Photo: undefined;
-  Complete: undefined;
+  Complete:
+    | {payout?: number; tripMinutes?: number | null; distanceKm?: number | null}
+    | undefined;
   OrderChat: {orderId: string; customerName?: string};
 
   // bulk delivery flow
@@ -45,7 +47,7 @@ export type RootStackParamList = {
   ObTraining: undefined;
   ObReview: undefined;
   ObDone: undefined;
-  Pending: undefined;
+  Pending: {applicationId?: string} | undefined;
   Rejected: undefined;
 
   // incoming order modal

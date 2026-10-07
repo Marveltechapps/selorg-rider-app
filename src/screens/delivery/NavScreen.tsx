@@ -15,6 +15,7 @@ import {openDialer} from '../../utils/phone';
 import {openMapsNavigation} from '../../utils/openMaps';
 import {geocodePlace} from '../../services/maps/directions';
 import {useMaskedCall} from '../../hooks/useMaskedCall';
+import {getAppConfig} from '../../config/appConfig';
 import {colors} from '../../theme';
 import type {LatLng} from 'react-native-maps';
 
@@ -110,8 +111,11 @@ export function NavScreen() {
       'Emergency SOS',
       'Call emergency services or Selorg support?',
       [
-        {text: 'Emergency (112)', style: 'destructive', onPress: () => void openDialer('112')},
-        {text: 'Selorg Support', onPress: () => void openDialer('18001234567')},
+        {text: 'Emergency (112)', style: 'destructive', onPress: () => { void openDialer('112'); }},
+        {
+          text: 'Selorg Support',
+          onPress: () => { void openDialer(getAppConfig().supportPhone); },
+        },
         {text: 'Cancel', style: 'cancel'},
       ],
     );
@@ -171,7 +175,7 @@ export function NavScreen() {
             </View>
             <View style={styles.callRow}>
               <Pressable
-                onPress={() => void requestCall(a.id)}
+                onPress={() => { void requestCall(a.id); }}
                 disabled={callState === 'connecting'}
                 style={[styles.callBtn, callState === 'connecting' && styles.callBtnBusy]}>
                 <PhoneIcon size={15} color={callState === 'connecting' ? colors.textFaint : colors.primary} />
@@ -192,13 +196,13 @@ export function NavScreen() {
               </Pressable>
               {destination && (
                 <Pressable
-                  onPress={() =>
+                  onPress={() => {
                     void openMapsNavigation({
                       latitude: destination.latitude,
                       longitude: destination.longitude,
                       label: a.deliver,
-                    })
-                  }
+                    });
+                  }}
                   style={styles.callBtn}>
                   <MapIcon size={15} color={colors.primary} />
                   <AppText style={styles.callBtnText}>Maps</AppText>

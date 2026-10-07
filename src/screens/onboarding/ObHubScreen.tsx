@@ -10,6 +10,11 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {profileApi} from '../../services/api';
 import {environment} from '../../config/environment';
+import {HUBS} from '../../mock';
+import {
+  getCurrentPosition,
+  requestLocationPermission,
+} from '../../services/location/locationTracker';
 import {colors} from '../../theme';
 import type {Hub} from '../../types';
 import type {HubDto} from '../../types/api';
@@ -44,6 +49,19 @@ function mapApiHub(row: HubDto): Hub {
   return {id, name: row.name, dist: row.distanceDisplay || '', addr, bays, latitude, longitude};
 }
 
+/** Rider position for nearest-first hub sorting; null when denied or no fix. */
+async function readCoordsQuietly(): Promise<{lat: number; lng: number} | null> {
+  try {
+    if (!(await requestLocationPermission())) {
+      return null;
+    }
+    const p = await getCurrentPosition();
+    return {lat: p.latitude, lng: p.longitude};
+  } catch {
+    return null;
+  }
+}
+
 export function ObHubScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
@@ -56,12 +74,15 @@ export function ObHubScreen() {
     setLoading(true);
     setError('');
     if (environment.useMockData) {
-      const {HUBS} = await import('../../mock');
       setHubs(HUBS);
       setLoading(false);
       return;
     }
-    const result = await profileApi.listHubs();
+    const coords = await readCoordsQuietly();
+    let result = await profileApi.listHubs(coords ?? undefined);
+    if (coords && result.ok && (!Array.isArray(result.data) || result.data.length === 0)) {
+      result = await profileApi.listHubs();
+    }
     if (result.ok && Array.isArray(result.data) && result.data.length > 0) {
       const mapped = result.data.map(mapApiHub).filter(h => !!h.id);
       if (mapped.length > 0) {

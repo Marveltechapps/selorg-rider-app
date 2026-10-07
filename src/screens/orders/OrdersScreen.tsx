@@ -20,6 +20,7 @@ import {profileApi} from '../../services/api/profileApi';
 import {bulkApi} from '../../services/api/bulkApi';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {clearedOrderPatch} from '../../constants/vehicles';
+import {getAppConfig} from '../../config/appConfig';
 import type {BulkBatchStatus, FlowScreen} from '../../types';
 import {colors} from '../../theme';
 
@@ -201,6 +202,10 @@ export function OrdersScreen() {
 
   const openBulk = () => {
     if (state.bulkBatchStatus === 'assigned') {
+      if (!getAppConfig().bulkDeliveryEnabled) {
+        Alert.alert('Bulk delivery paused', 'Bulk delivery is temporarily unavailable. Please try again later.');
+        return;
+      }
       nav.navigate('BulkOverview');
     } else if (state.bulkBatchStatus === 'loading') {
       nav.navigate('BulkLoading');

@@ -70,14 +70,23 @@ export function SocketDebugPanel() {
   }, []);
 
   const pingServer = () => {
-    push('ping', 'Sent ping → waiting for pong…', '#f59e0b');
+    let answered = false;
     const unsub = riderSocketService.on('pong', () => {
+      answered = true;
       push('pong', '✅ Pong received — connection is alive', '#22c55e');
       unsub();
     });
-    // Timeout if no pong
+    if (!riderSocketService.ping()) {
+      unsub();
+      push('ping', '❌ Socket not connected — ping not sent', '#ef4444');
+      return;
+    }
+    push('ping', 'Sent ping → waiting for pong…', '#f59e0b');
     setTimeout(() => {
       unsub();
+      if (!answered) {
+        push('ping', '⚠️ No pong within 5 s', '#ef4444');
+      }
     }, 5000);
   };
 

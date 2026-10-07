@@ -36,6 +36,8 @@ export interface RiderState {
 
   authIntent: AuthIntent;
   accountStatus: AccountStatus;
+  /** Server said `rejected`; accountStatus stays 'none' so onboarding gates still apply. */
+  accountRejected: boolean;
   loginMethod: LoginMethod;
   loginNotFound: boolean;
   phone: string;
@@ -125,7 +127,12 @@ export interface RiderState {
     dist: string;
     eta: string;
     items: number;
+    orderId?: string;
+    latitude?: number | null;
+    longitude?: number | null;
   }>;
+  bulkHubName: string;
+  bulkSummary: {distance: string; duration: string; earning: number};
   bulkBatchStatus: BulkBatchStatus;
   bulkLoaded: Record<string, boolean>;
   bulkStatuses: Record<number, BulkStopStatus>;
@@ -157,6 +164,7 @@ export const initialState: RiderState = {
 
   authIntent: null,
   accountStatus: 'none',
+  accountRejected: false,
   loginMethod: 'mobile',
   loginNotFound: false,
   phone: '',
@@ -227,6 +235,8 @@ export const initialState: RiderState = {
   vehicleType: 'bike',
   bulkBatchId: '',
   bulkOrders: [],
+  bulkHubName: '',
+  bulkSummary: {distance: '—', duration: '—', earning: 0},
   bulkBatchStatus: 'assigned',
   bulkLoaded: {},
   bulkStatuses: {},

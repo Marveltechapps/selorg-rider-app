@@ -31,9 +31,11 @@ import {profileApi} from '../../services/api/profileApi';
 import {riderApi} from '../../services/api/riderApi';
 import {normalizeVehicleType} from '../../constants/vehicles';
 import {environment} from '../../config/environment';
+import {getAppConfig} from '../../config/appConfig';
 import {dummyOrdersForHub} from '../../mock/orders';
 import type {DashboardTodayDto, IncentiveTodayDto} from '../../types/api';
 import {colors, radius, shadow} from '../../theme';
+import {useT} from '../../i18n';
 
 function firstName(full: string): string {
   const n = full.trim().split(/\s+/)[0];
@@ -69,6 +71,7 @@ const ITEM_LABEL: Record<string, string> = {
 export function HomeScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
+  const t = useT();
   const bulk = selectBulk(state);
   const activeOrd = activeOrder(state);
 
@@ -133,6 +136,8 @@ export function HomeScreen() {
   // tab showed "0 available" plus a bogus "You are offline" banner. We re-sync
   // from the dashboard payload, ignoring it if the rider toggled mid-flight.
   const lastToggleAtRef = useRef(0);
+  const savedHubRef = useRef(state.epHubId || state.obHub);
+  savedHubRef.current = state.epHubId || state.obHub;
 
   const loadHome = useCallback(async () => {
     const startedAt = Date.now();
@@ -151,7 +156,7 @@ export function HomeScreen() {
             ? profileRes.data?.hub?.id
             : undefined;
           dash.availableOrdersCount = dummyOrdersForHub(
-            hubId || state.epHubId || state.obHub,
+            hubId || savedHubRef.current,
           ).length;
         }
         setDashboard(dash);
@@ -164,7 +169,7 @@ export function HomeScreen() {
           setDashboard({
             date: new Date().toISOString().slice(0, 10),
             availableOrdersCount: dummyOrdersForHub(
-              hubId || state.epHubId || state.obHub,
+              hubId || savedHubRef.current,
             ).length,
           });
         }
@@ -230,6 +235,17 @@ export function HomeScreen() {
     if (state.isOnline) {
       return actions.goOffline();
     }
+    if (state.accountStatus === 'pending') {
+      Alert.alert(
+        'Application under review',
+        'You can go online once your application is approved.',
+        [
+          {text: 'OK', style: 'cancel'},
+          {text: 'View status', onPress: () => nav.navigate('Pending')},
+        ],
+      );
+      return;
+    }
     await actions.goOnline();
     // Measured on a Samsung device: with battery optimisation ON, a
     // high-priority FCM push does NOT arrive while the phone is in deep Doze.
@@ -245,12 +261,12 @@ export function HomeScreen() {
           {text: 'Not now', style: 'cancel'},
           {
             text: 'Fix it',
-            onPress: () => void openBatteryOptimizationSettings(),
+            onPress: () => { void openBatteryOptimizationSettings(); },
           },
         ],
       );
     }
-  }, [state.isOnline, actions]);
+  }, [state.isOnline, state.accountStatus, actions, nav]);
 
   // Keep the warning banner honest after the rider returns from Settings.
   useFocusEffect(
@@ -265,6 +281,10 @@ export function HomeScreen() {
 
   const openBulk = () => {
     if (state.bulkBatchStatus === 'assigned') {
+      if (!getAppConfig().bulkDeliveryEnabled) {
+        Alert.alert('Bulk delivery paused', 'Bulk delivery is temporarily unavailable. Please try again later.');
+        return;
+      }
       nav.navigate('BulkOverview');
     } else if (state.bulkBatchStatus === 'loading') {
       nav.navigate('BulkLoading');
@@ -336,10 +356,10 @@ export function HomeScreen() {
               {color: state.isOnline ? colors.primary : colors.textFaint},
             ]}>
             {state.isOnBreak
-              ? 'On break'
+              ? t('home.onBreak')
               : state.isOnline
-                ? 'Online'
-                : 'Offline'}
+                ? t('home.online')
+                : t('home.offline')}
           </AppText>
         </View>
       </View>
@@ -395,7 +415,7 @@ export function HomeScreen() {
       {/* Background execution warning — a restricted app gets no orders with the
           screen off, so this stays visible until the rider fixes it. */}
       {state.isOnline && batteryRestricted && (
-        <Pressable onPress={() => void openBatteryOptimizationSettings()}>
+        <Pressable onPress={() => { void openBatteryOptimizationSettings(); }}>
           <Banner
             tone="warning"
             icon={<WarningIcon size={14} color={colors.warnText} />}
@@ -503,7 +523,7 @@ export function HomeScreen() {
           </Pressable>
         </View>
         {!!homeError && state.accountStatus !== 'pending' && (
-          <Pressable onPress={() => void loadHome()}>
+          <Pressable onPress={() => { void loadHome(); }}>
             <AppText style={styles.link}>{homeError} · Retry</AppText>
           </Pressable>
         )}

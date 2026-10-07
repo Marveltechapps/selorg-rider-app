@@ -259,7 +259,7 @@ export function reducer(state: RiderState, action: Action): RiderState {
       return {...state, isOnline: false, isOnBreak: false, activeShiftId: null};
 
     case 'TOGGLE_BREAK':
-      if (!state.isOnline) return state;
+      if (!state.isOnline) {return state;}
       return {...state, isOnBreak: !state.isOnBreak};
 
     case 'START_SHIFT':
@@ -330,14 +330,18 @@ export function reducer(state: RiderState, action: Action): RiderState {
       if (!valid || state.bulkExceptionTarget == null) {
         return state;
       }
+      const nextStatuses = {
+        ...state.bulkStatuses,
+        [state.bulkExceptionTarget]: 'failed' as const,
+      };
+      const nextDone =
+        Object.keys(nextStatuses).length === state.bulkOrders.length;
       return {
         ...state,
-        bulkStatuses: {
-          ...state.bulkStatuses,
-          [state.bulkExceptionTarget]: 'failed',
-        },
+        bulkStatuses: nextStatuses,
         bulkExceptionOpen: false,
         bulkStopPhase: 'toNav',
+        bulkBatchStatus: nextDone ? 'completed' : state.bulkBatchStatus,
       };
     }
 
@@ -348,6 +352,7 @@ export function reducer(state: RiderState, action: Action): RiderState {
         bulkStatuses: {},
         bulkLoaded: {},
         bulkStopPhase: 'toNav',
+        bulkSummary: initialState.bulkSummary,
       };
 
     case 'TOGGLE_VEHICLE_MODE': {

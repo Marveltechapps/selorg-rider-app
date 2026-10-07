@@ -8,7 +8,7 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
-import {bulkApi} from '../../services/api/bulkApi';
+import {bulkApi, completedSummaryFrom} from '../../services/api/bulkApi';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
 import {colors} from '../../theme';
 
@@ -71,6 +71,10 @@ export function BulkVerifyScreen() {
     const willFinish =
       Object.keys({...state.bulkStatuses, [b.currentIdx]: 'delivered'})
         .length === b.total;
+    const summary = completedSummaryFrom(result.data);
+    if (summary) {
+      actions.patch({bulkSummary: summary});
+    }
     actions.confirmBulkDelivery();
     nav.navigate(willFinish ? 'BulkComplete' : 'BulkActive');
   };
@@ -89,7 +93,7 @@ export function BulkVerifyScreen() {
 
       <View style={styles.body}>
         <Pressable
-          onPress={() => void capturePhoto()}
+          onPress={() => { void capturePhoto(); }}
           disabled={capturing}
           style={[
             styles.box,

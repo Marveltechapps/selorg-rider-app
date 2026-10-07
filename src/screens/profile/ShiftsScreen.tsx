@@ -5,11 +5,11 @@ import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {ScreenHeader} from '../../components/headers/ScreenHeader';
 import {SlotCard} from '../../components/cards/SlotCard';
+import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {bookedCount, isSlotBooked} from '../../store/selectors';
 import {riderApi} from '../../services/api';
-import {SLOTS} from '../../mock';
 import {colors} from '../../theme';
 
 function assignmentShiftId(row: unknown): string {
@@ -46,7 +46,7 @@ export function ShiftsScreen() {
         riderApi.getShifts(),
         riderApi.getMyShifts(),
       ]);
-      let shifts = available.length > 0 ? available : SLOTS;
+      let shifts = available;
       if (available.length > 0 && mine.ok && mine.data) {
         const rows = Array.isArray(mine.data)
           ? mine.data
@@ -64,8 +64,8 @@ export function ShiftsScreen() {
       }
       actions.patch({shifts});
     } catch {
-      // Show design dummy slots when the API is unavailable.
-      actions.patch({shifts: SLOTS});
+      actions.patch({shifts: []});
+      setError('Could not load shifts. Pull back and try again.');
     } finally {
       setLoading(false);
     }
@@ -106,6 +106,13 @@ export function ShiftsScreen() {
       <AppText style={styles.sub}>
         Available slots · {bookedCount(state)} booked
       </AppText>
+      <PrimaryButton
+        label={state.activeShiftId ? 'Shift in progress' : 'Start a booked shift'}
+        onPress={actions.openShiftSheet}
+        disabled={!!state.activeShiftId}
+        height={44}
+        style={styles.startBtn}
+      />
       {!!error && <AppText style={styles.error}>{error}</AppText>}
       {loading ? (
         <ActivityIndicator
@@ -152,4 +159,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   list: {gap: 12, marginTop: 18},
+  startBtn: {marginTop: 14},
 });

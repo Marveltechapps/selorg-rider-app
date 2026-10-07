@@ -43,4 +43,5 @@ export const STORAGE_KEYS = {
   // Written by the notifee background handler when the rider taps "Reject" on
   // the full-screen alert while the app is backgrounded or killed.
   rejectedNotificationOrderId: 'rejectedNotificationOrderId',
+  onboardingDraft: 'onboardingDraft',
 } as const;

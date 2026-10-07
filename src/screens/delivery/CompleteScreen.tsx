@@ -7,12 +7,15 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
+import {useRoute, type RouteProp} from '@react-navigation/native';
+import type {RootStackParamList} from '../../types/navigation';
 import {colors} from '../../theme';
 
 export function CompleteScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const a = activeOrder(state);
+  const summary = useRoute<RouteProp<RootStackParamList, 'Complete'>>().params;
 
   if (!a) {
     return (
@@ -43,7 +46,7 @@ export function CompleteScreen() {
       body={
         <View style={styles.card}>
           <AppText style={styles.earnLabel}>You earned</AppText>
-          <AppText style={styles.earnValue}>₹{a.payout}</AppText>
+          <AppText style={styles.earnValue}>₹{summary?.payout ?? a.payout}</AppText>
           {a.tip != null && a.tip > 0 && (
             <View style={styles.tipRow}>
               <GiftIcon size={16} color={colors.primary} />
@@ -53,8 +56,14 @@ export function CompleteScreen() {
             </View>
           )}
           <View style={styles.stats}>
-            <Stat value={a.time || '—'} label="Trip time" />
-            <Stat value={a.distance || '—'} label="Distance" />
+            <Stat
+              value={summary?.tripMinutes != null ? `${summary.tripMinutes} min` : a.time || '—'}
+              label="Trip time"
+            />
+            <Stat
+              value={summary?.distanceKm != null ? `${summary.distanceKm} km` : a.distance || '—'}
+              label="Distance"
+            />
           </View>
         </View>
       }

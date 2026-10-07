@@ -21,6 +21,7 @@ import {SETTINGS_ROWS} from '../../mock';
 import {useAppConfig} from '../../hooks/useAppConfig';
 import {normalizeLanguage} from '../../config/appConfig';
 import {colors, radius} from '../../theme';
+import {useT, type TranslationKey} from '../../i18n';
 
 function SettingIcon({id, size = 15}: {id: string; size?: number}) {
   const p = {size, color: colors.textFaint};
@@ -39,6 +40,7 @@ export function SettingsScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const cfg = useAppConfig();
+  const t = useT();
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -80,7 +82,7 @@ export function SettingsScreen() {
 
   return (
     <Screen background={colors.white} contentContainerStyle={styles.body}>
-      <ScreenHeader title="Settings" onBack={() => nav.goBack()} />
+      <ScreenHeader title={t('settings.title')} onBack={() => nav.goBack()} />
       {loading ? (
         <ActivityIndicator
           style={styles.loader}
@@ -112,11 +114,13 @@ export function SettingsScreen() {
                 <View style={styles.iconTile}>
                   <SettingIcon id={r.icon} size={15} />
                 </View>
-                <AppText style={styles.label}>{r.label}</AppText>
+                <AppText style={styles.label}>
+                  {t(`settings.${r.id}` as TranslationKey)}
+                </AppText>
                 {isToggle && (
                   <ToggleSwitch
                     value={on}
-                    onToggle={() => void actions.toggleSetting(r.id as never)}
+                    onToggle={() => { void actions.toggleSetting(r.id as never); }}
                   />
                 )}
                 {r.kind === 'value' && (

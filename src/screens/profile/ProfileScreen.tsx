@@ -12,6 +12,7 @@ import {
   HeadphonesIcon,
   MotorbikeIcon,
   AutoRickshawIcon,
+  ClockSmallIcon,
 } from '../../components/common/Icons';
 import {GradientView} from '../../components/common/GradientView';
 import {StatTile} from '../../components/cards/StatTile';
@@ -24,6 +25,7 @@ import {riderApi} from '../../services/api/riderApi';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
 import {environment} from '../../config/environment';
 import {colors, radius, shadow} from '../../theme';
+import {useT} from '../../i18n';
 import type {RootStackParamList} from '../../types/navigation';
 
 interface MenuItem {
@@ -38,6 +40,7 @@ export function ProfileScreen() {
   const nav = useAppNavigation();
   const insets = useSafeAreaInsets();
   const {state, actions} = useRider();
+  const t = useT();
   const bulk = selectBulk(state);
   const isBulk = bulk.deliveryMode === 'bulk';
   const [trips, setTrips] = useState('—');
@@ -92,53 +95,60 @@ export function ProfileScreen() {
 
   const groups: {title: string; items: MenuItem[]}[] = [
     {
-      title: 'Account',
+      title: t('profile.account'),
       items: [
         {
           icon: <DocumentIcon size={16} color={colors.primary} />,
           bg: colors.primaryTint,
-          label: 'Documents & KYC',
-          sub: 'View document status',
+          label: t('profile.docs'),
+          sub: t('profile.docsSub'),
           route: 'Docs',
         },
         {
           icon: <MoneyIcon size={16} color={colors.warn} />,
           bg: colors.warnBg,
-          label: 'Floating Cash & Deposits',
-          sub: `Cash in hand ₹${state.floatingCash}`,
+          label: t('profile.float'),
+          sub: t('profile.floatSub', {amount: state.floatingCash}),
           route: 'FloatCash',
         },
         {
           icon: <WalletIcon size={16} color={colors.primary} />,
           bg: colors.primaryTint,
-          label: 'Wallet',
-          sub: 'Balance and payouts',
+          label: t('profile.wallet'),
+          sub: t('profile.walletSub'),
           route: 'Wallet',
+        },
+        {
+          icon: <ClockSmallIcon size={16} color={colors.info} />,
+          bg: colors.infoBg,
+          label: t('profile.shifts'),
+          sub: t('profile.shiftsSub'),
+          route: 'Shifts',
         },
       ],
     },
     {
-      title: 'Support & Settings',
+      title: t('profile.supportSettings'),
       items: [
         {
           icon: <BellIcon size={16} color={colors.info} />,
           bg: colors.infoBg,
-          label: 'Notifications',
-          sub: 'Order and account alerts',
+          label: t('profile.notifications'),
+          sub: t('profile.notificationsSub'),
           route: 'Notifications',
         },
         {
           icon: <HeadphonesIcon size={16} color={colors.primary} />,
           bg: colors.purpleChipBg,
-          label: 'Help & Support',
-          sub: 'Chat with our team',
+          label: t('profile.support'),
+          sub: t('profile.supportSub'),
           route: 'Support',
         },
         {
           icon: <GearIcon size={16} color={colors.textFaint} />,
           bg: '#F1F3F5',
-          label: 'Settings',
-          sub: 'Notifications, language, privacy',
+          label: t('profile.settings'),
+          sub: t('profile.settingsSub'),
           route: 'Settings',
         },
       ],
@@ -156,7 +166,7 @@ export function ProfileScreen() {
           angle={150}
           style={[styles.header, {paddingTop: insets.top + 24}]}>
           <View style={styles.headerTop}>
-            <AppText style={styles.headerTitle}>Profile</AppText>
+            <AppText style={styles.headerTitle}>{t('profile.title')}</AppText>
             <Pressable
               onPress={() => {
                 actions.setPrev('profile');
@@ -229,17 +239,17 @@ export function ProfileScreen() {
 
         <View style={styles.content}>
           <View style={styles.tiles}>
-            <StatTile value={trips} label="Total trips" />
-            <StatTile value={onTime} label="On-time" />
-            <StatTile value={acceptanceRate ?? '—'} label="Acceptance" />
+            <StatTile value={trips} label={t('profile.totalTrips')} />
+            <StatTile value={onTime} label={t('profile.onTime')} />
+            <StatTile value={acceptanceRate ?? '—'} label={t('profile.acceptance')} />
             <StatTile
               value={`₹${state.floatingCash.toLocaleString('en-IN')}`}
-              label="Float cash"
+              label={t('profile.floatCash')}
               valueColor={colors.primary}
             />
           </View>
 
-          <AppText style={styles.groupTitle}>Vehicle & Mode</AppText>
+          <AppText style={styles.groupTitle}>{t('profile.vehicleMode')}</AppText>
           <View style={styles.vehicleCard}>
             <View style={styles.vehicleIconTile}>
               {isBulk
@@ -255,14 +265,14 @@ export function ProfileScreen() {
                   styles.modeLine,
                   {color: isBulk ? colors.bulk : colors.primary},
                 ]}>
-                {isBulk ? 'Bulk Delivery' : 'Standard Delivery'}
+                {isBulk ? t('profile.bulk') : t('profile.standard')}
               </AppText>
             </View>
             <Pressable
               onPress={() => {
                 void actions.toggleVehicleMode();
               }}>
-              <AppText style={styles.switchMode}>Switch mode</AppText>
+              <AppText style={styles.switchMode}>{t('profile.switchMode')}</AppText>
             </Pressable>
           </View>
 
@@ -296,7 +306,7 @@ export function ProfileScreen() {
           ))}
 
           <OutlineButton
-            label="⏻ Log out"
+            label={t('profile.logout')}
             tone="danger"
             onPress={() => {
               void actions.logout();

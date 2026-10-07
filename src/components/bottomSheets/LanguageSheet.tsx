@@ -5,18 +5,20 @@ import {SheetHeading} from './SheetHeading';
 import {RadioRow} from '../inputs/RadioRow';
 import {useRider} from '../../store/RiderContext';
 import {useAppConfig} from '../../hooks/useAppConfig';
+import {useT} from '../../i18n';
 
 /** Settings → "Choose language" sheet. Languages come from GET /picker/config. */
 export function LanguageSheet() {
   const {state, actions} = useRider();
   const cfg = useAppConfig();
+  const t = useT();
   const languages = cfg.languages;
 
   return (
     <BottomSheet visible={state.langOpen} onClose={actions.closeLang}>
       <SheetHeading
-        title="Choose language"
-        subtitle="App text will switch to your selection"
+        title={t('lang.title')}
+        subtitle={t('lang.subtitle')}
       />
       <View style={styles.list}>
         {languages.map(l => (

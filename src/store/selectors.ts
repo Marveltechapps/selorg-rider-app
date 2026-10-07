@@ -72,10 +72,6 @@ export const obDocsCount = (s: RiderState) =>
 export const obKitCount = (s: RiderState) =>
   Object.values(s.obKit).filter(Boolean).length;
 
-export const appId = (s: RiderState): string =>
-  'SL-RA-' +
-  (s.obVehicleNo ? s.obVehicleNo.replace(/[^0-9]/g, '').slice(-4) : '----');
-
 export const floatTxns = (s: RiderState) => [...s.extraTxns];
 
 export interface BulkStatusMeta {
@@ -209,9 +205,7 @@ export function selectBulk(s: RiderState): BulkView {
       total,
       completed,
       failed,
-      distance: '—',
-      duration: '—',
-      earning: 0,
+      ...s.bulkSummary,
     },
     deliveryMode,
   };

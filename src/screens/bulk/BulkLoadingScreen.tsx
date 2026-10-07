@@ -26,7 +26,9 @@ export function BulkLoadingScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <AppText style={styles.title}>Load Bulk Orders</AppText>
-          <AppText style={styles.sub}>Selorg Darkstore — Koramangala</AppText>
+          <AppText style={styles.sub}>
+            {state.bulkHubName ? `Selorg Darkstore — ${state.bulkHubName}` : 'Selorg Darkstore'}
+          </AppText>
         </View>
         <AppText style={styles.counter}>
           {b.loadedCount}/{b.total}

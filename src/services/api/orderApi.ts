@@ -352,7 +352,12 @@ export const orderApi: OrderApi = {
 
   async requestCall(orderId) {
     if (isMockOrder(orderId)) {
-      return {ok: false, error: 'CALL_MASKING_UNAVAILABLE', appCode: 'CALL_MASKING_UNAVAILABLE'};
+      return {
+        ok: false,
+        data: {callSid: '', status: 'unavailable'},
+        error: 'CALL_MASKING_UNAVAILABLE',
+        appCode: 'CALL_MASKING_UNAVAILABLE',
+      };
     }
     return request<{callSid: string; status: string}>(
       `/picker/shared-orders/${orderId}/call-customer`,

@@ -157,6 +157,8 @@ export interface OrderListItemDto {
   expiresAt?: string | null;
   /** ISO timestamp of when the customer placed the order. */
   placedAt?: string | null;
+  deliveryNote?: string | null;
+  tip?: number | null;
 }
 
 export interface OrderDetailDto {
@@ -366,6 +368,9 @@ export interface DepositResultDto {
 export interface BulkStopDto {
   id: string;
   stopId?: string;
+  orderId?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   idx?: number;
   customer?: string;
   num?: string;
@@ -400,6 +405,38 @@ export interface BulkBatchDto {
   currentStopId?: string | null;
   currentStopPhase?: string | null;
   orders: BulkStopDto[];
+  earnings?: {total?: number};
+}
+
+/** Completed-batch summary (`GET /picker/bulk/batches/:id`, and on the last deliver/fail). */
+export interface BulkBatchSummaryDto {
+  id: string;
+  status?: string;
+  completedAt?: string | null;
+  route?: string;
+  vehicle?: string | null;
+  totals?: {
+    orders?: number;
+    delivered?: number;
+    failed?: number;
+    distanceKm?: number | null;
+    distanceDisplay?: string;
+    durationMinutes?: number | null;
+    durationDisplay?: string;
+  };
+  earnings?: {total?: number};
+  stops?: BulkStopDto[];
+}
+
+/** Response of bulk deliver / fail stop. */
+export interface BulkStopResultDto {
+  stopId: string;
+  status: 'delivered' | 'failed';
+  batch?: {
+    status?: string;
+    nextStopId?: string | null;
+    summary?: BulkBatchSummaryDto;
+  };
 }
 
 export interface BulkBatchListItemDto {
@@ -561,6 +598,8 @@ export interface AppConfigDto {
     email?: string;
     hours?: string;
     emailSlaHours?: number;
+    chatHours?: string;
+    chatOnline?: boolean;
   };
   app?: {
     minSupportedVersion?: string;

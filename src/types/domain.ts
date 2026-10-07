@@ -90,6 +90,10 @@ export interface BulkOrder {
   eta: string;
   items: number;
   phone?: string;
+  /** Underlying shared order — the masked-call endpoint needs this, not the stop id. */
+  orderId?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface BulkStop extends BulkOrder {

@@ -65,7 +65,7 @@ export function EarningsScreen() {
     return (
       <Screen contentContainerStyle={styles.center}>
         <AppText style={styles.errorText}>{error}</AppText>
-        <Pressable onPress={load} style={styles.retryBtn}>
+        <Pressable onPress={() => { void load(period); }} style={styles.retryBtn}>
           <AppText style={styles.retryLabel}>Retry</AppText>
         </Pressable>
       </Screen>
@@ -74,6 +74,9 @@ export function EarningsScreen() {
 
   const w = summary!;
   const empty = w.orders === 0 && daily.length === 0;
+  const periodText = (
+    PERIODS.find(p => p.id === period)?.label ?? 'This week'
+  ).toLowerCase();
 
   return (
     <Screen contentContainerStyle={styles.body}>
@@ -129,7 +132,7 @@ export function EarningsScreen() {
       <AppText style={styles.section}>Earnings breakdown</AppText>
       {w.breakdown.length === 0 ? (
         <Card style={styles.emptyCard}>
-          <AppText style={styles.emptyText}>No earnings this week yet</AppText>
+          <AppText style={styles.emptyText}>No earnings {periodText} yet</AppText>
         </Card>
       ) : (
         <Card padded={false}>
@@ -154,7 +157,7 @@ export function EarningsScreen() {
       {daily.length === 0 ? (
         <Card style={styles.emptyCard}>
           <AppText style={styles.emptyText}>
-            {empty ? 'No delivery activity this week' : 'No daily breakdown available'}
+            {empty ? `No delivery activity ${periodText}` : 'No daily breakdown available'}
           </AppText>
         </Card>
       ) : (

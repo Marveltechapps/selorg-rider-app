@@ -66,16 +66,20 @@ import {
 type BulkReturn = 'BulkActive' | 'BulkOverview' | 'BulkAllStops';
 
 function mapAccountStatus(user?: AuthUserDto | null): RiderState['accountStatus'] {
-  if (!user) return 'none';
+  if (!user) {return 'none';}
   const s = (user.status || '').toLowerCase();
-  if (s === 'rejected') return 'none';
-  if (s === 'active' || s === 'approved') return 'approved';
-  if (s === 'docs_required') return 'docs_required';
+  if (s === 'rejected') {return 'none';}
+  if (s === 'active' || s === 'approved') {return 'approved';}
+  if (s === 'docs_required') {return 'docs_required';}
   // Explicitly submitted — always pending regardless of onboardingCompleted flag
-  if (s === 'pending' || s === 'under_review') return 'pending';
+  if (s === 'pending' || s === 'under_review') {return 'pending';}
   // No explicit status yet — gate on whether onboarding was submitted
-  if (!user.onboardingCompleted) return 'none';
+  if (!user.onboardingCompleted) {return 'none';}
   return 'pending';
+}
+
+function isRejected(user?: AuthUserDto | null): boolean {
+  return (user?.status || '').toLowerCase() === 'rejected';
 }
 
 function nextRouteFromScreen(nextScreen?: string, user?: AuthUserDto | null): keyof import('../types/navigation').RootStackParamList {
@@ -83,9 +87,8 @@ function nextRouteFromScreen(nextScreen?: string, user?: AuthUserDto | null): ke
   if (ns.includes('reject')) {
     return 'Rejected';
   }
-  // Skip under-review / Pending — go straight to Home (Main)
   if (ns.includes('pending') || ns.includes('review')) {
-    return 'Main';
+    return 'Pending';
   }
   if (ns.includes('onboard') || ns.includes('welcome') || ns === 'obwelcome') {
     return 'ObWelcome';
@@ -100,7 +103,6 @@ function nextRouteFromScreen(nextScreen?: string, user?: AuthUserDto | null): ke
   if (!user?.onboardingCompleted) {
     return 'ObWelcome';
   }
-  // Pending / under_review accounts land on Home instead of the review screen
   return 'Main';
 }
 
@@ -261,6 +263,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           sessionReady: true,
           isAuthenticated: true,
           accountStatus: mapAccountStatus(user),
+          accountRejected: isRejected(user),
           epName: user.name || '',
           epEmail: user.email || '',
           phone: user.phone || '',
@@ -355,6 +358,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           sessionReady: true,
           isAuthenticated: true,
           accountStatus: mapAccountStatus(freshUser),
+          accountRejected: isRejected(freshUser),
           epName: p.name || user?.name || '',
           epEmail: p.email || user?.email || '',
           epVehicle: p.vehicle?.registrationNumber || p.vehicle?.label || '',
@@ -399,6 +403,89 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       restoringRef.current = false;
     };
   }, []);
+
+  // Onboarding draft survives an app kill; hydrate before the first save so an
+  // empty fresh state never overwrites it.
+  const draftHydratedRef = useRef(false);
+  const onboarding =
+    state.sessionReady && state.isAuthenticated && state.accountStatus === 'none';
+  useEffect(() => {
+    if (!state.sessionReady) {
+      return;
+    }
+    if (!state.isAuthenticated) {
+      draftHydratedRef.current = false;
+      return;
+    }
+    if (state.accountStatus !== 'none') {
+      void storageService.remove(STORAGE_KEYS.onboardingDraft);
+      return;
+    }
+    if (draftHydratedRef.current) {
+      return;
+    }
+    let cancelled = false;
+    void storageService.get(STORAGE_KEYS.onboardingDraft).then(raw => {
+      if (cancelled) {
+        return;
+      }
+      draftHydratedRef.current = true;
+      if (!raw) {
+        return;
+      }
+      try {
+        const d = JSON.parse(raw) as Partial<RiderState>;
+        const s = stateRef.current;
+        dispatch({
+          type: 'PATCH',
+          patch: {
+            obName: s.obName || d.obName || '',
+            obEmail: s.obEmail || d.obEmail || '',
+            obVehicle: s.obVehicle ?? d.obVehicle ?? null,
+            obVehicleNo: s.obVehicleNo || d.obVehicleNo || '',
+            obHub: s.obHub ?? d.obHub ?? null,
+            obHubName: s.obHubName || d.obHubName || '',
+            obKit: Object.keys(s.obKit).length ? s.obKit : d.obKit ?? {},
+            obVideo: s.obVideo || !!d.obVideo,
+          },
+        });
+      } catch {
+        void storageService.remove(STORAGE_KEYS.onboardingDraft);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.sessionReady, state.isAuthenticated, state.accountStatus]);
+
+  useEffect(() => {
+    if (!onboarding || !draftHydratedRef.current) {
+      return;
+    }
+    void storageService.set(
+      STORAGE_KEYS.onboardingDraft,
+      JSON.stringify({
+        obName: state.obName,
+        obEmail: state.obEmail,
+        obVehicle: state.obVehicle,
+        obVehicleNo: state.obVehicleNo,
+        obHub: state.obHub,
+        obHubName: state.obHubName,
+        obKit: state.obKit,
+        obVideo: state.obVideo,
+      }),
+    );
+  }, [
+    onboarding,
+    state.obName,
+    state.obEmail,
+    state.obVehicle,
+    state.obVehicleNo,
+    state.obHub,
+    state.obHubName,
+    state.obKit,
+    state.obVideo,
+  ]);
 
   const actions = useMemo<RiderActions>(() => {
     const p = (patch: Partial<RiderState>) => dispatch({type: 'PATCH', patch});
@@ -517,6 +604,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           const patch: Partial<RiderState> = {
             isAuthenticated: true,
             accountStatus: mapAccountStatus(data.user),
+            accountRejected: isRejected(data.user),
             epName: data.user?.name || '',
             epEmail: data.user?.email || '',
             phone: data.user?.phone || s.phone,
@@ -655,12 +743,16 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           p({locStage: 'idle'});
         }
       },
-      submitOnboard: () => p({accountStatus: 'pending'}),
+      submitOnboard: () => p({accountStatus: 'pending', accountRejected: false}),
       approveAccount: () => p({accountStatus: 'approved'}),
       resubmitDocs: () => dispatch({type: 'RESUBMIT_DOCS'}),
       enterApp: () => dispatch({type: 'ENTER_APP'}),
       logout: async () => {
-        await Promise.allSettled([authApi.logout(), unregisterPushToken()]);
+        await Promise.allSettled([
+          authApi.logout(),
+          unregisterPushToken(),
+          storageService.remove(STORAGE_KEYS.onboardingDraft),
+        ]);
         dispatch({type: 'LOGOUT'});
         resetTo('AuthLanding');
       },
@@ -791,14 +883,13 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       toggleBulkBag: async bag => {
         const s = stateRef.current;
         const willLoad = !s.bulkLoaded[bag];
-        if (willLoad) {
-          const result = await bulkApi.loadBag(
-            bag,
-            s.bulkBatchId || undefined,
-          );
-          if (!result.ok) {
-            return;
-          }
+        const result = await bulkApi.loadBag(
+          bag,
+          s.bulkBatchId || undefined,
+          willLoad,
+        );
+        if (!result.ok) {
+          return;
         }
         dispatch({type: 'TOGGLE_BULK_BAG', bag});
       },

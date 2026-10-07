@@ -25,7 +25,7 @@ type MessagingInstance = {
   requestPermission(): Promise<number>;
   getToken(): Promise<string>;
   onTokenRefresh(cb: (token: string) => void): () => void;
-  onMessage(cb: (message: RemoteMessage) => () => void): () => void;
+  onMessage(cb: (message: RemoteMessage) => void | Promise<void>): () => void;
   setBackgroundMessageHandler(cb: (message: RemoteMessage) => Promise<void>): void;
   getInitialNotification(): Promise<RemoteMessage | null>;
   onNotificationOpenedApp(cb: (message: RemoteMessage) => void): () => void;

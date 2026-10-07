@@ -8,7 +8,9 @@ import type {
 import type {
   BulkBatchDto,
   BulkBatchListItemDto,
+  BulkBatchSummaryDto,
   BulkStopDto,
+  BulkStopResultDto,
   ProofPhotoDto,
 } from '../../types/api';
 import {request, requestMultipart, type ApiResult} from './client';
@@ -33,17 +35,55 @@ function mapStop(stop: BulkStopDto): BulkOrder & {id: string} {
     dist: stop.dist ?? '',
     eta: stop.eta ?? '',
     items: stop.items ?? 0,
+    orderId: stop.orderId,
+    latitude: stop.latitude ?? null,
+    longitude: stop.longitude ?? null,
     // phone intentionally omitted — never stored in state
   };
+}
+
+export interface BulkSummaryView {
+  distance: string;
+  duration: string;
+  earning: number;
 }
 
 export interface BulkBatchStatePatch {
   bulkBatchId: string;
   bulkOrders: Array<BulkOrder & {id: string}>;
+  bulkHubName: string;
+  bulkSummary: BulkSummaryView;
   bulkBatchStatus: BulkBatchStatus;
   bulkLoaded: Record<string, boolean>;
   bulkStatuses: Record<number, BulkStopStatus>;
   bulkStopPhase: BulkStopPhase;
+}
+
+function formatMinutes(m?: number | null): string {
+  if (m == null) {
+    return '—';
+  }
+  const h = Math.floor(m / 60);
+  const min = m % 60;
+  return h > 0 ? `${h}h ${min}m` : `${min}m`;
+}
+
+/** Distance / duration / earnings for BulkComplete and bulk history detail. */
+export function summaryView(s?: BulkBatchSummaryDto | null): BulkSummaryView {
+  const t = s?.totals;
+  return {
+    distance:
+      t?.distanceDisplay ||
+      (t?.distanceKm != null ? `${t.distanceKm} km` : '—'),
+    duration: t?.durationDisplay || formatMinutes(t?.durationMinutes),
+    earning: Math.round(s?.earnings?.total ?? 0),
+  };
+}
+
+/** Summary from a deliver/fail response — present only when that stop closed the batch. */
+export function completedSummaryFrom(data: unknown): BulkSummaryView | null {
+  const summary = (data as BulkStopResultDto | null)?.batch?.summary;
+  return summary ? summaryView(summary) : null;
 }
 
 /** Map a batch DTO into store fields for bulk screens. */
@@ -71,6 +111,13 @@ export function batchToStatePatch(batch: BulkBatchDto): BulkBatchStatePatch {
   return {
     bulkBatchId: batch.id,
     bulkOrders: orders,
+    bulkHubName: batch.hub?.name || '',
+    bulkSummary: {
+      distance:
+        batch.totals?.distanceKm != null ? `${batch.totals.distanceKm} km` : '—',
+      duration: '—',
+      earning: Math.round(batch.earnings?.total ?? 0),
+    },
     bulkBatchStatus: status,
     bulkLoaded,
     bulkStatuses,
@@ -83,6 +130,7 @@ export interface BulkApi {
   loadBag(
     bag: string,
     batchId?: string,
+    loaded?: boolean,
   ): Promise<ApiResult<{bag: string; loaded: boolean; allLoaded?: boolean}>>;
   startDelivery(
     batchId?: string,
@@ -112,7 +160,7 @@ export interface BulkApi {
     photoId?: string,
   ): Promise<ApiResult<unknown>>;
   listBatches(): Promise<BulkBatchListItemDto[]>;
-  getBatchDetail(batchId: string): Promise<ApiResult<BulkBatchDto>>;
+  getBatchDetail(batchId: string): Promise<ApiResult<BulkBatchSummaryDto>>;
   mapOrders(batch: BulkBatchDto): Array<BulkOrder & {id: string}>;
 }
 
@@ -122,10 +170,10 @@ export const bulkApi: BulkApi = {
     return request<BulkBatchDto>(`/picker/bulk/batch${q}`);
   },
 
-  async loadBag(bag, batchId) {
+  async loadBag(bag, batchId, loaded = true) {
     return request('/picker/bulk/bag/load', {
       method: 'POST',
-      body: JSON.stringify({bag, batchId, loaded: true}),
+      body: JSON.stringify({bag, batchId, loaded}),
     });
   },
 
@@ -184,7 +232,7 @@ export const bulkApi: BulkApi = {
   },
 
   async getBatchDetail(batchId) {
-    return request<BulkBatchDto>(`/picker/bulk/batches/${batchId}`);
+    return request<BulkBatchSummaryDto>(`/picker/bulk/batches/${batchId}`);
   },
 
   mapOrders(batch) {

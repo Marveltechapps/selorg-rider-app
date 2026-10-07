@@ -8,6 +8,7 @@ import {ScreenHeader} from '../../components/headers/ScreenHeader';
 import {StatTile} from '../../components/cards/StatTile';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {bulkApi} from '../../services/api';
+import {summaryView} from '../../services/api/bulkApi';
 import type {RootStackParamList} from '../../types/navigation';
 import {colors, radius} from '../../theme';
 
@@ -37,14 +38,15 @@ export function BulkHistoryDetailScreen() {
     if (result.ok && result.data) {
       const b = result.data;
       const t = b.totals;
-      setOrders(t?.stops ?? b.orders?.length ?? 0);
+      const view = summaryView(b);
+      setOrders(t?.orders ?? b.stops?.length ?? 0);
       setDelivered(t?.delivered ?? 0);
       setFailed(t?.failed ?? 0);
-      setVehicle(b.vehicle ?? '—');
-      setSubtitle(b.hub?.name ?? '');
-      setDistance('—');
-      setDuration('—');
-      setEarnings('—');
+      setVehicle(b.vehicle || '—');
+      setSubtitle(b.route ?? '');
+      setDistance(view.distance);
+      setDuration(view.duration);
+      setEarnings(view.earning ? `₹${view.earning}` : '—');
     }
     setLoading(false);
   }, [batchId]);

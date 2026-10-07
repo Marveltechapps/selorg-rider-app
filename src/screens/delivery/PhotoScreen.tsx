@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Pressable, StyleSheet, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {PopIn} from '../../components/feedback/PopIn';
@@ -73,8 +73,12 @@ export function PhotoScreen() {
     };
   }, [state.activeId]);
 
+  const [otp, setOtp] = useState('');
+  const otpValid = otp.length === 0 || otp.length === 4;
+  // Cash must be handed over in person, so COD orders never allow no-contact.
+  const noContactApplied = noContact && !isCod;
   const canConfirm =
-    taken && !!photoId && (noContact || !isCod || codConfirmed);
+    taken && !!photoId && otpValid && (!isCod || codConfirmed);
 
   const capturePhoto = async () => {
     if (capturing || loading) {
@@ -118,7 +122,7 @@ export function PhotoScreen() {
   };
 
   async function handleConfirm() {
-    if (!state.activeId) return;
+    if (!state.activeId) {return;}
     setLoading(true);
     setError('');
     try {
@@ -127,18 +131,18 @@ export function PhotoScreen() {
         setError('Take a photo of the package before confirming.');
         return;
       }
-      const result = await orderApi.confirmDelivery(state.activeId, '', {
+      const result = await orderApi.confirmDelivery(state.activeId, otp, {
         photo: true,
         photoId: id,
-        noContactDelivery: noContact || undefined,
-        ...(isCod && !noContact && codAmount != null ? {codCollected: codAmount} : {}),
+        noContactDelivery: noContactApplied || undefined,
+        ...(isCod && codAmount != null ? {codCollected: codAmount} : {}),
       });
       if (!result.ok) {
         setError(result.error || 'Could not confirm delivery. Please retry.');
         return;
       }
       actions.setFlow('complete');
-      nav.navigate('Complete');
+      nav.navigate('Complete', result.data?.summary);
     } catch {
       setError('Could not confirm delivery. Please retry.');
     } finally {
@@ -155,14 +159,14 @@ export function PhotoScreen() {
         <View>
           <AppText style={styles.title}>Proof of Delivery</AppText>
           <AppText style={styles.sub}>
-            Photo of the package. No customer code.
+            Photo of the package · customer code optional
           </AppText>
         </View>
       </View>
 
       <View style={styles.body}>
         <Pressable
-          onPress={() => void capturePhoto()}
+          onPress={() => { void capturePhoto(); }}
           disabled={capturing}
           style={[
             styles.box,
@@ -205,25 +209,45 @@ export function PhotoScreen() {
           style={styles.tip}
         />
 
-        <Pressable
-          onPress={() => setNoContact(prev => !prev)}
-          style={[styles.noContactRow, noContact && styles.noContactRowOn]}>
-          <Checkbox
-            checked={noContact}
-            onToggle={() => setNoContact(prev => !prev)}
-            boxOnly
-          />
-          <View style={styles.noContactText}>
-            <AppText style={styles.codTitle}>No-contact delivery</AppText>
+        {!noContactApplied && (
+          <View style={styles.otpRow}>
+            <AppText style={styles.codTitle}>Customer delivery code</AppText>
             <AppText style={styles.codSub}>
-              Customer not present — leave the package at the door
+              Optional — ask the customer for the 4-digit code in their app
             </AppText>
+            <TextInput
+              value={otp}
+              onChangeText={v => setOtp(v.replace(/\D/g, '').slice(0, 4))}
+              keyboardType="number-pad"
+              maxLength={4}
+              placeholder="• • • •"
+              placeholderTextColor={colors.textFaint}
+              style={[styles.otpInput, !otpValid && styles.otpInputError]}
+            />
           </View>
-        </Pressable>
+        )}
+
+        {!isCod && (
+          <Pressable
+            onPress={() => setNoContact(prev => !prev)}
+            style={[styles.noContactRow, noContact && styles.noContactRowOn]}>
+            <Checkbox
+              checked={noContact}
+              onToggle={() => setNoContact(prev => !prev)}
+              boxOnly
+            />
+            <View style={styles.noContactText}>
+              <AppText style={styles.codTitle}>No-contact delivery</AppText>
+              <AppText style={styles.codSub}>
+                Customer not present — leave the package at the door
+              </AppText>
+            </View>
+          </Pressable>
+        )}
 
         {!!error && <AppText style={styles.errorText}>{error}</AppText>}
 
-        {!noContact && isCod && codAmount != null && codAmount > 0 && (
+        {isCod && codAmount != null && codAmount > 0 && (
           <Pressable
             onPress={() => setCodConfirmed(prev => !prev)}
             style={[styles.codRow, codConfirmed && styles.codRowConfirmed]}>
@@ -348,4 +372,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
   },
   noContactText: {flex: 1},
+  otpRow: {marginTop: 16},
+  otpInput: {
+    marginTop: 8,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.neutralTile,
+    backgroundColor: colors.fieldBg,
+    textAlign: 'center',
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: 8,
+    color: colors.ink,
+  },
+  otpInputError: {borderColor: colors.danger},
 });

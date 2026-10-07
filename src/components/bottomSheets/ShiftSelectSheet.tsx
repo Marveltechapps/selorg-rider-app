@@ -10,7 +10,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {riderApi} from '../../services/api/riderApi';
 import {colors, radius} from '../../theme';
 
-/** Home → "Select a shift to start" sheet. */
+/** My Shifts → "Select a shift to start" sheet. */
 export function ShiftSelectSheet() {
   const {state, actions} = useRider();
   const nav = useAppNavigation();
@@ -50,11 +50,18 @@ export function ShiftSelectSheet() {
     if (!state.pickedShiftId) {
       return;
     }
+    if (state.accountStatus !== 'approved') {
+      setError('You can start shifts once your application is approved.');
+      return;
+    }
     setStarting(true);
     setError('');
     try {
       const result = await riderApi.startShift(state.pickedShiftId);
       if (result.ok) {
+        if (!state.isOnline) {
+          await actions.goOnline();
+        }
         actions.startShift();
       } else {
         setError(result.error || 'Could not start shift');

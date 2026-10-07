@@ -178,7 +178,7 @@ export function BagScreen() {
 
         <View style={styles.bagBanner}>
           <View style={styles.bagIcon}>
-            <BagIcon size={22} color={colors.primary} />
+            <BagIcon size={22} color={colors.white} />
           </View>
           <View style={styles.bagText}>
             <AppText style={styles.bagTitle}>Bag SG-{a.raw}-A</AppText>

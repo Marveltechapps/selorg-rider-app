@@ -128,10 +128,38 @@ export const profileApi = {
     return requestMultipart<DocumentDto>('/picker/documents', form);
   },
 
-  /** Multipart avatar upload — field `file`, purpose `avatar`. */
+  /** Selfie for face re-verification: upload (purpose `face`), then submit the URL. */
+  async submitFacePhoto(
+    photoUri: string,
+    opts?: {fileName?: string; mimeType?: string},
+  ): Promise<ApiResult<unknown>> {
+    const upload = await profileApi.uploadAvatar(photoUri, opts, 'face');
+    if (!upload.ok || !upload.data?.url) {
+      return {ok: false, data: null, error: upload.error || 'Photo upload failed'};
+    }
+    return request('/picker/verify/face', {
+      method: 'POST',
+      body: JSON.stringify({imageUrl: upload.data.url}),
+    });
+  },
+
+  addBankAccount(body: {
+    accountHolderName: string;
+    accountNumber: string;
+    ifscCode: string;
+    bankName?: string;
+  }): Promise<ApiResult<unknown>> {
+    return request('/picker/bank/accounts', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  /** Multipart image upload — field `file`, purpose `avatar` (default) or `face`. */
   uploadAvatar(
     photoUri: string,
     opts?: {fileName?: string; mimeType?: string},
+    purpose: 'avatar' | 'face' = 'avatar',
   ): Promise<ApiResult<UploadFileDto>> {
     const ext = (opts?.fileName || photoUri).split('.').pop()?.toLowerCase();
     const mime =
@@ -145,14 +173,14 @@ export const profileApi = {
             : 'image/jpeg');
     const name =
       opts?.fileName ||
-      `avatar.${ext === 'png' || ext === 'webp' || ext === 'heic' ? ext : 'jpg'}`;
+      `${purpose}.${ext === 'png' || ext === 'webp' || ext === 'heic' ? ext : 'jpg'}`;
     const form = new FormData();
     form.append('file', {
       uri: photoUri,
       type: mime,
       name,
     } as unknown as Blob);
-    form.append('purpose', 'avatar');
+    form.append('purpose', purpose);
     return requestMultipart<UploadFileDto>('/picker/uploads', form);
   },
 

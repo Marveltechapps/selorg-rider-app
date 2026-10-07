@@ -31,11 +31,15 @@ export function mapHubDto(h: HubDto): Hub {
     h.dispatchBays != null
       ? `${h.dispatchBays} dispatch bays`
       : 'Dispatch bays';
+  const addr =
+    typeof h.address === 'string'
+      ? h.address
+      : [h.address?.line1, h.address?.city, h.address?.state].filter(Boolean).join(', ');
   return {
-    id: h.id,
+    id: h.id ?? h._id ?? '',
     name: h.name,
     dist: h.distanceDisplay ?? (h.distanceKm != null ? `${h.distanceKm} km` : '—'),
-    addr: h.address ?? '',
+    addr,
     bays,
   };
 }

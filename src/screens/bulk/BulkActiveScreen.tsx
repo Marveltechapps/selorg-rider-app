@@ -18,7 +18,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
 import {bulkApi} from '../../services/api/bulkApi';
-import {hubLatLng} from '../../utils/mapCoords';
+import {hubLatLng, stopLatLng} from '../../utils/mapCoords';
 import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {colors} from '../../theme';
 
@@ -79,9 +79,9 @@ export function BulkActiveScreen() {
 
         <LiveMap
           height={230}
-          direction="toStore"
+          direction={stopLatLng(cur) ? 'toCustomer' : 'toStore'}
           accent={colors.bulk}
-          destination={hubLatLng(state.epHubId || state.obHub)}
+          destination={stopLatLng(cur) ?? hubLatLng(state.epHubId || state.obHub)}
         />
 
         {b.notDone && cur && (
@@ -115,7 +115,7 @@ export function BulkActiveScreen() {
                   <AppText style={styles.pillText}>{cur.eta}</AppText>
                 </View>
                 <Pressable
-                  onPress={() => void requestCall(cur.id)}
+                  onPress={() => { void requestCall(cur.orderId || cur.id || ''); }}
                   disabled={callState === 'connecting'}
                   style={[styles.pill, styles.pillRow]}>
                   {callState === 'connecting'
