@@ -98,14 +98,14 @@ export function BulkVerifyScreen() {
           style={[
             styles.box,
             {
-              borderColor: taken ? colors.primary : '#D1D5DB',
+              borderColor: taken ? colors.primaryText : '#D1D5DB',
               backgroundColor: taken ? colors.primaryTint06 : colors.fieldBg,
             },
           ]}>
           {taken ? (
             <View style={styles.center}>
               <PopIn style={styles.capturedTile}>
-                <CheckIcon size={32} strokeWidth={3} />
+                <CheckIcon size={32} color={colors.onPrimary} strokeWidth={3} />
               </PopIn>
               <AppText style={styles.boxTitle}>
                 {capturing ? 'Uploading photo…' : 'Photo captured'}

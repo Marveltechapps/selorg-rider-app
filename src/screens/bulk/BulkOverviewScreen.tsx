@@ -73,7 +73,7 @@ export function BulkOverviewScreen() {
 
   const cells = [
     ['Total Orders', String(b.total), colors.ink],
-    ['Completed', String(b.completed), colors.primary],
+    ['Completed', String(b.completed), colors.primaryText],
     ['Remaining', String(b.remaining), colors.ink],
     ['Failed', String(b.failed), colors.danger],
     ['Distance', distance, colors.ink],

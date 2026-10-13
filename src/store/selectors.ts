@@ -4,6 +4,7 @@ import {
   vehicleLabel,
 } from '../constants/vehicles';
 import type {RiderState} from './state';
+import {colors} from '../theme/colors';
 
 export const activeOrder = (s: RiderState): Order | null => {
   if (!s.activeId) {
@@ -82,7 +83,7 @@ export interface BulkStatusMeta {
 
 export const BULK_STATUS_META: Record<BulkStopStatus, BulkStatusMeta> = {
   pending: {label: 'Upcoming', color: '#9CA3AF', bg: '#F3F4F6'},
-  delivered: {label: 'Delivered', color: '#237227', bg: 'rgba(35,114,39,.1)'},
+  delivered: {label: 'Delivered', color: colors.primaryText, bg: colors.primaryTint},
   failed: {label: 'Failed', color: '#E7000B', bg: '#FEF2F2'},
 };
 

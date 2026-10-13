@@ -14,7 +14,7 @@ interface GradientHeaderProps {
 
 /** Coloured gradient header block (Profile / Accept / BulkOverview / BulkActive). */
 export function GradientHeader({
-  colors: grad = [colors.primary, colors.primaryDark],
+  colors: grad = [colors.heroStart, colors.heroEnd],
   angle = 150,
   children,
   style,

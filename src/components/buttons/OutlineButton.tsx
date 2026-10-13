@@ -17,8 +17,8 @@ interface OutlineButtonProps {
 
 const toneMap: Record<Tone, {border: string; text: string; bg: string}> = {
   green: {
-    border: colors.primary,
-    text: colors.primary,
+    border: colors.primaryText,
+    text: colors.primaryText,
     bg: colors.primaryTint06,
   },
   danger: {

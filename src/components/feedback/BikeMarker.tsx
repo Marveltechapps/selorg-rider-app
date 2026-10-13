@@ -11,23 +11,23 @@ export function BikeMarkerView({size = 44}: {size?: number}) {
       <View style={styles.halo} />
       <View style={[styles.badge, {width: size - 6, height: size - 6}]}>
         <Svg width={icon} height={icon} viewBox="0 0 24 24" fill="none">
-          <Circle cx={6.5} cy={17} r={2.6} stroke="#fff" strokeWidth={1.7} />
-          <Circle cx={17.2} cy={17} r={2.6} stroke="#fff" strokeWidth={1.7} />
+          <Circle cx={6.5} cy={17} r={2.6} stroke={colors.onPrimary} strokeWidth={1.7} />
+          <Circle cx={17.2} cy={17} r={2.6} stroke={colors.onPrimary} strokeWidth={1.7} />
           <Path
             d="M8.2 17h5.2l1.7-5.2H9.6L8.2 17Z"
-            fill="#fff"
+            fill={colors.onPrimary}
             opacity={0.95}
           />
           <Path
             d="M9.8 11.8h6.4l1.8-2.2h-4.2"
-            stroke="#fff"
+            stroke={colors.onPrimary}
             strokeWidth={1.7}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <Path
             d="M14.6 9.6V7.4h2.4"
-            stroke="#fff"
+            stroke={colors.onPrimary}
             strokeWidth={1.7}
             strokeLinecap="round"
           />
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   halo: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
-    backgroundColor: 'rgba(35,114,39,0.22)',
+    backgroundColor: colors.primaryTint22,
   },
   badge: {
     borderRadius: 999,

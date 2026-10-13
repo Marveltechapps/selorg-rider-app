@@ -110,7 +110,7 @@ export function PendingScreen() {
 
   const statusLabel = PHASE_LABEL[phase];
   const statusColor =
-    phase === 'approved' ? colors.primary : colors.warn;
+    phase === 'approved' ? colors.primaryText : colors.warn;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -121,7 +121,7 @@ export function PendingScreen() {
       <View style={styles.body}>
         <View style={[styles.iconTile, phase === 'approved' && styles.iconTileApproved]}>
           {phase === 'approved'
-            ? <CheckIcon size={36} color={colors.primary} />
+            ? <CheckIcon size={36} color={colors.primaryText} />
             : <HourglassIcon size={36} color={colors.warn} />}
         </View>
         <AppText style={styles.title}>
@@ -156,7 +156,7 @@ export function PendingScreen() {
           }}
         />
         {checking && (
-          <ActivityIndicator color={colors.primary} style={styles.spinner} />
+          <ActivityIndicator color={colors.primaryText} style={styles.spinner} />
         )}
         {phase !== 'approved' && (
           <Pressable onPress={() => resetTo('Main')} hitSlop={8} style={styles.browseBtn}>
@@ -246,5 +246,5 @@ const styles = StyleSheet.create({
   footer: {paddingHorizontal: 24, paddingBottom: 12, gap: 10},
   spinner: {alignSelf: 'center'},
   browseBtn: {alignSelf: 'center', paddingVertical: 6},
-  browseText: {fontWeight: '700', fontSize: 13, color: colors.primary},
+  browseText: {fontWeight: '700', fontSize: 13, color: colors.primaryText},
 });

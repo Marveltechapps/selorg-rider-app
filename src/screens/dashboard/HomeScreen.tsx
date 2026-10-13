@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {brandConfig} from '../../brands';
 import {Alert, Animated, Modal, Pressable, StyleSheet, View} from 'react-native';
 import {
   checkBatteryOptimization,
@@ -255,7 +256,7 @@ export function HomeScreen() {
     if (optimised) {
       Alert.alert(
         'Allow background running',
-        'Your phone is set to stop Selorg Rider in the background. While the screen is off you will NOT receive new orders. Turn battery optimisation off for this app to keep getting orders.',
+        `Your phone is set to stop ${brandConfig.appName} in the background. While the screen is off you will NOT receive new orders. Turn battery optimisation off for this app to keep getting orders.`,
         [
           {text: 'Not now', style: 'cancel'},
           {
@@ -344,7 +345,7 @@ export function HomeScreen() {
           <AppText
             style={[
               styles.onlineLabel,
-              {color: state.isOnline ? colors.primary : colors.textFaint},
+              {color: state.isOnline ? colors.primaryText : colors.textFaint},
             ]}>
             {state.isOnBreak
               ? t('home.onBreak')
@@ -478,7 +479,7 @@ export function HomeScreen() {
           onPress={() => nav.navigate('Main', {screen: 'Orders'})}
           style={styles.newOrders}>
           <View style={styles.newOrdersIcon}>
-            <BoxIcon size={22} color={colors.primary} />
+            <BoxIcon size={22} color={colors.primaryText} />
             <View style={styles.badge}>
               <AppText style={styles.badgeText}>{availableCount}</AppText>
             </View>
@@ -765,10 +766,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: {fontWeight: '700', fontSize: 15, color: colors.ink},
-  link: {fontWeight: '600', fontSize: 12, color: colors.primary},
+  link: {fontWeight: '600', fontSize: 12, color: colors.primaryText},
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 11},
   gridItem: {width: '47.6%'},
-  rupeeIcon: {fontWeight: '800', fontSize: 15, color: colors.primary},
+  rupeeIcon: {fontWeight: '800', fontSize: 15, color: colors.primaryText},
   kmIcon: {fontWeight: '800', fontSize: 11, color: colors.info},
 
   incentive: {borderRadius: radius.lg, padding: 20, ...shadow('lg')},
@@ -859,7 +860,7 @@ const styles = StyleSheet.create({
     gap: 14,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primaryText,
     borderRadius: radius.md,
     padding: 16,
     ...shadow('md'),
@@ -888,7 +889,7 @@ const styles = StyleSheet.create({
   newOrdersText: {flex: 1},
   newOrdersTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   newOrdersSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
-  chev: {fontWeight: '700', fontSize: 20, color: colors.primary},
+  chev: {fontWeight: '700', fontSize: 20, color: colors.primaryText},
   chevGrey: {fontWeight: '700', fontSize: 18, color: colors.textFaint},
 
   docsRequiredBanner: {

@@ -123,7 +123,7 @@ export function OtpScreen() {
               const route = (result.route || 'ObWelcome') as keyof RootStackParamList;
               resetTo(route);
             }}
-            color={colors.primary}
+            color={colors.primaryText}
             weight="700"
             size={13}
             style={styles.switchSignup}
@@ -135,7 +135,7 @@ export function OtpScreen() {
             icon={
               resendFailed
                 ? <WarningIcon size={15} color={colors.danger} />
-                : <InfoIcon size={15} color={colors.primary} />
+                : <InfoIcon size={15} color={colors.primaryText} />
             }
             text={resendMsg}
             style={styles.err}
@@ -146,7 +146,7 @@ export function OtpScreen() {
           <TextButton
             label={seconds > 0 ? `Resend in 0:${String(seconds).padStart(2, '0')}` : 'Resend code'}
             onPress={onResend}
-            color={seconds > 0 ? colors.textFaint : colors.primary}
+            color={seconds > 0 ? colors.textFaint : colors.primaryText}
           />
         </View>
 

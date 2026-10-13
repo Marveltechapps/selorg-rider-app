@@ -61,7 +61,7 @@ export function WalletScreen() {
     <Screen background={colors.white} contentContainerStyle={styles.body}>
       <ScreenHeader title="Wallet" onBack={() => nav.goBack()} />
       {loading ? (
-        <ActivityIndicator style={styles.loader} color={colors.primary} />
+        <ActivityIndicator style={styles.loader} color={colors.primaryText} />
       ) : error && !wallet ? (
         <Pressable onPress={() => void load()}>
           <AppText style={styles.empty}>{error} · Retry</AppText>
@@ -103,7 +103,7 @@ export function WalletScreen() {
                   <AppText
                     style={[
                       styles.rowAmt,
-                      {color: credit ? colors.primary : colors.danger},
+                      {color: credit ? colors.primaryText : colors.danger},
                     ]}>
                     {txn.amt || formatAmt(txn.amount)}
                   </AppText>

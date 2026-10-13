@@ -9,7 +9,9 @@ import {useRider} from '../../store/RiderContext';
 import {colors, radius} from '../../theme';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
 
-const logo = require('../../assets/images/selorg-logo.png');
+import {brandAssets, brandConfig} from '../../brands';
+
+const logo = brandAssets.logo;
 
 export function AuthLandingScreen() {
   const nav = useAppNavigation();
@@ -28,7 +30,7 @@ export function AuthLandingScreen() {
               <Image source={logo} style={styles.logo} resizeMode="cover" />
             </View>
             <View style={styles.titleWrap}>
-              <AppText style={styles.title}>Selorg Rider</AppText>
+              <AppText style={styles.title}>{brandConfig.appName}</AppText>
               <AppText style={styles.kicker}>DELIVERY PARTNER</AppText>
             </View>
           </View>
@@ -55,7 +57,7 @@ export function AuthLandingScreen() {
           </View>
 
           <AppText style={styles.legal}>
-            By continuing you agree to Selorg's{'\n'}Terms of Service & Privacy
+            By continuing you agree to {brandConfig.name}'s{'\n'}Terms of Service & Privacy
             Policy
           </AppText>
         </Animated.View>
@@ -90,7 +92,7 @@ const styles = StyleSheet.create({
   kicker: {
     fontWeight: '600',
     fontSize: 12,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 2.5,
     marginTop: 4,
   },

@@ -129,6 +129,6 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     fontWeight: '700',
     fontSize: 11,
-    color: colors.primary,
+    color: colors.primaryText,
   },
 });

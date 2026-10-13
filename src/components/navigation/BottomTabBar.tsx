@@ -92,13 +92,13 @@ function TabItem({
         {/* inner: native-driver scale transform */}
         <Animated.View
           style={[styles.iconInner, {transform: [{scale}]}]}>
-          <Icon size={22} color={focused ? colors.white : colors.textFaint} />
+          <Icon size={22} color={focused ? colors.onPrimary : colors.textFaint} />
         </Animated.View>
       </Animated.View>
       <AppText
         style={[
           styles.label,
-          {color: focused ? colors.primary : colors.textFaint},
+          {color: focused ? colors.primaryText : colors.textFaint},
         ]}>
         {ICONS[route.name] ? t(`tab.${route.name}` as TranslationKey) : route.name}
       </AppText>

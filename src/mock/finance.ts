@@ -1,4 +1,5 @@
 import type {PayMethod} from '../types';
+import {colors} from '../theme/colors';
 
 export const PAY_METHODS: Array<{
   id: PayMethod;
@@ -10,7 +11,7 @@ export const PAY_METHODS: Array<{
   {
     id: 'upi',
     icon: 'smartphone',
-    iconBg: 'rgba(35,114,39,.1)',
+    iconBg: colors.primaryTint,
     label: 'UPI',
     sub: 'Pay through Worldline',
   },

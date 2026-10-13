@@ -41,7 +41,7 @@ export function FilterTabs({
               {backgroundColor: on ? activeBg : colors.fieldBg2},
             ]}>
             <AppText
-              style={[styles.label, {color: on ? colors.white : colors.slate}]}>
+              style={[styles.label, {color: on ? (activeTone === 'green' ? colors.onPrimary : colors.white) : colors.slate}]}>
               {t.label}
             </AppText>
           </Pressable>

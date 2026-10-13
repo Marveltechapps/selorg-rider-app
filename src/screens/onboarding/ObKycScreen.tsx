@@ -259,7 +259,7 @@ export function ObKycScreen() {
         />
       }>
       {syncing ? (
-        <ActivityIndicator color={colors.primary} style={styles.loader} size="large" />
+        <ActivityIndicator color={colors.primaryText} style={styles.loader} size="large" />
       ) : (
         <View style={styles.list}>
           {!!error && <AppText style={styles.error}>{error}</AppText>}
@@ -285,7 +285,7 @@ export function ObKycScreen() {
               ? '#16a34a'
               : status === 'rejected'
                 ? '#dc2626'
-                : colors.primary;
+                : colors.primaryText;
             const iconBg = done
               ? 'rgba(22,163,74,.1)'
               : status === 'rejected'
@@ -355,7 +355,7 @@ export function ObKycScreen() {
                         ) : (
                           <View style={styles.emptyZone}>
                             {uploading ? (
-                              <ActivityIndicator color={colors.primary} size="small" />
+                              <ActivityIndicator color={colors.primaryText} size="small" />
                             ) : (
                               <>
                                 <CameraIcon size={22} color={colors.textFaint} />
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 10,
   },
-  progressText: {fontWeight: '800', fontSize: 13, color: colors.primary},
+  progressText: {fontWeight: '800', fontSize: 13, color: colors.primaryText},
 
   card: {
     borderRadius: 16,

@@ -22,7 +22,7 @@ import {colors, radius} from '../../theme';
 const DOC_META = Object.fromEntries(DOC_LIST.map(d => [d.code, d]));
 
 function DocIcon({code, size = 17}: {code: string; size?: number}) {
-  const p = {size, color: colors.primary};
+  const p = {size, color: colors.primaryText};
   switch (code) {
     case 'pan': return <CreditCardIcon {...p} />;
     case 'dl':  return <LicenceIcon {...p} />;
@@ -79,7 +79,7 @@ function CheckRow({
         <AppText
           style={[
             styles.badgeText,
-            st.tone === 'success' && {color: colors.primary},
+            st.tone === 'success' && {color: colors.primaryText},
             st.tone === 'warn' && {color: colors.danger},
           ]}>
           {st.text}
@@ -146,7 +146,7 @@ export function DocsScreen() {
       <ScreenHeader title="Documents & KYC" onBack={() => nav.goBack()} />
 
       {loading ? (
-        <ActivityIndicator style={styles.loader} color={colors.primary} size="large" />
+        <ActivityIndicator style={styles.loader} color={colors.primaryText} size="large" />
       ) : !kycStatus ? (
         <View style={styles.emptyWrap}>
           <AppText style={styles.emptyTitle}>{error || 'No documents on file'}</AppText>
@@ -166,7 +166,7 @@ export function DocsScreen() {
           {allVerified && (
             <Banner
               tone="success"
-              icon={<CheckIcon size={14} color={colors.primary} />}
+              icon={<CheckIcon size={14} color={colors.primaryText} />}
               text="KYC Verified — All checks passed"
               style={styles.banner}
             />
@@ -176,13 +176,13 @@ export function DocsScreen() {
           <SectionHeader title="Verification" />
           <View style={styles.list}>
             <CheckRow
-              icon={<UserIcon size={17} color={colors.primary} />}
+              icon={<UserIcon size={17} color={colors.primaryText} />}
               label="Face Verification"
               sub="Selfie identity check"
               status={kycStatus.faceVerificationStatus}
             />
             <CheckRow
-              icon={<CarRegIcon size={17} color={colors.primary} />}
+              icon={<CarRegIcon size={17} color={colors.primaryText} />}
               label="Vehicle Check"
               sub="Registration & insurance review"
               status={kycStatus.vehicleCheckStatus}
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.primaryTint08,
   },
-  retryLabel: {fontWeight: '700', fontSize: 14, color: colors.primary},
+  retryLabel: {fontWeight: '700', fontSize: 14, color: colors.primaryText},
   sectionTitle: {
     fontWeight: '700',
     fontSize: 13,

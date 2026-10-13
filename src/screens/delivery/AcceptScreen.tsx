@@ -37,10 +37,10 @@ export function AcceptScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.heroStart} />
       <View style={styles.flex}>
         <GradientView
-          colors={[colors.primary, colors.primaryDark]}
+          colors={[colors.heroStart, colors.heroEnd]}
           angle={135}
           style={[styles.header, {paddingTop: insets.top + 26}]}>
           <Pressable
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   },
   payoutRow: {flexDirection: 'row', justifyContent: 'space-between'},
   payoutLabel: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
-  payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primary},
+  payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primaryText},
   placedRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

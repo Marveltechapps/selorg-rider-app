@@ -45,7 +45,9 @@ const HIGHLIGHTS = [
   {Icon: HeadphonesIcon, label: 'Support in\nthe app'},
 ];
 
-const logo = require('../../assets/images/selorg-logo.png');
+import {brandAssets} from '../../brands';
+
+const logo = brandAssets.logo;
 
 export function ObWelcomeScreen() {
   const nav = useAppNavigation();
@@ -69,7 +71,7 @@ export function ObWelcomeScreen() {
         <Animated.View style={enter}>
           {/* hero */}
           <GradientView
-            colors={[colors.primary, colors.primaryDark]}
+            colors={[colors.heroStart, colors.heroEnd]}
             angle={160}
             style={[styles.hero, {paddingTop: insets.top + 28}]}>
             <View style={styles.logoTile}>
@@ -90,7 +92,7 @@ export function ObWelcomeScreen() {
             {HIGHLIGHTS.map(h => (
               <View key={h.label} style={styles.highlight}>
                 <View style={styles.highlightIcon}>
-                  <h.Icon size={17} color={colors.primary} />
+                  <h.Icon size={17} color={colors.primaryText} />
                 </View>
                 <AppText style={styles.highlightLabel}>{h.label}</AppText>
               </View>
@@ -102,7 +104,7 @@ export function ObWelcomeScreen() {
             <View style={styles.sectionHead}>
               <AppText style={styles.sectionTitle}>Your setup steps</AppText>
               <View style={styles.timeChip}>
-                <ClockMiniIcon size={12} color={colors.primary} />
+                <ClockMiniIcon size={12} color={colors.primaryText} />
                 <AppText style={styles.timeChipText}>About 8 min</AppText>
               </View>
             </View>
@@ -120,7 +122,7 @@ export function ObWelcomeScreen() {
                   </View>
                   <View style={styles.stepCard}>
                     <View style={styles.stepIcon}>
-                      <s.Icon size={17} color={colors.primary} />
+                      <s.Icon size={17} color={colors.primaryText} />
                     </View>
                     <View style={styles.stepText}>
                       <AppText style={styles.stepLabel}>{s.label}</AppText>
@@ -250,7 +252,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 9,
   },
-  timeChipText: {fontWeight: '700', fontSize: 11, color: colors.primary},
+  timeChipText: {fontWeight: '700', fontSize: 11, color: colors.primaryText},
 
   steps: {marginTop: 14},
   step: {flexDirection: 'row', gap: 12},
@@ -264,7 +266,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepNumText: {fontWeight: '800', fontSize: 12, color: colors.white},
+  stepNumText: {fontWeight: '800', fontSize: 12, color: colors.onPrimary},
   stepConnector: {
     flex: 1,
     width: 2,

@@ -1,19 +1,32 @@
+import {brandColors} from '../brands';
+
+const tint = (alpha: string) => `rgba(${brandColors.primaryRgb},${alpha})`;
+
 /**
  * Colour tokens extracted verbatim from `Selorg Rider.dc.html`.
  * Keep these in sync with the design; never hardcode hex in components.
+ * Brand tokens come from src/brands; the selorg values are the design's.
  */
 export const colors = {
-  // brand green
-  primary: '#237227',
-  primaryDark: '#1B5A1F',
-  primaryTint: 'rgba(35,114,39,0.10)',
-  primaryTint06: 'rgba(35,114,39,0.06)',
-  primaryTint08: 'rgba(35,114,39,0.08)',
-  primaryTint12: 'rgba(35,114,39,0.12)',
-  primaryBorder: 'rgba(35,114,39,0.18)',
-  primaryDisabled: '#C7D6C8',
-  onPrimarySoft: '#CFE7D0',
-  greenText: '#3f5b41',
+  // brand
+  primary: brandColors.primary,
+  primaryDark: brandColors.primaryDark,
+  primaryTint: tint('0.10'),
+  primaryTint06: tint('0.06'),
+  primaryTint08: tint('0.08'),
+  primaryTint12: tint('0.12'),
+  primaryTint16: tint('.16'),
+  primaryTint22: tint('0.22'),
+  primaryTint25: tint('.25'),
+  primaryTint30: tint('.3'),
+  primaryBorder: tint('0.18'),
+  primaryDisabled: brandColors.primaryDisabled,
+  primaryText: brandColors.primaryText,
+  onPrimary: brandColors.onPrimary,
+  heroStart: brandColors.heroStart,
+  heroEnd: brandColors.heroEnd,
+  onPrimarySoft: brandColors.onPrimarySoft,
+  greenText: brandColors.greenText,
 
   // bulk / purple
   bulk: '#4F39F6',

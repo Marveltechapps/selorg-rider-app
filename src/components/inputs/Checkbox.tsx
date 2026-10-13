@@ -33,7 +33,7 @@ export function Checkbox({
         },
         style,
       ]}>
-      {checked && <CheckIcon size={size * 0.58} />}
+      {checked && <CheckIcon size={size * 0.58} color={colors.onPrimary} />}
     </View>
   );
   if (boxOnly) {

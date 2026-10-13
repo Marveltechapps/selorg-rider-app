@@ -187,7 +187,7 @@ function mapHtml(
 export function WebLiveMap({
   origin,
   destination,
-  accent = colors.primary,
+  accent = colors.primaryText,
   animateBike = false,
   children,
   style,

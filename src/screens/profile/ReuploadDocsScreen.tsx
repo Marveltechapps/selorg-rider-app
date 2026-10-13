@@ -227,8 +227,8 @@ export function ReuploadDocsScreen() {
             <View style={[styles.card, uState === 'done' && styles.cardDone]}>
               <View style={[styles.iconTile, uState === 'done' && styles.iconTileDone]}>
                 {uState === 'done'
-                  ? <CheckCircleSolidIcon size={20} color={colors.primary} />
-                  : <DocIcon itemKey={key} size={20} color={uState === 'error' ? colors.danger : colors.primary} />
+                  ? <CheckCircleSolidIcon size={20} color={colors.primaryText} />
+                  : <DocIcon itemKey={key} size={20} color={uState === 'error' ? colors.danger : colors.primaryText} />
                 }
               </View>
               <View style={styles.cardBody}>
@@ -240,7 +240,7 @@ export function ReuploadDocsScreen() {
               </View>
               {canUpload ? (
                 uState === 'uploading' ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
+                  <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : uState === 'done' ? (
                   <View style={styles.doneBadge}>
                     <AppText style={styles.doneBadgeText}>Uploaded</AppText>
@@ -382,14 +382,14 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
-  uploadBtnText: {fontWeight: '700', fontSize: 12, color: colors.white},
+  uploadBtnText: {fontWeight: '700', fontSize: 12, color: colors.onPrimary},
   doneBadge: {
     backgroundColor: colors.primaryTint,
     borderRadius: 10,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
-  doneBadgeText: {fontWeight: '700', fontSize: 11, color: colors.primary},
+  doneBadgeText: {fontWeight: '700', fontSize: 11, color: colors.primaryText},
   infoOnly: {
     backgroundColor: colors.fieldBg,
     borderRadius: 10,

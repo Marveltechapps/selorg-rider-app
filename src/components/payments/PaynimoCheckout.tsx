@@ -156,7 +156,7 @@ export function PaynimoCheckout({session, onResult, onReturn, onClose}: Props) {
         startInLoadingState
         renderLoading={() => (
           <View style={styles.loading}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
           </View>
         )}
         onMessage={onMessage}
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   title: {fontWeight: '800', fontSize: 16, color: colors.inkStrong},
-  close: {fontWeight: '700', fontSize: 14, color: colors.primary},
+  close: {fontWeight: '700', fontSize: 14, color: colors.primaryText},
   loading: {flex: 1, alignItems: 'center', justifyContent: 'center'},
   errorBox: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12},
   errorTitle: {fontWeight: '800', fontSize: 16, color: colors.inkStrong},
@@ -199,5 +199,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     marginTop: 4,
   },
-  retryText: {fontWeight: '700', fontSize: 14, color: colors.white},
+  retryText: {fontWeight: '700', fontSize: 14, color: colors.onPrimary},
 });

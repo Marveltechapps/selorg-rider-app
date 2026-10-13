@@ -74,12 +74,12 @@ export function ObVehicleScreen() {
               style={[
                 styles.card,
                 {
-                  borderColor: sel ? colors.primary : colors.neutralTile,
+                  borderColor: sel ? colors.primaryText : colors.neutralTile,
                   backgroundColor: sel ? colors.primaryTint06 : colors.white,
                 },
               ]}>
               <View style={styles.iconWrap}>
-                <v.Icon size={36} color={sel ? colors.primary : colors.textFaint} />
+                <v.Icon size={36} color={sel ? colors.primaryText : colors.textFaint} />
               </View>
               <AppText style={[styles.label, sel && styles.labelSel]}>
                 {v.label}
@@ -130,9 +130,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {fontWeight: '700', fontSize: 13, color: colors.ink},
-  labelSel: {color: colors.primary},
+  labelSel: {color: colors.primaryText},
   hint: {fontWeight: '500', fontSize: 11, color: colors.textMuted, textAlign: 'center'},
-  hintSel: {color: colors.primary},
+  hintSel: {color: colors.primaryText},
   field: {marginTop: 22},
   regInput: {fontWeight: '700', letterSpacing: 1},
   fieldError: {fontWeight: '600', fontSize: 12, color: colors.danger, marginTop: 8},

@@ -168,14 +168,14 @@ export function PhotoScreen() {
           style={[
             styles.box,
             {
-              borderColor: taken ? colors.primary : '#D1D5DB',
+              borderColor: taken ? colors.primaryText : '#D1D5DB',
               backgroundColor: taken ? colors.primaryTint06 : colors.fieldBg,
             },
           ]}>
           {taken ? (
             <View style={styles.center}>
               <PopIn style={styles.captured}>
-                <CheckIcon size={34} strokeWidth={3} />
+                <CheckIcon size={34} color={colors.onPrimary} strokeWidth={3} />
               </PopIn>
               <AppText style={styles.boxTitle}>
                 {capturing ? 'Uploading photo…' : 'Photo captured'}
@@ -249,7 +249,7 @@ export function PhotoScreen() {
 
       <View style={styles.footer}>
         {loading ? (
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryText} />
         ) : (
           <PrimaryButton
             label="Confirm Delivery"
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.fieldBg,
   },
   codRowConfirmed: {
-    borderColor: 'rgba(35,114,39,.3)',
+    borderColor: colors.primaryTint30,
     backgroundColor: colors.primaryTint06,
   },
   codText: {flex: 1},

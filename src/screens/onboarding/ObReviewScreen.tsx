@@ -110,7 +110,7 @@ export function ObReviewScreen() {
             <AppText
               style={[
                 styles.rowValue,
-                {color: docsComplete ? colors.primary : colors.danger},
+                {color: docsComplete ? colors.primaryText : colors.danger},
               ]}>
               {docsComplete
                 ? '✓ All uploaded'

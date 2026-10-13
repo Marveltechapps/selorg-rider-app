@@ -76,7 +76,7 @@ export function NotificationsScreen() {
         }
       />
       {loading ? (
-        <ActivityIndicator style={styles.loader} color={colors.primary} />
+        <ActivityIndicator style={styles.loader} color={colors.primaryText} />
       ) : error ? (
         <Pressable onPress={() => void load()}>
           <AppText style={styles.empty}>{error} · Retry</AppText>
@@ -115,7 +115,7 @@ export function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   body: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24},
-  markAll: {fontWeight: '700', fontSize: 12, color: colors.primary},
+  markAll: {fontWeight: '700', fontSize: 12, color: colors.primaryText},
   loader: {marginTop: 40},
   empty: {
     fontWeight: '500',
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-  unread: {backgroundColor: colors.primaryTint06, borderColor: 'rgba(35,114,39,.25)'},
+  unread: {backgroundColor: colors.primaryTint06, borderColor: colors.primaryTint25},
   dotWrap: {paddingTop: 6},
   dot: {width: 8, height: 8, borderRadius: 4},
   text: {flex: 1},

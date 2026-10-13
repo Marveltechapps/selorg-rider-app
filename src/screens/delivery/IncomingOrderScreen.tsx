@@ -349,7 +349,7 @@ function OfferCard({
 
       <View style={styles.cardActions}>
         {busy ? (
-          <ActivityIndicator color={colors.primary} style={styles.cardBusy} />
+          <ActivityIndicator color={colors.primaryText} style={styles.cardBusy} />
         ) : (
           <>
             <Pressable
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   onPillText: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontWeight: '700',
     fontSize: 13,
     letterSpacing: 0.4,
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
   },
   cardHighlighted: {
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: colors.primaryText,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
   timerText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.primary,
+    color: colors.primaryText,
   },
   timerTextUrgent: {
     color: colors.danger,
@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.fieldBg,
   },
   rejectChipSelected: {
-    borderColor: colors.primary,
+    borderColor: colors.primaryText,
     backgroundColor: colors.primaryTint,
   },
   rejectChipText: {
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   rejectChipTextSelected: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: '700',
   },
   rejectActions: {

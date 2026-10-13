@@ -65,7 +65,7 @@ export function EarningsScreen() {
   if (loading && !summary && !error) {
     return (
       <Screen contentContainerStyle={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </Screen>
     );
   }
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   periodChipText: {fontWeight: '700', fontSize: 12, color: colors.textSecondary},
-  periodChipTextActive: {color: colors.white},
+  periodChipTextActive: {color: colors.onPrimary},
   center: {
     flex: 1,
     alignItems: 'center',
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.primaryTint08,
   },
-  retryLabel: {fontWeight: '700', fontSize: 14, color: colors.primary},
+  retryLabel: {fontWeight: '700', fontSize: 14, color: colors.primaryText},
   title: {
     fontWeight: '800',
     fontSize: 22,
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   payoutTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   payoutSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
   payoutRight: {alignItems: 'flex-end'},
-  payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primary},
+  payoutValue: {fontWeight: '800', fontSize: 18, color: colors.primaryText},
   payoutWhen: {fontWeight: '400', fontSize: 11, color: colors.textMuted},
   section: {
     fontWeight: '700',
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayChipText: {fontWeight: '700', fontSize: 12, color: colors.primary},
+  dayChipText: {fontWeight: '700', fontSize: 12, color: colors.primaryText},
   dayDate: {fontWeight: '700', fontSize: 13, color: colors.ink},
   dayMeta: {fontWeight: '400', fontSize: 11, color: colors.textMuted},
   dayAmount: {fontWeight: '800', fontSize: 15, color: colors.ink},

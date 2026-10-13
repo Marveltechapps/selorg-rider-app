@@ -120,8 +120,8 @@ export function BulkActiveScreen() {
                   style={[styles.pill, styles.pillRow]}>
                   {callState === 'connecting'
                     ? <HourglassIcon size={11} color={colors.textFaint} />
-                    : <PhoneIcon size={11} color={colors.primary} />}
-                  <AppText style={[styles.pillText, {color: callState === 'connecting' ? colors.textFaint : colors.primary}]}>
+                    : <PhoneIcon size={11} color={colors.primaryText} />}
+                  <AppText style={[styles.pillText, {color: callState === 'connecting' ? colors.textFaint : colors.primaryText}]}>
                     {callState === 'connecting' ? 'Calling…' : 'Call'}
                   </AppText>
                 </Pressable>
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   stopPillText: {fontWeight: '700', fontSize: 11, color: colors.bulk},
-  detailsLink: {fontWeight: '600', fontSize: 12, color: colors.primary},
+  detailsLink: {fontWeight: '600', fontSize: 12, color: colors.primaryText},
   customer: {fontWeight: '800', fontSize: 17, color: colors.ink, marginTop: 12},
   addr: {
     fontWeight: '400',

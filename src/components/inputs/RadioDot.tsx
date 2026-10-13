@@ -12,7 +12,7 @@ interface RadioDotProps {
 /** The 22px radio circle used in every selection list / bottom sheet. */
 export function RadioDot({
   selected,
-  color = colors.primary,
+  color = colors.primaryText,
   size = 22,
 }: RadioDotProps) {
   return (

@@ -14,6 +14,7 @@ import {BottomTabNavigator} from './BottomTabNavigator';
 import {GlobalSheets} from '../components/bottomSheets';
 import {useRider} from '../store/RiderContext';
 import {colors} from '../theme';
+import {brandAssets} from '../brands';
 import notifee from '@notifee/react-native';
 import {dismissIncomingOrderAlert} from '../services/background/orderAlertNotification';
 import {storageService, STORAGE_KEYS} from '../services/storage/storageService';
@@ -63,7 +64,7 @@ import {SettingsScreen} from '../screens/profile/SettingsScreen';
 import {PrivacyScreen} from '../screens/profile/PrivacyScreen';
 import {TermsScreen} from '../screens/profile/TermsScreen';
 
-const logo = require('../assets/images/selorg-logo.png');
+const logo = brandAssets.logo;
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -320,14 +321,33 @@ export function RootNavigator() {
         <GlobalSheets />
       </NavigationContainer>
       <ForceUpdateGate />
-      {!state.sessionReady && (
-        <View style={styles.splash} pointerEvents="auto">
-          <View style={styles.splashLogoTile}>
-            <Image source={logo} style={styles.splashLogo} resizeMode="cover" />
+      {!state.sessionReady &&
+        (brandAssets.splash ? (
+          <View
+            style={[
+              styles.splash,
+              {backgroundColor: brandAssets.splashBackground ?? colors.screen},
+            ]}
+            pointerEvents="auto">
+            <Image
+              source={brandAssets.splash}
+              style={styles.splashFull}
+              resizeMode="contain"
+            />
+            <ActivityIndicator
+              color={colors.primaryText}
+              size="large"
+              style={styles.splashSpinner}
+            />
           </View>
-          <ActivityIndicator color={colors.primary} size="large" />
-        </View>
-      )}
+        ) : (
+          <View style={styles.splash} pointerEvents="auto">
+            <View style={styles.splashLogoTile}>
+              <Image source={logo} style={styles.splashLogo} resizeMode="cover" />
+            </View>
+            <ActivityIndicator color={colors.primaryText} size="large" />
+          </View>
+        ))}
     </>
   );
 }
@@ -348,4 +368,6 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   splashLogo: {width: '100%', height: '100%'},
+  splashFull: {width: '100%', aspectRatio: 1},
+  splashSpinner: {position: 'absolute', bottom: 72},
 });

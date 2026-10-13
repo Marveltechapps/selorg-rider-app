@@ -76,7 +76,7 @@ export function BulkHistoryDetailScreen() {
         <ActivityIndicator
           style={styles.loader}
           size="large"
-          color={colors.primary}
+          color={colors.primaryText}
         />
       ) : (
         <>
@@ -86,7 +86,7 @@ export function BulkHistoryDetailScreen() {
               tone="flat"
               value={String(delivered)}
               label="Delivered"
-              valueColor={colors.primary}
+              valueColor={colors.primaryText}
             />
             <StatTile
               tone="flat"
@@ -105,7 +105,7 @@ export function BulkHistoryDetailScreen() {
                 <AppText
                   style={[
                     styles.rowValue,
-                    label === 'Earnings' && {color: colors.primary},
+                    label === 'Earnings' && {color: colors.primaryText},
                   ]}>
                   {value}
                 </AppText>

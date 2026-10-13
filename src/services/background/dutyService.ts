@@ -15,6 +15,7 @@
  * this service covers "app alive but backgrounded / screen off".
  */
 import {PermissionsAndroid, Platform} from 'react-native';
+import {brandConfig} from '../../brands';
 import notifee, {
   AndroidForegroundServiceType,
   AndroidImportance,
@@ -96,7 +97,7 @@ export async function startDutyService(subtitle?: string): Promise<void> {
     await notifee.displayNotification({
       id: DUTY_NOTIFICATION_ID,
       title: "You're online",
-      body: subtitle ?? 'Receiving order requests. Tap to open Selorg Rider.',
+      body: subtitle ?? `Receiving order requests. Tap to open ${brandConfig.appName}.`,
       android: {
         channelId: DUTY_CHANNEL_ID,
         asForegroundService: true,

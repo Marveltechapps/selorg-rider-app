@@ -102,13 +102,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   boxEmpty: {
-    color: colors.primary,
+    color: colors.primaryText,
     borderColor: colors.inputBorder,
     backgroundColor: colors.fieldBg,
   },
   boxFilled: {
-    color: colors.primary,
-    borderColor: colors.primary,
+    color: colors.primaryText,
+    borderColor: colors.primaryText,
     backgroundColor: colors.primaryTint08 ?? '#EAF5EA',
   },
 });

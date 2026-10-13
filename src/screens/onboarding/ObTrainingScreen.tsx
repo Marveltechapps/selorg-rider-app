@@ -267,7 +267,7 @@ export function ObTrainingScreen() {
           const isSkipped = skipped.has(k.id);
           const done = checked || isSkipped;
 
-          const iconColor = done ? (isSkipped ? colors.textMuted : '#16a34a') : colors.primary;
+          const iconColor = done ? (isSkipped ? colors.textMuted : '#16a34a') : colors.primaryText;
           const iconBg = done
             ? isSkipped
               ? 'rgba(100,116,139,.1)'
@@ -405,5 +405,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.fieldBg2,
   },
   skipText: {fontWeight: '600', fontSize: 11, color: colors.textMuted},
-  skipTextActive: {color: colors.primary},
+  skipTextActive: {color: colors.primaryText},
 });

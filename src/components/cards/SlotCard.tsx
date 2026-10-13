@@ -19,7 +19,7 @@ export function SlotCard({slot, booked, onToggle, busy}: SlotCardProps) {
       style={[
         styles.card,
         {
-          borderColor: booked ? colors.primary : colors.neutralTile,
+          borderColor: booked ? colors.primaryText : colors.neutralTile,
           backgroundColor: booked ? colors.primaryTint06 : colors.white,
         },
       ]}>
@@ -43,14 +43,14 @@ export function SlotCard({slot, booked, onToggle, busy}: SlotCardProps) {
           <AppText
             style={[
               styles.btnText,
-              {color: booked ? colors.primary : colors.white},
+              {color: booked ? colors.primaryText : colors.onPrimary},
             ]}>
             {booked ? 'Booked' : 'Book slot'}
           </AppText>
         </Pressable>
       </View>
       <View style={styles.payRow}>
-        <MoneyIcon size={12} color={colors.primary} />
+        <MoneyIcon size={12} color={colors.primaryText} />
         <AppText style={styles.pay}>{slot.pay}</AppText>
       </View>
     </View>
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     marginTop: 5,
   },
-  labelPillText: {color: colors.primary, fontWeight: '700', fontSize: 10},
+  labelPillText: {color: colors.primaryText, fontWeight: '700', fontSize: 10},
   btn: {paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.pill},
   btnText: {fontWeight: '700', fontSize: 12},
   payRow: {

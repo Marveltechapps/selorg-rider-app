@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {brandConfig} from '../../brands';
 import {ActivityIndicator, StyleSheet, TextInput, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {PopIn} from '../feedback/PopIn';
@@ -131,7 +132,7 @@ export function DepositSheet() {
         <>
           <SheetHeading
             title="Deposit cash"
-            subtitle="Pay Selorg through Worldline. Cash in hand drops only after payment succeeds."
+            subtitle={`Pay ${brandConfig.name} through Worldline. Cash in hand drops only after payment succeeds.`}
           />
           <View style={styles.amountBox}>
             <AppText style={styles.rupee}>₹</AppText>
@@ -173,7 +174,7 @@ export function DepositSheet() {
           </View>
           {submitting ? (
             <View style={styles.loadingWrap}>
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryText} />
             </View>
           ) : (
             <PrimaryButton
@@ -191,7 +192,7 @@ export function DepositSheet() {
       {state.depositStage === 'done' && (
         <View style={styles.doneWrap}>
           <PopIn style={styles.doneCheck}>
-            <CheckIcon size={40} strokeWidth={3.6} />
+            <CheckIcon size={40} color={colors.onPrimary} strokeWidth={3.6} />
           </PopIn>
           <AppText style={styles.doneTitle}>Deposit recorded</AppText>
           <AppText style={styles.doneBody}>
@@ -319,7 +320,7 @@ const styles = StyleSheet.create({
   remainValue: {
     fontWeight: '800',
     fontSize: 18,
-    color: colors.primary,
+    color: colors.primaryText,
     marginTop: 2,
   },
   ref: {fontWeight: '600', fontSize: 11, color: colors.textFaint},

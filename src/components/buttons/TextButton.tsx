@@ -17,7 +17,7 @@ interface TextButtonProps {
 export function TextButton({
   label,
   onPress,
-  color = colors.primary,
+  color = colors.primaryText,
   weight = '600',
   size = 13,
   style,

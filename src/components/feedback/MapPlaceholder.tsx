@@ -19,7 +19,7 @@ interface MapPlaceholderProps {
  */
 export function MapPlaceholder({
   height,
-  accent = colors.primary,
+  accent = colors.primaryText,
   direction = 'toStore',
   children,
   style,

@@ -29,7 +29,9 @@ import {useAppConfig} from '../../hooks/useAppConfig';
 import {authTargetError} from '../../utils/validation';
 import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
 
-const logo = require('../../assets/images/selorg-logo.png');
+import {brandAssets} from '../../brands';
+
+const logo = brandAssets.logo;
 
 const METHODS = [
   {id: 'mobile', label: 'Mobile'},
@@ -157,7 +159,7 @@ export function LoginScreen() {
 
                 <Banner
                   tone="info"
-                  icon={<InfoIcon size={15} color={colors.primary} />}
+                  icon={<InfoIcon size={15} color={colors.primaryText} />}
                   text={hint}
                   style={styles.hint}
                 />

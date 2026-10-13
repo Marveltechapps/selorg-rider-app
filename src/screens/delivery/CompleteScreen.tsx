@@ -20,7 +20,7 @@ export function CompleteScreen() {
   if (!a) {
     return (
       <SuccessScreen
-        gradient={[colors.primary, colors.primaryDark]}
+        gradient={[colors.heroStart, colors.heroEnd]}
         title="Delivered!"
         subtitle="Order completed"
         body={null}
@@ -40,7 +40,7 @@ export function CompleteScreen() {
 
   return (
     <SuccessScreen
-      gradient={[colors.primary, colors.primaryDark]}
+      gradient={[colors.heroStart, colors.heroEnd]}
       title="Delivered!"
       subtitle={`${a.num} handed over successfully`}
       body={
@@ -49,7 +49,7 @@ export function CompleteScreen() {
           <AppText style={styles.earnValue}>₹{summary?.payout ?? a.payout}</AppText>
           {a.tip != null && a.tip > 0 && (
             <View style={styles.tipRow}>
-              <GiftIcon size={16} color={colors.primary} />
+              <GiftIcon size={16} color={colors.primaryText} />
               <AppText style={styles.tipText}>
                 Includes ₹{a.tip} tip from customer
               </AppText>

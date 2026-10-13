@@ -73,7 +73,17 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'org.webkit:android-jsc:+'
 
-def keystorePropertiesFile = rootProject.file("keystore.properties")
+// White-label: a plain build is Selorg. A partner brand opts in with -Pbrand=<key>
+// once it is registered below with its approved application id; it then overlays
+// src/<key>/res, uses src/<key>/google-services.json and signs with
+// android/keystore-<key>.properties. Variant and task names stay the same for every brand.
+def brandApplicationIds = [selorg: "com.selorg.rider", sodakku: "com.sodakku.riderapp"]
+def brand = (findProperty("brand") ?: "selorg").toString()
+if (!brandApplicationIds.containsKey(brand)) {
+    throw new GradleException("Unknown brand '${brand}'. Known: ${brandApplicationIds.keySet().join(', ')}")
+}
+
+def keystorePropertiesFile = rootProject.file(brand == "selorg" ? "keystore.properties" : "keystore-${brand}.properties")
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
@@ -86,11 +96,18 @@ android {
 
     namespace "com.selorgriderapp"
     defaultConfig {
-        applicationId "com.selorg.rider"
+        applicationId brandApplicationIds[brand]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 11
         versionName "1.0"
+    }
+    if (brand != "selorg") {
+        // Build-type source sets outrank main, so the brand's resources replace Selorg's.
+        sourceSets {
+            debug.res.srcDirs += "src/${brand}/res"
+            release.res.srcDirs += "src/${brand}/res"
+        }
     }
     signingConfigs {
         debug {
@@ -100,8 +117,8 @@ android {
             keyPassword 'android'
         }
         release {
-            // Credentials live in android/keystore.properties (gitignored).
-            // See keystore.properties.example; release builds fail below if absent.
+            // Credentials live in android/keystore.properties, or keystore-<brand>.properties
+            // for a partner brand (both gitignored); release builds fail below if absent.
             if (keystoreProperties.getProperty('storeFile')) {
                 storeFile file(keystoreProperties.getProperty('storeFile'))
                 storePassword keystoreProperties.getProperty('storePassword')
@@ -138,7 +155,42 @@ gradle.taskGraph.whenReady { graph ->
     if (graph.allTasks.any { it.name.toLowerCase().contains("release") }
             && !keystorePropertiesFile.exists()) {
         throw new GradleException(
-            "Missing android/keystore.properties - copy keystore.properties.example " +
+            "Missing android/${keystorePropertiesFile.name} - copy keystore.properties.example " +
             "and fill in the release signing credentials before building a release.")
+    }
+    // The bundled JS must be the same brand as the native shell.
+    if (graph.allTasks.any { it.name.startsWith("createBundle") }) {
+        def generated = new File(rootProject.projectDir.parentFile, "src/brands/active.generated.ts")
+        def active = generated.exists() ? ((generated.text =~ /ACTIVE_BRAND_KEY\s*=\s*'([^']+)'/).with { it.find() ? it.group(1) : null }) : "selorg"
+        if (active != brand) {
+            throw new GradleException("Active JS brand '${active}' does not match -Pbrand=${brand}. Run: npm run brand:${brand}")
+        }
+        // A partner bundles env/<brand>/.env.resolved (scripts/brand-env.js), never Selorg's .env.
+        if (brand != "selorg") {
+            def resolved = new File(rootProject.projectDir.parentFile, "env/${brand}/.env.resolved")
+            def envBrand = resolved.exists() ? resolved.readLines().find { it.trim().startsWith("BRAND_KEY=") }?.split("=", 2)?.getAt(1)?.trim() : null
+            if (envBrand != brand) {
+                throw new GradleException("env/${brand}/.env.resolved is missing or not ${brand}. Run: npm run brand:${brand}")
+            }
+            def activeMode = (generated.text =~ /ACTIVE_BRAND_ENV\s*=\s*'([^']+)'/).with { it.find() ? it.group(1) : null }
+            if (graph.allTasks.any { it.name.toLowerCase().contains("release") } && activeMode != "production") {
+                throw new GradleException("Release ${brand} build needs production config. Run: npm run brand:${brand}:prod")
+            }
+        }
+    }
+}
+
+// Each brand has its own Firebase project; Selorg keeps app/google-services.json.
+if (brand != "selorg") {
+    def brandGoogleServices = file("src/${brand}/google-services.json")
+    if (!brandGoogleServices.exists()) {
+        throw new GradleException("Missing android/app/src/${brand}/google-services.json for brand '${brand}'.")
+    }
+    // The plugin assigns its own file list after configureEach actions run, so override it
+    // once the task graph is final.
+    gradle.taskGraph.whenReady { graph ->
+        graph.allTasks.findAll { it instanceof com.google.gms.googleservices.GoogleServicesTask }.each {
+            it.googleServicesJsonFiles.set([brandGoogleServices])
+        }
     }
 }

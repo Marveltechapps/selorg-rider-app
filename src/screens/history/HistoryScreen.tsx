@@ -92,7 +92,7 @@ export function HistoryScreen() {
         <ActivityIndicator
           style={styles.loader}
           size="large"
-          color={colors.primary}
+          color={colors.primaryText}
         />
       ) : error ? (
         <View style={styles.emptyWrap}>

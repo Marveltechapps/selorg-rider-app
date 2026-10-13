@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 
+#import <Firebase.h>
 #import <React/RCTBundleURLProvider.h>
 #import <React/RCTLinkingManager.h>
 
@@ -7,6 +8,10 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
+  // Only brand configurations that ship a GoogleService-Info.plist use Firebase on iOS.
+  if ([[NSBundle mainBundle] pathForResource:@"GoogleService-Info" ofType:@"plist"] != nil) {
+    [FIRApp configure];
+  }
   self.moduleName = @"SelorgRiderApp";
   self.initialProps = @{};
   return [super application:application didFinishLaunchingWithOptions:launchOptions];

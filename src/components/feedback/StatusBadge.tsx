@@ -20,7 +20,7 @@ interface StatusBadgeProps {
 /** Status pill / priority ribbon / verified chip / order-status label. */
 export function StatusBadge({
   label,
-  color = colors.primary,
+  color = colors.primaryText,
   bg = colors.primaryTint,
   pulse,
   dot,

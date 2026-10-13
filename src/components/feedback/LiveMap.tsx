@@ -133,7 +133,7 @@ function regionFor(points: LatLng[]): Region {
 export function LiveMap({
   height,
   fill = false,
-  accent = colors.primary,
+  accent = colors.primaryText,
   direction = 'toStore',
   destination,
   destinationLabel,

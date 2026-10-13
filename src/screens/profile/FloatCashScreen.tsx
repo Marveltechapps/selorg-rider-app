@@ -1,4 +1,5 @@
 import React, {useCallback, useState} from 'react';
+import {brandConfig} from '../../brands';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
@@ -81,7 +82,7 @@ export function FloatCashScreen() {
       </GradientHeroCard>
 
       <OutlineButton
-        label="Deposit cash to Selorg"
+        label={`Deposit cash to ${brandConfig.name}`}
         onPress={actions.openDeposit}
         height={50}
         borderRadius={radius.md}
@@ -90,7 +91,7 @@ export function FloatCashScreen() {
 
       <AppText style={styles.section}>Recent transactions</AppText>
       {loading ? (
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryText} />
       ) : error ? (
         <AppText style={styles.empty}>{error}</AppText>
       ) : displayTxns.length === 0 ? (
@@ -106,7 +107,7 @@ export function FloatCashScreen() {
               <AppText
                 style={[
                   styles.rowAmt,
-                  {color: t.pos ? colors.primary : colors.danger},
+                  {color: t.pos ? colors.primaryText : colors.danger},
                 ]}>
                 {t.amt}
               </AppText>

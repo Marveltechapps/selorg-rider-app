@@ -131,11 +131,11 @@ export function ObHubScreen() {
       <View>
         <Banner
           tone="info"
-          icon={<InfoIcon size={15} color={colors.primary} />}
+          icon={<InfoIcon size={15} color={colors.primaryText} />}
           text="Select the same darkstore that packs your orders"
         />
         {loading && (
-          <ActivityIndicator color={colors.primary} style={styles.loader} />
+          <ActivityIndicator color={colors.primaryText} style={styles.loader} />
         )}
         {!!error && <AppText style={styles.empty}>{error}</AppText>}
         <View style={styles.list}>

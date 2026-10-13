@@ -24,7 +24,7 @@ interface RadioRowProps {
 }
 
 function PayIcon({id, size}: {id: string; size: number}) {
-  const p = {size, color: colors.primary};
+  const p = {size, color: colors.primaryText};
   switch (id) {
     case 'smartphone': return <SmartphoneIcon {...p} />;
     case 'bank': return <BankIcon {...p} />;
@@ -42,7 +42,7 @@ export function RadioRow({
   icon,
   iconBg = colors.primaryTint,
   trailing,
-  accent = colors.primary,
+  accent = colors.primaryText,
   radioLeft = false,
   style,
   titleWeight = '700',

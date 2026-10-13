@@ -178,7 +178,7 @@ export function BagScreen() {
 
         <View style={styles.bagBanner}>
           <View style={styles.bagIcon}>
-            <BagIcon size={22} color={colors.white} />
+            <BagIcon size={22} color={colors.onPrimary} />
           </View>
           <View style={styles.bagText}>
             <AppText style={styles.bagTitle}>Bag SG-{a.raw}-A</AppText>
@@ -193,7 +193,7 @@ export function BagScreen() {
 
         {loading ? (
           <View style={styles.centered}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
           </View>
         ) : error && items.length === 0 ? (
           <View style={styles.centered}>
@@ -211,7 +211,7 @@ export function BagScreen() {
                     styles.row,
                     {
                       borderColor: checked
-                        ? 'rgba(35,114,39,.3)'
+                        ? colors.primaryTint30
                         : colors.neutralTile,
                       backgroundColor: checked
                         ? colors.primaryTint06
@@ -244,7 +244,7 @@ export function BagScreen() {
 
       <View style={styles.footer}>
         {confirming ? (
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryText} />
         ) : (
           <PrimaryButton
             label={
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   prepTextReady: {
-    color: colors.primary,
+    color: colors.primaryText,
   },
   bagBanner: {
     flexDirection: 'row',
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: colors.primaryTint06,
     borderWidth: 1,
-    borderColor: 'rgba(35,114,39,.16)',
+    borderColor: colors.primaryTint16,
     borderRadius: 12,
     padding: 14,
   },
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   bagText: {flex: 1},
   bagTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   bagSub: {fontWeight: '400', fontSize: 12, color: colors.textMuted},
-  count: {fontWeight: '800', fontSize: 15, color: colors.primary},
+  count: {fontWeight: '800', fontSize: 15, color: colors.primaryText},
   list: {gap: 10, marginTop: 16},
   row: {
     flexDirection: 'row',

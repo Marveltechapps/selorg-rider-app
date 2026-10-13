@@ -126,7 +126,7 @@ export const CrossIcon = ({size = 34, color = colors.danger}: IconProps) => (
 
 export const ClockMiniIcon = ({
   size = 12,
-  color = colors.primary,
+  color = colors.primaryText,
 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 12 12" fill="none">
     <Circle cx={6} cy={6} r={5} stroke={color} strokeWidth={1.4} />
@@ -214,7 +214,7 @@ export const SendIcon = ({size = 18, color = colors.white}: IconProps) => (
   </Svg>
 );
 
-export const PhoneIcon = ({size = 16, color = colors.primary}: IconProps) => (
+export const PhoneIcon = ({size = 16, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d="M7.2 3.8h2.6l1.2 3.1-1.6 1.1a12.4 12.4 0 0 0 5.6 5.6l1.1-1.6 3.1 1.2v2.6c0 .7-.6 1.4-1.3 1.5-7.2.9-13.3-5.2-12.4-12.4.1-.7.8-1.3 1.7-1.5Z"
@@ -226,7 +226,7 @@ export const PhoneIcon = ({size = 16, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const ChatIcon = ({size = 16, color = colors.primary}: IconProps) => (
+export const ChatIcon = ({size = 16, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7A2.5 2.5 0 0 1 16.5 16H10l-4 3.2V16H7.5A2.5 2.5 0 0 1 5 13.5v-7Z"
@@ -237,7 +237,7 @@ export const ChatIcon = ({size = 16, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const MotorbikeIcon = ({size = 20, color = colors.primary}: IconProps) => (
+export const MotorbikeIcon = ({size = 20, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={5.5} cy={17} r={2.5} stroke={color} strokeWidth={1.7} />
     <Circle cx={18.5} cy={17} r={2.5} stroke={color} strokeWidth={1.7} />
@@ -257,7 +257,7 @@ export const MotorbikeIcon = ({size = 20, color = colors.primary}: IconProps) =>
   </Svg>
 );
 
-export const ScooterIcon = ({size = 20, color = colors.primary}: IconProps) => (
+export const ScooterIcon = ({size = 20, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={6} cy={17} r={2.5} stroke={color} strokeWidth={1.7} />
     <Circle cx={18} cy={17} r={2.5} stroke={color} strokeWidth={1.7} />
@@ -279,7 +279,7 @@ export const ScooterIcon = ({size = 20, color = colors.primary}: IconProps) => (
 
 export const AutoRickshawIcon = ({
   size = 20,
-  color = colors.primary,
+  color = colors.primaryText,
 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={7} cy={18} r={2} stroke={color} strokeWidth={1.7} />
@@ -308,7 +308,7 @@ export const AutoRickshawIcon = ({
   </Svg>
 );
 
-export const EvAutoIcon = ({size = 20, color = colors.primary}: IconProps) => (
+export const EvAutoIcon = ({size = 20, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={7} cy={18} r={2} stroke={color} strokeWidth={1.7} />
     <Circle cx={17} cy={18} r={2} stroke={color} strokeWidth={1.7} />
@@ -335,7 +335,7 @@ export const EvAutoIcon = ({size = 20, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const BicycleIcon = ({size = 20, color = colors.primary}: IconProps) => (
+export const BicycleIcon = ({size = 20, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={6} cy={16} r={3.5} stroke={color} strokeWidth={1.7} />
     <Circle cx={18} cy={16} r={3.5} stroke={color} strokeWidth={1.7} />
@@ -363,7 +363,7 @@ export const BicycleIcon = ({size = 20, color = colors.primary}: IconProps) => (
 
 export const BuildingIcon = ({
   size = 20,
-  color = colors.primary,
+  color = colors.primaryText,
 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
@@ -389,7 +389,7 @@ export const BuildingIcon = ({
 
 export const DocumentIcon = ({
   size = 20,
-  color = colors.primary,
+  color = colors.primaryText,
 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
@@ -415,7 +415,7 @@ export const DocumentIcon = ({
 
 export const GraduationIcon = ({
   size = 20,
-  color = colors.primary,
+  color = colors.primaryText,
 }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
@@ -503,7 +503,7 @@ export const MailIcon = ({size = 18, color = colors.textFaint}: IconProps) => (
   </Svg>
 );
 
-export const InfoIcon = ({size = 15, color = colors.primary}: IconProps) => (
+export const InfoIcon = ({size = 15, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={1.8} />
     <Path
@@ -539,7 +539,7 @@ export const WarningIcon = ({
 
 /* ---- KYC / document icons ---- */
 
-export const IdCardIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const IdCardIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Rect x={2} y={5} width={20} height={14} rx={2} stroke={color} strokeWidth={1.7} />
     <Circle cx={8} cy={12} r={2.5} stroke={color} strokeWidth={1.5} />
@@ -547,7 +547,7 @@ export const IdCardIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const CreditCardIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const CreditCardIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Rect x={2} y={5} width={20} height={14} rx={2} stroke={color} strokeWidth={1.7} />
     <Path d="M2 10h20" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
@@ -555,14 +555,14 @@ export const CreditCardIcon = ({size = 22, color = colors.primary}: IconProps) =
   </Svg>
 );
 
-export const LicenceIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const LicenceIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Rect x={3} y={4} width={18} height={16} rx={2} stroke={color} strokeWidth={1.7} />
     <Path d="M7 8h10M7 12h6M7 16h4" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
   </Svg>
 );
 
-export const CarRegIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const CarRegIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M5 17H3v-5l2-5h14l2 5v5h-2" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Circle cx={7} cy={17} r={2} stroke={color} strokeWidth={1.5} />
@@ -571,14 +571,14 @@ export const CarRegIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const ShieldDocIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const ShieldDocIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M12 3L4 7v6c0 4.4 3.4 8.5 8 9.5 4.6-1 8-5.1 8-9.5V7l-8-4z" stroke={color} strokeWidth={1.7} strokeLinejoin="round" />
     <Path d="M9 12l2 2 4-4" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 
-export const UploadCloudIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const UploadCloudIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Polyline points="17 8 12 3 7 8" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
@@ -609,7 +609,7 @@ export const CameraIcon = ({size = 22, color = colors.textFaint}: IconProps) => 
 
 /* ---- General UI icons ---- */
 
-export const BellIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const BellIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
@@ -649,7 +649,7 @@ export const SpeakerIcon = ({size = 22, color = colors.textFaint}: IconProps) =>
   </Svg>
 );
 
-export const WalletIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const WalletIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M16 3H8L4 7h16l-4-4z" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
@@ -657,7 +657,7 @@ export const WalletIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const MoneyIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const MoneyIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Rect x={2} y={6} width={20} height={12} rx={2} stroke={color} strokeWidth={1.7} />
     <Circle cx={12} cy={12} r={3} stroke={color} strokeWidth={1.5} />
@@ -665,7 +665,7 @@ export const MoneyIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const HeadphonesIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const HeadphonesIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M3 18v-6a9 9 0 0118 0v6" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3z" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
@@ -678,27 +678,27 @@ export const HourglassIcon = ({size = 22, color = colors.warn}: IconProps) => (
   </Svg>
 );
 
-export const MapIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const MapIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7M9 20l6-3M9 20V7m6 13l4.553 2.276A1 1 0 0021 21.382V10.618a1 1 0 00-.553-.894L15 7m0 13V7M9 7l6-3" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 
-export const MapPinIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const MapPinIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Circle cx={12} cy={10} r={3} stroke={color} strokeWidth={1.7} />
   </Svg>
 );
 
-export const NoteIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const NoteIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 
-export const VanIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const VanIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M1 3h13v13H1zM14 8h4l3 3v5h-7V8z" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Circle cx={5.5} cy={18.5} r={2.5} stroke={color} strokeWidth={1.5} />
@@ -706,7 +706,7 @@ export const VanIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const UserCircleIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const UserCircleIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={12} cy={12} r={10} stroke={color} strokeWidth={1.7} />
     <Circle cx={12} cy={10} r={3} stroke={color} strokeWidth={1.5} />
@@ -716,7 +716,7 @@ export const UserCircleIcon = ({size = 22, color = colors.primary}: IconProps) =
 
 /* ---- Kit item icons ---- */
 
-export const BagIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const BagIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M3 6h18" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
@@ -724,13 +724,13 @@ export const BagIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const TshirtIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const TshirtIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.57a1 1 0 001 .85H6v10a1 1 0 001 1h10a1 1 0 001-1V10h2.15a1 1 0 001-.85l.58-3.57a2 2 0 00-1.35-2.12z" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 
-export const HelmetIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const HelmetIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M12 2C7.03 2 3 6.03 3 11v3h18v-3c0-4.97-4.03-9-9-9z" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M3 14a9 9 0 0018 0" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
@@ -738,7 +738,7 @@ export const HelmetIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const GiftIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const GiftIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Rect x={2} y={8} width={20} height={4} rx={1} stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M12 8v14M3 12v7a2 2 0 002 2h14a2 2 0 002-2v-7" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
@@ -746,14 +746,14 @@ export const GiftIcon = ({size = 22, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
-export const SmartphoneIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const SmartphoneIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Rect x={5} y={2} width={14} height={20} rx={2} stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M12 18h.01" stroke={color} strokeWidth={2} strokeLinecap="round" />
   </Svg>
 );
 
-export const BankIcon = ({size = 22, color = colors.primary}: IconProps) => (
+export const BankIcon = ({size = 22, color = colors.primaryText}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M3 10h18M3 10l9-7 9 7M3 10v11h18V10M7 14v4M12 14v4M17 14v4" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>

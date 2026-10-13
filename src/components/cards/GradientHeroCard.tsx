@@ -13,7 +13,7 @@ interface GradientHeroCardProps {
 
 /** Earnings "THIS WEEK" / FloatCash "CASH IN HAND" style gradient panel. */
 export function GradientHeroCard({
-  colors: grad = [colors.primary, colors.primaryDark],
+  colors: grad = [colors.heroStart, colors.heroEnd],
   angle = 120,
   children,
   style,

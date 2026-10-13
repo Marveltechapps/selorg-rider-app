@@ -22,7 +22,7 @@ const toneMap: Record<Tone, {bg: string; border: string; text: string}> = {
   },
   success: {
     bg: colors.primaryTint06,
-    border: 'rgba(35,114,39,.16)',
+    border: colors.primaryTint16,
     text: colors.greenText,
   },
   warning: {

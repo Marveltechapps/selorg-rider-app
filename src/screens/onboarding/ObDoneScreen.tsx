@@ -1,4 +1,5 @@
 import React from 'react';
+import {brandConfig} from '../../brands';
 import {SuccessScreen} from '../../components/feedback/SuccessScreen';
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {resetTo} from '../../navigation/navigationRef';
@@ -10,9 +11,9 @@ export function ObDoneScreen() {
 
   return (
     <SuccessScreen
-      gradient={[colors.primary, colors.primaryDark]}
+      gradient={[colors.heroStart, colors.heroEnd]}
       title="You're all set!"
-      subtitle="Your application is verified and approved. Welcome to the Selorg rider fleet — time to start earning."
+      subtitle={`Your application is verified and approved. Welcome to the ${brandConfig.name} rider fleet — time to start earning.`}
       footer={
         <PrimaryButton
           label="Go to Dashboard"

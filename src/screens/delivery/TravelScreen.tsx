@@ -106,7 +106,7 @@ export function TravelScreen() {
           fill
           direction="toStore"
           destinationLabel="Store"
-          accent={colors.primary}
+          accent={colors.primaryText}
           destination={destination}
           onRouteInfo={info => {
             if (info?.distanceText && info?.durationText) {

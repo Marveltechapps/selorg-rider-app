@@ -1,4 +1,5 @@
 import {Alert, PermissionsAndroid, Platform} from 'react-native';
+import {brandConfig} from '../../brands';
 import Geolocation, {
   type GeolocationResponse,
   type GeolocationError,
@@ -96,7 +97,7 @@ export async function requestLocationPermission(): Promise<boolean> {
     PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
     {
       title: 'Location permission',
-      message: 'Selorg uses your location to assign nearby hubs and track active deliveries.',
+      message: `${brandConfig.name} uses your location to assign nearby hubs and track active deliveries.`,
       buttonPositive: 'Allow',
       buttonNegative: 'Deny',
     },

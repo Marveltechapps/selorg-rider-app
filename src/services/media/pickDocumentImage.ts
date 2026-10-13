@@ -1,4 +1,5 @@
 import {Alert, Linking, PermissionsAndroid, Platform} from 'react-native';
+import {brandConfig} from '../../brands';
 import {
   launchCamera,
   launchImageLibrary,
@@ -124,7 +125,7 @@ export async function ensureCameraPermission(): Promise<boolean> {
   if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
     Alert.alert(
       'Camera access is off',
-      'Turn on camera access for Selorg in Settings, then take the delivery photo.',
+      `Turn on camera access for ${brandConfig.name} in Settings, then take the delivery photo.`,
       [
         {text: 'Not now', style: 'cancel'},
         {text: 'Open Settings', onPress: openAppSettings},
@@ -168,7 +169,7 @@ async function fromCamera(): Promise<PickedDocumentImage | null> {
     if (result.errorCode === 'permission' || /permission/i.test(result.errorMessage || '')) {
       Alert.alert(
         'Camera access is off',
-        'Allow camera access for Selorg, then take the delivery photo.',
+        `Allow camera access for ${brandConfig.name}, then take the delivery photo.`,
         [
           {text: 'Not now', style: 'cancel'},
           {text: 'Open Settings', onPress: openAppSettings},

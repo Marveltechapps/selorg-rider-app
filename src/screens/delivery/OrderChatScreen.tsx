@@ -124,7 +124,7 @@ export function OrderChatScreen({navigation, route}: Props) {
           disabled={callState === 'connecting'}
           style={styles.headerCall}
           hitSlop={8}>
-          <PhoneIcon size={18} color={callState === 'connecting' ? colors.textFaint : colors.primary} />
+          <PhoneIcon size={18} color={callState === 'connecting' ? colors.textFaint : colors.primaryText} />
         </Pressable>
       </View>
 
@@ -155,7 +155,7 @@ export function OrderChatScreen({navigation, route}: Props) {
                 <AppText
                   style={[
                     styles.bubbleText,
-                    {color: m.me ? colors.white : colors.ink},
+                    {color: m.me ? colors.onPrimary : colors.ink},
                   ]}>
                   {m.text}
                 </AppText>
@@ -185,7 +185,7 @@ export function OrderChatScreen({navigation, route}: Props) {
               (!input.trim() || sending) && styles.sendBtnOff,
             ]}
             disabled={!input.trim() || sending}>
-            <SendIcon size={18} />
+            <SendIcon size={18} color={colors.onPrimary} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   },
   headerText: {flex: 1},
   headerTitle: {fontWeight: '800', fontSize: 16, color: colors.inkStrong},
-  headerSub: {fontWeight: '400', fontSize: 11, color: colors.primary},
+  headerSub: {fontWeight: '400', fontSize: 11, color: colors.primaryText},
   headerCall: {
     width: 40,
     height: 40,
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     borderColor: colors.neutralTile,
     borderBottomLeftRadius: 4,
   },
-  sender: {fontWeight: '700', fontSize: 10, color: colors.primary, marginBottom: 2},
+  sender: {fontWeight: '700', fontSize: 10, color: colors.primaryText, marginBottom: 2},
   bubbleText: {fontWeight: '400', fontSize: 13, lineHeight: 19},
   inputRow: {
     flexDirection: 'row',

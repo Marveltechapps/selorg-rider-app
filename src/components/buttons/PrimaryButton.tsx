@@ -30,9 +30,9 @@ const bg: Record<Variant, string> = {
   white: colors.white,
 };
 const fg: Record<Variant, string> = {
-  green: colors.white,
+  green: colors.onPrimary,
   purple: colors.white,
-  white: colors.primary,
+  white: colors.primaryText,
 };
 
 /** Green/purple/white pill CTA — mirrors the HTML `primaryBtn(enabled)` helper. */
@@ -73,7 +73,7 @@ export function PrimaryButton({
       ]}>
       {loading ? (
         <ActivityIndicator
-          color={variant === 'white' ? colors.primary : colors.white}
+          color={fg[variant]}
         />
       ) : (
         <AppText

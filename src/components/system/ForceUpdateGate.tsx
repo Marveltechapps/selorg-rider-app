@@ -1,4 +1,5 @@
 import React from 'react';
+import {brandConfig} from '../../brands';
 import {Linking, Modal, Platform, StyleSheet, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {PrimaryButton} from '../buttons/PrimaryButton';
@@ -41,7 +42,7 @@ export function ForceUpdateGate() {
       <View style={styles.wrap}>
         <AppText style={styles.title}>Update required</AppText>
         <AppText style={styles.body}>
-          A newer version of Selorg Rider ({cfg.latestVersion}) is required to keep
+          A newer version of {brandConfig.appName} ({cfg.latestVersion}) is required to keep
           taking orders. Please update to continue.
         </AppText>
         <View style={styles.versionCard}>

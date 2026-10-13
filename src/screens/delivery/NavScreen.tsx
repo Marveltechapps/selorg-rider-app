@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import {brandConfig} from '../../brands';
 import {Alert, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
@@ -109,11 +110,11 @@ export function NavScreen() {
   const handleSOS = () => {
     Alert.alert(
       'Emergency SOS',
-      'Call emergency services or Selorg support?',
+      `Call emergency services or ${brandConfig.name} support?`,
       [
         {text: 'Emergency (112)', style: 'destructive', onPress: () => { void openDialer('112'); }},
         {
-          text: 'Selorg Support',
+          text: `${brandConfig.name} Support`,
           onPress: () => { void openDialer(getAppConfig().supportPhone); },
         },
         {text: 'Cancel', style: 'cancel'},
@@ -128,7 +129,7 @@ export function NavScreen() {
           fill
           direction="toCustomer"
           destinationLabel="Customer"
-          accent={colors.primary}
+          accent={colors.primaryText}
           destination={destination}
           onRouteInfo={info => {
             if (info?.distanceText && info?.durationText) {
@@ -157,7 +158,7 @@ export function NavScreen() {
             )}
             <View style={styles.floatTop}>
               <View style={styles.floatIcon}>
-                <MapPinIcon size={18} color={colors.primary} />
+                <MapPinIcon size={18} color={colors.primaryText} />
               </View>
               <View style={styles.floatText}>
                 <AppText style={styles.floatTitle}>
@@ -178,7 +179,7 @@ export function NavScreen() {
                 onPress={() => { void requestCall(a.id); }}
                 disabled={callState === 'connecting'}
                 style={[styles.callBtn, callState === 'connecting' && styles.callBtnBusy]}>
-                <PhoneIcon size={15} color={callState === 'connecting' ? colors.textFaint : colors.primary} />
+                <PhoneIcon size={15} color={callState === 'connecting' ? colors.textFaint : colors.primaryText} />
                 <AppText style={[styles.callBtnText, callState === 'connecting' && styles.callBtnTextBusy]}>
                   {callState === 'connecting' ? 'Calling…' : 'Call'}
                 </AppText>
@@ -191,7 +192,7 @@ export function NavScreen() {
                   })
                 }
                 style={styles.callBtn}>
-                <ChatIcon size={15} color={colors.primary} />
+                <ChatIcon size={15} color={colors.primaryText} />
                 <AppText style={styles.callBtnText}>Chat</AppText>
               </Pressable>
               {destination && (
@@ -204,7 +205,7 @@ export function NavScreen() {
                     });
                   }}
                   style={styles.callBtn}>
-                  <MapIcon size={15} color={colors.primary} />
+                  <MapIcon size={15} color={colors.primaryText} />
                   <AppText style={styles.callBtnText}>Maps</AppText>
                 </Pressable>
               )}
@@ -261,7 +262,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     zIndex: 2,
   },
-  statusPillText: {fontWeight: '700', fontSize: 12, color: colors.white},
+  statusPillText: {fontWeight: '700', fontSize: 12, color: colors.onPrimary},
   floatCard: {
     position: 'absolute',
     bottom: 14,
@@ -326,7 +327,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
-  callBtnText: {fontWeight: '700', fontSize: 13, color: colors.primary},
+  callBtnText: {fontWeight: '700', fontSize: 13, color: colors.primaryText},
   callBtnBusy: {opacity: 0.55},
   callBtnTextBusy: {color: colors.textFaint},
   footer: {

@@ -10,6 +10,10 @@
     "env:prod": "node -e \"require('fs').copyFileSync('.env.production','.env')\"",
     "typecheck": "tsc --noEmit",
     "start": "react-native start",
+    "brand:selorg": "node scripts/select-brand.js selorg",
+    "brand:sodakku": "node scripts/select-brand.js sodakku development",
+    "brand:sodakku:prod": "node scripts/select-brand.js sodakku production",
+    "android:sodakku": "node scripts/select-brand.js sodakku development && react-native run-android --extra-params=-Pbrand=sodakku --appId=com.sodakku.riderapp",
     "test": "jest"
   },
   "dependencies": {

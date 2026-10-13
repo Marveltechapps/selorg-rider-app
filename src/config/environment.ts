@@ -6,6 +6,7 @@ import {
   PROD_API_BASE_URL as ENV_PROD_API_BASE_URL_DOT,
 } from '@env';
 import {DEV_LAN_HOSTS} from './devHosts.generated';
+import {BRAND_KEY, brandConfig} from '../brands';
 
 /**
  * Dev API host:
@@ -22,8 +23,11 @@ import {DEV_LAN_HOSTS} from './devHosts.generated';
  */
 const DEV_API_PORT = 3333;
 const DEV_API_PATH = '/api/v1';
-const HOSTED_DEV_API_BASE_URL = 'https://dev-api.selorg.com/api/v1';
-const PROD_FALLBACK_API_BASE_URL = 'https://api.selorg.com/api/v1';
+// Selorg's own hosts are only a fallback for Selorg; a partner must configure its API.
+const IS_SELORG = BRAND_KEY === 'selorg';
+const HOSTED_DEV_API_BASE_URL = IS_SELORG ? 'https://dev-api.selorg.com/api/v1' : '';
+const PROD_FALLBACK_API_BASE_URL = IS_SELORG ? 'https://api.selorg.com/api/v1' : '';
+const SELORG_HOST = /(^|\.)selorg\.(com|in)$/i;
 
 const ENV_API_BASE_URL = (ENV_API_BASE_URL_DOT as string | undefined)?.trim();
 const ENV_APP_MODE = (ENV_APP_MODE_DOT as string | undefined)
@@ -141,7 +145,21 @@ function getDevApiCandidates(): string[] {
     DEV_LAN_HOSTS.forEach(host => add(localBase(host)));
   }
 
-  return preferred.length > 0 ? preferred : [HOSTED_DEV_API_BASE_URL];
+  return preferred.length > 0 ? preferred : [HOSTED_DEV_API_BASE_URL].filter(Boolean);
+}
+
+/** A partner brand must have an API configured and must never reach a Selorg host. */
+export function partnerApiProblems(brandKey: string, urls: string[]): string[] {
+  if (brandKey === 'selorg') {
+    return [];
+  }
+  const configured = urls.filter(Boolean);
+  if (configured.length === 0) {
+    return [`No API URL configured for brand "${brandKey}". Run: npm run brand:${brandKey}`];
+  }
+  return configured.some(u => SELORG_HOST.test(hostOf(u)))
+    ? [`Brand "${brandKey}" must not use a Selorg API host.`]
+    : [];
 }
 
 function getApiBaseUrls(): string[] {
@@ -163,6 +181,10 @@ function getApiBaseUrls(): string[] {
 }
 
 const apiBaseUrls = getApiBaseUrls();
+const apiProblems = partnerApiProblems(BRAND_KEY, apiBaseUrls);
+if (apiProblems.length) {
+  throw new Error(`[env] ${apiProblems.join('\n[env] ')}`);
+}
 
 let activeApiBaseUrl: string | null = null;
 
@@ -187,8 +209,8 @@ export const environment = {
   otpLength: 4,
   requestTimeoutMs: 8000,
   codDepositLimit: 2000,
-  supportPhone: '+91 9444183378',
-  supportEmail: 'selorginfo@gmail.com',
+  supportPhone: brandConfig.supportPhone,
+  supportEmail: brandConfig.supportEmail,
   appVersion: 'v1.0.0',
 };
 

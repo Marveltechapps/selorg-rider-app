@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {brandConfig} from '../../brands';
 import {
   Alert,
   DeviceEventEmitter,
@@ -142,7 +143,7 @@ export function SupportScreen() {
     actions.setContactVia('email');
     const subject = encodeURIComponent('Rider App Support');
     const body = encodeURIComponent(
-      'Hi Selorg Support,\n\nI need help with:\n\n',
+      `Hi ${brandConfig.name} Support,\n\nI need help with:\n\n`,
     );
     try {
       await Linking.openURL(
@@ -159,7 +160,7 @@ export function SupportScreen() {
   const channels = [
     {
       id: 'call' as const,
-      icon: <PhoneIcon size={18} color={colors.primary} />,
+      icon: <PhoneIcon size={18} color={colors.primaryText} />,
       bg: colors.primaryTint,
       label: tr('support.call'),
       hint: cfg.supportHours || '24×7',
@@ -181,11 +182,11 @@ export function SupportScreen() {
     },
     {
       id: 'chat' as const,
-      icon: <ChatBubbleIcon size={18} color={colors.primary} />,
+      icon: <ChatBubbleIcon size={18} color={colors.primaryText} />,
       bg: colors.purpleChipBg,
       label: tr('support.chat'),
       hint: chatOnline ? '● Online' : chatOfflineHint,
-      hintColor: chatOnline ? colors.primary : colors.textFaint,
+      hintColor: chatOnline ? colors.primaryText : colors.textFaint,
       onPress: () => {
         actions.setContactVia('chat');
         setTimeout(() => scrollRef.current?.scrollToEnd({animated: true}), 100);
@@ -235,10 +236,10 @@ export function SupportScreen() {
               tone="success"
               icon={
                 state.contactVia === 'call'
-                  ? <PhoneIcon size={14} color={colors.primary} />
+                  ? <PhoneIcon size={14} color={colors.primaryText} />
                   : state.contactVia === 'email'
                   ? <MailIcon size={14} color={colors.info} />
-                  : <ChatBubbleIcon size={14} color={colors.primary} />
+                  : <ChatBubbleIcon size={14} color={colors.primaryText} />
               }
               text={
                 state.contactVia === 'call'
@@ -377,7 +378,7 @@ export function SupportScreen() {
                     <AppText
                       style={[
                         styles.bubbleText,
-                        {color: m.me ? colors.white : colors.ink},
+                        {color: m.me ? colors.onPrimary : colors.ink},
                       ]}>
                       {m.text}
                     </AppText>
@@ -406,7 +407,7 @@ export function SupportScreen() {
                 );
               }}
               style={styles.sendBtn}>
-              <SendIcon size={18} />
+              <SendIcon size={18} color={colors.onPrimary} />
             </Pressable>
           </View>
         )}
@@ -429,7 +430,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   headerTitle: {fontWeight: '800', fontSize: 17, color: colors.inkStrong},
-  online: {fontWeight: '400', fontSize: 11, color: colors.primary},
+  online: {fontWeight: '400', fontSize: 11, color: colors.primaryText},
   offline: {color: colors.textFaint},
   scroll: {padding: 20, paddingBottom: 16},
   channels: {flexDirection: 'row', gap: 10},
@@ -483,7 +484,7 @@ const styles = StyleSheet.create({
   },
   catChipOn: {borderColor: colors.primary, backgroundColor: colors.primaryTint},
   catChipText: {fontWeight: '600', fontSize: 12, color: colors.textMuted},
-  catChipTextOn: {color: colors.primary},
+  catChipTextOn: {color: colors.primaryText},
   ticketErr: {fontWeight: '600', fontSize: 12, color: colors.danger},
   ticketList: {gap: 8, marginTop: 8},
   ticketRow: {
@@ -496,7 +497,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     padding: 12,
   },
-  unread: {fontWeight: '800', fontSize: 12, color: colors.primary},
+  unread: {fontWeight: '800', fontSize: 12, color: colors.primaryText},
   quickHelp: {
     fontWeight: '700',
     fontSize: 13,

@@ -27,7 +27,9 @@ export function StopRail({stops, currentIdx}: StopRailProps) {
             ? colors.ink
             : colors.fieldBg2;
         const fg =
-          st.status === 'delivered' || st.status === 'failed' || isCurrent
+          st.status === 'delivered'
+            ? colors.onPrimary
+            : st.status === 'failed' || isCurrent
             ? colors.white
             : colors.textFaint;
         const icon =

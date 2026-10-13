@@ -72,7 +72,7 @@ export function BulkStopDetailScreen() {
             style={[styles.callBtn, styles.callBtnRow, callState === 'connecting' && {opacity: 0.55}]}>
             {callState === 'connecting'
               ? <HourglassIcon size={14} color={colors.textFaint} />
-              : <PhoneIcon size={14} color={colors.primary} />}
+              : <PhoneIcon size={14} color={colors.primaryText} />}
             <AppText style={styles.callBtnText}>
               {callState === 'connecting' ? 'Calling…' : 'Call'}
             </AppText>
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   callBtnRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  callBtnText: {fontWeight: '700', fontSize: 13, color: colors.primary},
+  callBtnText: {fontWeight: '700', fontSize: 13, color: colors.primaryText},
   reportBtn: {
     flex: 1,
     height: 48,

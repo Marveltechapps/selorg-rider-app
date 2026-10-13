@@ -264,7 +264,7 @@ export function OrdersScreen() {
         <>
           {state.ordersLoading ? (
             <View style={styles.loadingWrap}>
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryText} />
             </View>
           ) : state.ordersError ? (
             <EmptyState
@@ -355,7 +355,7 @@ export function OrdersScreen() {
             </View>
             {state.ordersLoading ? (
               <View style={styles.loadingWrap}>
-                <ActivityIndicator color={colors.primary} />
+                <ActivityIndicator color={colors.primaryText} />
               </View>
             ) : state.ordersError ? (
               <EmptyState
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 8,
   },
-  countBadgeText: {color: colors.primary, fontWeight: '700', fontSize: 11},
+  countBadgeText: {color: colors.primaryText, fontWeight: '700', fontSize: 11},
   loadingWrap: {paddingVertical: 32, alignItems: 'center'},
   multiHint: {
     fontSize: 12,

@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
     borderWidth: 1.5,
-    borderColor: colors.primary,
+    borderColor: colors.primaryText,
     borderRadius: radius.md,
     padding: 15,
   },
@@ -90,5 +90,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  barText: {fontWeight: '700', fontSize: 14, color: colors.white},
+  barText: {fontWeight: '700', fontSize: 14, color: colors.onPrimary},
 });

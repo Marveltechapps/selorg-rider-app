@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   stepLabel: {
     fontWeight: '400',
     fontSize: 12,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 0.5,
   },
   title: {

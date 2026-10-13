@@ -86,7 +86,7 @@ export function SettingsScreen() {
       {loading ? (
         <ActivityIndicator
           style={styles.loader}
-          color={colors.primary}
+          color={colors.primaryText}
           size="large"
         />
       ) : (

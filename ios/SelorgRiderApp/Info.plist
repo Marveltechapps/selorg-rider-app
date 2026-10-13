@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>SelorgRiderApp</string>
+	<string>$(BRAND_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -33,13 +33,13 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Selorg needs camera access to photograph deliveries and your KYC documents.</string>
+	<string>$(BRAND_NAME) needs camera access to photograph deliveries and your KYC documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Selorg needs photo library access to upload your KYC documents.</string>
+	<string>$(BRAND_NAME) needs photo library access to upload your KYC documents.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Selorg uses your location to show nearby hubs and track active deliveries. GPS is not simulated.</string>
+	<string>$(BRAND_NAME) uses your location to show nearby hubs and track active deliveries. GPS is not simulated.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Selorg uses your location to track active deliveries in the background.</string>
+	<string>$(BRAND_NAME) uses your location to track active deliveries in the background.</string>
 	<!-- Background push (remote-notification) lets APNs wake the app for high-priority order alerts. -->
 	<key>UIBackgroundModes</key>
 	<array>

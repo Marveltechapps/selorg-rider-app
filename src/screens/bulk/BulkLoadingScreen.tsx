@@ -1,4 +1,5 @@
 import React from 'react';
+import {brandConfig} from '../../brands';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
@@ -27,7 +28,7 @@ export function BulkLoadingScreen() {
         <View style={styles.headerText}>
           <AppText style={styles.title}>Load Bulk Orders</AppText>
           <AppText style={styles.sub}>
-            {state.bulkHubName ? `Selorg Darkstore — ${state.bulkHubName}` : 'Selorg Darkstore'}
+            {state.bulkHubName ? `${brandConfig.name} Darkstore — ${state.bulkHubName}` : `${brandConfig.name} Darkstore`}
           </AppText>
         </View>
         <AppText style={styles.counter}>
@@ -61,7 +62,7 @@ export function BulkLoadingScreen() {
                     style={[
                       styles.row,
                       {
-                        borderColor: loaded ? 'rgba(35,114,39,.3)' : colors.border,
+                        borderColor: loaded ? colors.primaryTint30 : colors.border,
                         backgroundColor: loaded
                           ? colors.primaryTint06
                           : colors.white,

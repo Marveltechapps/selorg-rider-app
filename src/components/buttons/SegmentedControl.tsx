@@ -33,7 +33,7 @@ export function SegmentedControl({
               style={[
                 styles.label,
                 {
-                  color: on ? colors.primary : colors.textMuted,
+                  color: on ? colors.primaryText : colors.textMuted,
                   fontWeight: on ? '700' : '600',
                 },
               ]}>

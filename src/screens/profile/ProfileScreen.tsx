@@ -1,4 +1,5 @@
 import React, {useCallback, useState} from 'react';
+import {brandConfig} from '../../brands';
 import {ActivityIndicator, Image, Pressable, ScrollView, StatusBar, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -92,7 +93,7 @@ export function ProfileScreen() {
       title: t('profile.account'),
       items: [
         {
-          icon: <DocumentIcon size={16} color={colors.primary} />,
+          icon: <DocumentIcon size={16} color={colors.primaryText} />,
           bg: colors.primaryTint,
           label: t('profile.docs'),
           sub: t('profile.docsSub'),
@@ -106,7 +107,7 @@ export function ProfileScreen() {
           route: 'FloatCash',
         },
         {
-          icon: <WalletIcon size={16} color={colors.primary} />,
+          icon: <WalletIcon size={16} color={colors.primaryText} />,
           bg: colors.primaryTint,
           label: t('profile.wallet'),
           sub: t('profile.walletSub'),
@@ -125,7 +126,7 @@ export function ProfileScreen() {
           route: 'Notifications',
         },
         {
-          icon: <HeadphonesIcon size={16} color={colors.primary} />,
+          icon: <HeadphonesIcon size={16} color={colors.primaryText} />,
           bg: colors.purpleChipBg,
           label: t('profile.support'),
           sub: t('profile.supportSub'),
@@ -144,12 +145,12 @@ export function ProfileScreen() {
 
   return (
     <View style={styles.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.heroStart} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}>
         <GradientView
-          colors={[colors.primary, colors.primaryDark]}
+          colors={[colors.heroStart, colors.heroEnd]}
           angle={150}
           style={[styles.header, {paddingTop: insets.top + 24}]}>
           <View style={styles.headerTop}>
@@ -232,7 +233,7 @@ export function ProfileScreen() {
             <StatTile
               value={`₹${state.floatingCash.toLocaleString('en-IN')}`}
               label={t('profile.floatCash')}
-              valueColor={colors.primary}
+              valueColor={colors.primaryText}
             />
           </View>
 
@@ -273,7 +274,7 @@ export function ProfileScreen() {
             }}
             style={styles.logout}
           />
-          <AppText style={styles.version}>Selorg Rider · {environment.appVersion}</AppText>
+          <AppText style={styles.version}>{brandConfig.appName} · {environment.appVersion}</AppText>
         </View>
       </ScrollView>
     </View>

@@ -8,7 +8,7 @@ interface PulseDotProps {
 }
 
 /** CSS `@keyframes selPulse` — opacity 1 ↔ 0.45, 1.4–1.6s loop. */
-export function PulseDot({color = colors.primary, size = 7}: PulseDotProps) {
+export function PulseDot({color = colors.primaryText, size = 7}: PulseDotProps) {
   const anim = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const loop = Animated.loop(

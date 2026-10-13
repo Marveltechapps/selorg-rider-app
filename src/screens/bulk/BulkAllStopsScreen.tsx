@@ -82,7 +82,9 @@ export function BulkAllStopsScreen() {
               ? colors.danger
               : colors.fieldBg2;
           const badgeFg =
-            st.idx === b.currentIdx || st.status !== 'pending'
+            st.idx !== b.currentIdx && st.status === 'delivered'
+              ? colors.onPrimary
+              : st.idx === b.currentIdx || st.status !== 'pending'
               ? colors.white
               : colors.textFaint;
           return (
