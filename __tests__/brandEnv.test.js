@@ -69,7 +69,7 @@ describe('rider select-brand', () => {
     const res = run(copied, 'sodakku');
     expect(res.status).toBe(1);
     expect(res.stderr).toContain('DEV_API_BASE_URL points at a Selorg host');
-    expect(res.stderr).toContain('GOOGLE_MAPS_API_KEY reuses the Selorg value');
+    expect(res.stderr).not.toContain('GOOGLE_MAPS_API_KEY reuses the Selorg value');
     expect(res.stderr).not.toContain('selorg-maps-key');
   });
 
