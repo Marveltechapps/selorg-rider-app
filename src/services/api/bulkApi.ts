@@ -38,6 +38,8 @@ function mapStop(stop: BulkStopDto): BulkOrder & {id: string} {
     orderId: stop.orderId,
     latitude: stop.latitude ?? null,
     longitude: stop.longitude ?? null,
+    paymentMode: stop.paymentMode,
+    codAmount: stop.codAmount ?? null,
     // phone intentionally omitted — never stored in state
   };
 }

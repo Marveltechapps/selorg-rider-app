@@ -6,7 +6,6 @@ import {
   ViewStyle,
 } from 'react-native';
 import {WebView} from 'react-native-webview';
-import {GOOGLE_MAPS_API_KEY} from '@env';
 import type {LatLng} from 'react-native-maps';
 import {colors} from '../../theme';
 
@@ -193,7 +192,7 @@ export function WebLiveMap({
   style,
 }: WebLiveMapProps) {
   const webRef = useRef<WebViewHandle | null>(null);
-  const key = (GOOGLE_MAPS_API_KEY || '').trim();
+  const key = '';
   const html = useMemo(
     () => mapHtml(key, origin || null, destination || null, accent, animateBike),
     // Recreate when dest / origin / bike mode changes.

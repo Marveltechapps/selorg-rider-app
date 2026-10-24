@@ -1,6 +1,14 @@
 /* eslint-disable no-undef */
 require('react-native-gesture-handler/jestSetup');
 
+jest.mock('./src/services/api/client', () => {
+  const actual = jest.requireActual('./src/services/api/client');
+  return {
+    ...actual,
+    ensureReachableApiHost: jest.fn(async () => true),
+  };
+});
+
 jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default,
 );

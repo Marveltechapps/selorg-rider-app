@@ -383,6 +383,8 @@ export interface BulkStopDto {
   phase?: string;
   bagLoaded?: boolean;
   maskedPhone?: string;
+  paymentMode?: 'cod' | 'prepaid' | string;
+  codAmount?: number | null;
 }
 
 export interface BulkBatchDto {

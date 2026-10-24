@@ -377,6 +377,10 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           };
           patch.language = normalizeLanguage(prefs.data.language);
         }
+        const breakStatus = await riderApi.getBreakStatus();
+        if (!cancelled && breakStatus.ok && breakStatus.data) {
+          patch.isOnBreak = !!breakStatus.data.onBreak;
+        }
         dispatch({type: 'PATCH', patch});
       } catch {
         if (!cancelled && sessionEpochRef.current === epochAtStart) {

@@ -18,7 +18,7 @@ interface OtpInputProps {
 export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
   const refs = useRef<Array<TextInput | null>>([]);
   const scales = useRef(
-    Array.from({length: 6}, () => new Animated.Value(1)),
+    Array.from({length}, () => new Animated.Value(1)),
   ).current;
 
   const popBox = (i: number) => {

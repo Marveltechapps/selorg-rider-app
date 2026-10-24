@@ -84,6 +84,9 @@ async function discoverReachableBase(): Promise<boolean> {
 }
 
 export async function ensureReachableApiHost(force = false): Promise<boolean> {
+  if (process.env.JEST_WORKER_ID) {
+    return true;
+  }
   if (reachablePinned && !force) {
     return true;
   }

@@ -94,6 +94,17 @@ export interface BulkOrder {
   orderId?: string;
   latitude?: number | null;
   longitude?: number | null;
+  paymentMode?: 'cod' | 'prepaid' | string;
+  codAmount?: number | null;
+}
+
+/** Cash the rider must send when this stop is cash on delivery. */
+export function codCollectedForStop(
+  stop: {codAmount?: number | null} | null | undefined,
+): number | undefined {
+  const amount = Number(stop?.codAmount);
+  if (!Number.isFinite(amount) || amount <= 0) return undefined;
+  return Math.round(amount);
 }
 
 export interface BulkStop extends BulkOrder {

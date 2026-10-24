@@ -2,6 +2,7 @@ import {describe, expect, it} from '@jest/globals';
 import {reducer} from '../src/store/reducer';
 import {initialState} from '../src/store/state';
 import {mapOrder} from '../src/services/api/orderApi';
+import {codCollectedForStop} from '../src/types/domain';
 import type {OrderListItemDto} from '../src/types/api';
 
 describe('delivery flow reducer', () => {
@@ -53,6 +54,13 @@ describe('delivery flow reducer', () => {
     expect(paused.isOnBreak).toBe(true);
     const resumed = reducer(paused, {type: 'SET_BREAK', onBreak: false});
     expect(resumed.isOnBreak).toBe(false);
+  });
+
+  it('includes the cash due when a bulk stop is cash on delivery', () => {
+    expect(codCollectedForStop({codAmount: 320})).toBe(320);
+    expect(codCollectedForStop({codAmount: 320.4})).toBe(320);
+    expect(codCollectedForStop({codAmount: 0})).toBeUndefined();
+    expect(codCollectedForStop(null)).toBeUndefined();
   });
 
   it('does not start a break while the rider is offline', () => {
