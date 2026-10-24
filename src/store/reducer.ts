@@ -23,7 +23,7 @@ export type Action =
   | {type: 'ENTER_APP'}
   | {type: 'TOGGLE_ONLINE_ON'}
   | {type: 'TOGGLE_ONLINE_OFF'}
-  | {type: 'TOGGLE_BREAK'}
+  | {type: 'SET_BREAK'; onBreak: boolean}
   | {type: 'START_SHIFT'}
   | {type: 'TOGGLE_BULK_BAG'; bag: string}
   | {type: 'START_BULK_DELIVERY'}
@@ -258,9 +258,9 @@ export function reducer(state: RiderState, action: Action): RiderState {
     case 'TOGGLE_ONLINE_OFF':
       return {...state, isOnline: false, isOnBreak: false, activeShiftId: null};
 
-    case 'TOGGLE_BREAK':
+    case 'SET_BREAK':
       if (!state.isOnline) {return state;}
-      return {...state, isOnBreak: !state.isOnBreak};
+      return {...state, isOnBreak: action.onBreak};
 
     case 'START_SHIFT':
       return state.pickedShiftId

@@ -12,6 +12,7 @@ import {useRider} from '../../store/RiderContext';
 import {orderApi} from '../../services/api/orderApi';
 import {activeOrder} from '../../store/selectors';
 import {captureCameraPhoto, ensureCameraPermission} from '../../services/media/pickDocumentImage';
+import {getCurrentPosition} from '../../services/location/locationTracker';
 import {colors} from '../../theme';
 
 function savedPhotoId(value?: string | null): string | null {
@@ -128,9 +129,15 @@ export function PhotoScreen() {
         setError('Take a photo of the package before confirming.');
         return;
       }
+      const point = await getCurrentPosition().catch(() => null);
+      if (!point) {
+        setError('Turn on location to confirm this delivery.');
+        return;
+      }
       const result = await orderApi.confirmDelivery(state.activeId, '', {
         photo: true,
         photoId: id,
+        location: {latitude: point.latitude, longitude: point.longitude},
         noContactDelivery: noContactApplied || undefined,
         ...(isCod && codAmount != null ? {codCollected: codAmount} : {}),
       });

@@ -1,5 +1,5 @@
-import React, {useMemo, useRef, useState} from 'react';
-import {Image, Pressable, StyleSheet, View} from 'react-native';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Pressable, StyleSheet, View} from 'react-native';
 import {WebView, type WebViewMessageEvent} from 'react-native-webview';
 import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
@@ -14,7 +14,6 @@ import {
 import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
-import {obKitCount} from '../../store/selectors';
 import {profileApi} from '../../services/api';
 import {
   KIT_LIST,
@@ -23,7 +22,11 @@ import {
 } from '../../mock';
 import {colors} from '../../theme';
 
-const TRAINING_VIDEO = require('../../assets/videos/istockphoto-1473520848-640_adpp_is.mp4');
+const BRIEFING = [
+  'Confirm the order and the address before you leave the hub.',
+  'Ride with a helmet and keep the bag closed.',
+  'At the door, take the proof photo while you are at the drop.',
+];
 
 function buildLocalVideoHtml(videoUri: string): string {
   const safeUri = videoUri.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -87,21 +90,40 @@ function KitIcon({id, size = 20, color}: {id: string; size?: number; color: stri
 export function ObTrainingScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
-  const kit = obKitCount(state);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [videoError, setVideoError] = useState('');
   const [watchedSeconds, setWatchedSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [remoteUrl, setRemoteUrl] = useState('');
+  const [useBriefing, setUseBriefing] = useState(false);
   const completingRef = useRef(false);
+  const markTrainingCompleteRef = useRef<() => void>(() => undefined);
 
   const effectiveDone = (id: string) => !!state.obKit[id] || skipped.has(id);
   const effectiveCount = KIT_LIST.filter(k => effectiveDone(k.id)).length;
   const ready = state.obVideo && effectiveCount === KIT_LIST.length;
 
-  const videoUri = useMemo(() => {
-    const resolved = Image.resolveAssetSource(TRAINING_VIDEO);
-    return resolved?.uri ?? '';
-  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    void profileApi.listTrainingVideos(state.obHub ?? undefined).then(result => {
+      if (cancelled) return;
+      const url =
+        result.ok && Array.isArray(result.data)
+          ? result.data
+              .map(video => String(video.url || '').trim())
+              .find(value => /^https?:\/\//i.test(value))
+          : '';
+      if (url) setRemoteUrl(url);
+      else setUseBriefing(true);
+    }).catch(() => {
+      if (!cancelled) setUseBriefing(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.obHub]);
+
+  const videoUri = remoteUrl;
 
   const embedHtml = useMemo(
     () => (videoUri ? buildLocalVideoHtml(videoUri) : ''),
@@ -127,6 +149,26 @@ export function ObTrainingScreen() {
     await syncTrainingProgress(100);
     actions.playVideo();
   };
+  markTrainingCompleteRef.current = () => {
+    void markTrainingComplete();
+  };
+
+  useEffect(() => {
+    if (!useBriefing || state.obVideo) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const seconds = Math.min(
+        TRAINING_REQUIRED_SECONDS,
+        Math.floor((Date.now() - started) / 1000),
+      );
+      setWatchedSeconds(prev => Math.max(prev, seconds));
+      if (seconds >= TRAINING_REQUIRED_SECONDS) {
+        clearInterval(timer);
+        markTrainingCompleteRef.current();
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [useBriefing, state.obVideo]);
 
   const onWebMessage = (event: WebViewMessageEvent) => {
     try {
@@ -154,7 +196,9 @@ export function ObTrainingScreen() {
         return;
       }
       if (data.type === 'error') {
-        setVideoError('Could not play the training video.');
+        setRemoteUrl('');
+        setUseBriefing(true);
+        setVideoError('');
       }
     } catch {
       // ignore malformed messages
@@ -225,9 +269,17 @@ export function ObTrainingScreen() {
             onMessage={onWebMessage}
             setSupportMultipleWindows={false}
           />
+        ) : useBriefing ? (
+          <View style={styles.briefing}>
+            {BRIEFING.map(line => (
+              <AppText key={line} style={styles.briefingLine}>
+                {line}
+              </AppText>
+            ))}
+          </View>
         ) : (
           <View style={styles.webviewFallback}>
-            <AppText style={styles.error}>Training video missing.</AppText>
+            <AppText style={styles.watchBadge}>Loading training…</AppText>
           </View>
         )}
       </View>
@@ -350,6 +402,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
+  },
+  briefing: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  briefingLine: {
+    color: '#e5e7eb',
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   captionRow: {
     flexDirection: 'row',

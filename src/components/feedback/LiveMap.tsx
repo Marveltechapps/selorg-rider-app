@@ -27,7 +27,6 @@ import {
 } from '../../services/maps/directions';
 import {colors} from '../../theme';
 import {MapPlaceholder} from './MapPlaceholder';
-import {WebLiveMap} from './WebLiveMap';
 import {BikeMarkerView} from './BikeMarker';
 import {
   curvedPath,
@@ -147,6 +146,8 @@ export function LiveMap({
   const lastRouteOrigin = useRef<LatLng | null>(null);
   const fittedKey = useRef('');
   const followFrom = useRef<LatLng | null>(null);
+  const onRouteInfoRef = useRef(onRouteInfo);
+  onRouteInfoRef.current = onRouteInfo;
   const [mapReady, setMapReady] = useState(false);
   const [rider, setRider] = useState<GpsPoint | null>(
     () => getLastGpsPoint() || null,
@@ -197,11 +198,15 @@ export function LiveMap({
     };
   }, [fixedOrigin]);
 
-  const riderPoint: LatLng | null = fixedOrigin
-    ? fixedOrigin
-    : rider
-      ? {latitude: rider.latitude, longitude: rider.longitude}
-      : null;
+  const riderPoint = useMemo<LatLng | null>(() => {
+    if (fixedOrigin) {
+      return fixedOrigin;
+    }
+    if (!rider) {
+      return null;
+    }
+    return {latitude: rider.latitude, longitude: rider.longitude};
+  }, [fixedOrigin, rider]);
 
   useEffect(() => {
     fittedKey.current = '';
@@ -213,7 +218,7 @@ export function LiveMap({
   useEffect(() => {
     if (!riderPoint || !dest) {
       setRoute(null);
-      onRouteInfo?.(null);
+      onRouteInfoRef.current?.(null);
       return;
     }
     if (
@@ -230,14 +235,12 @@ export function LiveMap({
         return;
       }
       setRoute(next);
-      onRouteInfo?.(next);
+      onRouteInfoRef.current?.(next);
     })();
     return () => {
       cancelled = true;
     };
-    // onRouteInfo is optional UI glue; omit from deps to avoid refetch loops.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [riderPoint?.latitude, riderPoint?.longitude, dest?.latitude, dest?.longitude]);
+  }, [riderPoint, dest]);
 
   const routePoints = useMemo(() => {
     if (route?.points && route.points.length >= 2) {
@@ -353,12 +356,9 @@ export function LiveMap({
   }, [
     mapReady,
     animateBike,
-    riderPoint?.latitude,
-    riderPoint?.longitude,
-    rider?.heading,
-    rider?.speed,
-    dest?.latitude,
-    dest?.longitude,
+    riderPoint,
+    rider,
+    dest,
   ]);
 
   const wrapStyle: StyleProp<ViewStyle> = fill
@@ -375,18 +375,7 @@ export function LiveMap({
     </MapPlaceholder>
   );
 
-  const webFallback = (
-    <View style={wrapStyle} pointerEvents="box-none">
-      <WebLiveMap
-        origin={riderPoint}
-        destination={dest}
-        accent={accent}
-        animateBike={animateBike}
-        style={StyleSheet.absoluteFill}>
-        {children}
-      </WebLiveMap>
-    </View>
-  );
+  const webFallback = placeholder;
 
   if (!dest && !riderPoint) {
     return placeholder;

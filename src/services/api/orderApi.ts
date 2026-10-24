@@ -23,7 +23,7 @@ function mockOk<T>(data: T): ApiResult<T> {
   return {ok: true, data, status: 200};
 }
 
-function mapOrder(dto: OrderListItemDto): Order {
+export function mapOrder(dto: OrderListItemDto): Order {
   return {
     id: dto.id,
     num: dto.num?.startsWith('#') ? dto.num : `#${dto.num}`,

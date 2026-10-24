@@ -65,7 +65,7 @@
       <!-- Google Maps (Travel / Nav / Bulk live map) -->
       <meta-data
         android:name="com.google.android.geo.API_KEY"
-        android:value="AIzaSyAa8QYUOOYJ8QHNxUe3_R3PwxRBRVE51ZY" />
+        android:value="${googleMapsApiKey}" />
 
       <!-- FCM: direct all push notifications to the high-importance order-alert channel. -->
       <!-- The channel is created in MainApplication.onCreate() with sound + vibration.  -->

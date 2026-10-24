@@ -1,7 +1,11 @@
 # Rider App — Pending Fixes for Team
 
 **Date:** 2026-09-18  
-**For:** Dev team sprint starting 2026-09-19
+**Updated:** 2026-10-24
+
+## Delivery proof
+
+A completed delivery is proved by a proof photo and a GPS reading within 200 m of the drop. The 4-digit delivery code is still stored on the order. The rider app does not ask for it, and the customer app does not show it. Item 5 below is out of date.
 
 ---
 
@@ -46,14 +50,8 @@
 
 ---
 
-### 5. Delivery OTP always passes — fraud vector `BE` ⚠️ SECURITY
-**File:** `selorg-service/src/modules/picker/picker.controller.ts` → `completeSharedOrder`  
-**Problem:** Returns `{ orderId, completed: true }` for **any** input. Any OTP or no OTP succeeds.  
-**Fix:** Port the real logic from `order.controller.verifyOtp`:
-- Compare `req.body.otp` against `order.deliveryOtp`
-- Cap at 5 attempts → 429 on breach
-- On success: set `status: 'delivered'`, `deliveredAt: new Date()`, update `paymentStatus` from `cod_pending` to `paid`, append timeline entry
-- Return HTTP 400 with `{ code: 'WRONG_OTP' }` on mismatch
+### 5. Delivery OTP check `BE` — superseded
+**Decision:** Photo plus location is the proof. Do not require `deliveryOtp` on rider completion. See "Delivery proof" at the top of this file.
 
 ---
 

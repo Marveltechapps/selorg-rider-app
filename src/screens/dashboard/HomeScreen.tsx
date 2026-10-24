@@ -232,7 +232,11 @@ export function HomeScreen() {
   const toggleOnline = useCallback(async () => {
     lastToggleAtRef.current = Date.now();
     if (state.isOnline) {
-      return actions.goOffline();
+      const result = await actions.goOffline();
+      if (!result.ok) {
+        Alert.alert("Couldn't go offline", result.error || "Couldn't go offline, try again");
+      }
+      return;
     }
     if (state.accountStatus === 'pending') {
       Alert.alert(
@@ -318,7 +322,13 @@ export function HomeScreen() {
           <View style={styles.toggleRow}>
             {state.isOnline && (
               <Pressable
-                onPress={actions.toggleBreak}
+                onPress={() => {
+                  void actions.toggleBreak().then(result => {
+                    if (!result.ok) {
+                      Alert.alert('Break', result.error || "Couldn't update your break. Try again.");
+                    }
+                  });
+                }}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={

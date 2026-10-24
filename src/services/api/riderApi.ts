@@ -63,6 +63,8 @@ export interface RiderApi {
   getMyShifts(): Promise<ApiResult<unknown>>;
   goOnline(): Promise<ApiResult<{isOnline: boolean; mode: string}>>;
   goOffline(): Promise<ApiResult<{isOnline: boolean}>>;
+  startBreak(): Promise<ApiResult<{onBreak: boolean}>>;
+  endBreak(): Promise<ApiResult<{onBreak: boolean}>>;
   getDashboardToday(): Promise<ApiResult<DashboardTodayDto>>;
   getIncentiveToday(): Promise<ApiResult<IncentiveTodayDto>>;
   getEarningsSummary(period?: 'today' | 'week' | 'month'): Promise<EarningsSummary>;
@@ -152,6 +154,14 @@ export const riderApi: RiderApi = {
 
   async goOffline() {
     return request<{isOnline: boolean}>('/picker/shifts/go-offline', {method: 'POST', body: JSON.stringify({})});
+  },
+
+  async startBreak() {
+    return request<{onBreak: boolean}>('/picker/shifts/break/start', {method: 'POST', body: JSON.stringify({})});
+  },
+
+  async endBreak() {
+    return request<{onBreak: boolean}>('/picker/shifts/break/end', {method: 'POST', body: JSON.stringify({})});
   },
 
   async getDashboardToday() {

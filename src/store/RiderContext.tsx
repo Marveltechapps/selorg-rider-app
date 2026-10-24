@@ -122,8 +122,8 @@ interface RiderActions {
   verifyOtp(intentOverride?: 'login' | 'signup' | null): Promise<{ok: boolean; error?: string; route?: string}>;
 
   goOnline(): Promise<void>;
-  goOffline(): Promise<void>;
-  toggleBreak(): void;
+  goOffline(): Promise<{ok: boolean; error?: string}>;
+  toggleBreak(): Promise<{ok: boolean; error?: string}>;
   openShiftSheet(): void;
   closeShiftSheet(): void;
   pickShift(id: string): void;
@@ -673,13 +673,31 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
       },
       goOffline: async () => {
-        await riderApi.goOffline().catch(() => {});
+        const result = await riderApi.goOffline();
+        if (!result.ok) {
+          return {
+            ok: false,
+            error: result.error || "Couldn't go offline, try again",
+          };
+        }
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
         stopLocationTracking();
         setBackgroundLocationEnabled(false);
         void stopDutyService();
+        return {ok: true};
       },
-      toggleBreak: () => dispatch({type: 'TOGGLE_BREAK'}),
+      toggleBreak: async () => {
+        const onBreak = stateRef.current.isOnBreak;
+        const result = onBreak ? await riderApi.endBreak() : await riderApi.startBreak();
+        if (!result.ok) {
+          return {
+            ok: false,
+            error: result.error || (onBreak ? "Couldn't end the break. Try again." : "Couldn't start a break. Try again."),
+          };
+        }
+        dispatch({type: 'SET_BREAK', onBreak: result.data?.onBreak ?? !onBreak});
+        return {ok: true};
+      },
       openShiftSheet: () =>
         p({
           shiftSheetOpen: true,

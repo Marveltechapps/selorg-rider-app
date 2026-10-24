@@ -10,6 +10,7 @@ import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
 import {bulkApi, completedSummaryFrom} from '../../services/api/bulkApi';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
+import {getCurrentPosition} from '../../services/location/locationTracker';
 import {colors} from '../../theme';
 
 export function BulkVerifyScreen() {
@@ -60,9 +61,15 @@ export function BulkVerifyScreen() {
     if (!taken || !b.current?.id || !photoId) {
       return;
     }
+    const point = await getCurrentPosition().catch(() => null);
+    if (!point) {
+      setError('Turn on location to confirm this delivery.');
+      return;
+    }
     const result = await bulkApi.markDelivered(b.current.id, {
       photo: true,
       photoId,
+      location: {latitude: point.latitude, longitude: point.longitude},
     });
     if (!result.ok) {
       setError(result.error || 'Could not confirm delivery.');

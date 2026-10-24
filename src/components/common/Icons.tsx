@@ -1,5 +1,5 @@
 import React from 'react';
-import Svg, {Circle, Path, Rect, G, Polyline, Line} from 'react-native-svg';
+import Svg, {Circle, Path, Rect, Polyline, Line} from 'react-native-svg';
 import {colors} from '../../theme';
 
 interface IconProps {
