@@ -324,6 +324,16 @@ export function RiderRealtimeServices() {
         handleApproved();
       } else if (status === 'rejected' || status === 'application_rejected') {
         handleRejected();
+      } else if (
+        status === 'suspended' ||
+        status === 'inactive' ||
+        status === 'blocked' ||
+        status === 'deactivated'
+      ) {
+        // Stop duty locally; next API call returns ACCOUNT_SUSPENDED.
+        actions.patch({isOnline: false, isOnBreak: false});
+        void stopDutyService().catch(() => undefined);
+        setLocationSharingEnabled(false);
       }
     };
     const unsubs = [
