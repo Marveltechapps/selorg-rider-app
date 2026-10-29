@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef} from 'react';
-import {AppState, DeviceEventEmitter, type AppStateStatus} from 'react-native';
+import {Alert, AppState, DeviceEventEmitter, type AppStateStatus} from 'react-native';
 import {useRider} from '../../store/RiderContext';
 import {
   setLocationContext,
@@ -288,9 +288,49 @@ export function RiderRealtimeServices() {
       void dismissIncomingOrderAlert();
     };
 
+    /** XAPP-01: customer cancelled while this rider still held the order. */
+    const handleOrderStatus = (raw: unknown) => {
+      const p = (raw ?? {}) as {
+        orderId?: unknown;
+        riderStage?: unknown;
+        status?: unknown;
+        orderNum?: unknown;
+      };
+      const riderStage = String(p.riderStage ?? '').toLowerCase();
+      const status = String(p.status ?? '').toLowerCase();
+      if (riderStage !== 'cancelled' && status !== 'cancelled') {
+        return;
+      }
+      const orderId = String(p.orderId ?? '').trim();
+      if (!orderId) {
+        return;
+      }
+      const wasActive = stateRef.current.activeId === orderId;
+      const wasIncoming =
+        stateRef.current.incomingOrder?.orderId === orderId ||
+        stateRef.current.incomingOrderQueue.some(o => o.orderId === orderId) ||
+        Boolean(stateRef.current.flowByOrder[orderId]);
+      if (!wasActive && !wasIncoming && stateRef.current.activeId !== orderId) {
+        // Still clear if listed in open orders.
+        if (!stateRef.current.orders.some(o => o.id === orderId)) {
+          return;
+        }
+      }
+      actions.clearCancelledOrder(orderId);
+      void dismissIncomingOrderAlert();
+      if (wasActive || wasIncoming) {
+        const label = p.orderNum ? `Order ${String(p.orderNum)}` : 'This order';
+        Alert.alert('Order cancelled', `${label} was cancelled by the customer.`);
+        if (wasActive) {
+          resetTo('Main');
+        }
+      }
+    };
+
     const unsubs = [
       riderSocketService.on('order:assigned', handleAssigned),
       riderSocketService.on('order:taken', handleTaken),
+      riderSocketService.on('order:status', handleOrderStatus),
       riderSocketService.on('reconnect', handleReconnect),
       riderSocketService.on('chat:message', handleChatMessage),
       riderSocketService.on('support:chat', handleSupportChat),
@@ -415,6 +455,27 @@ export function RiderRealtimeServices() {
       if (data.type === 'order:taken' && data.orderId) {
         actions.dismissIncomingOrderById(String(data.orderId));
         void dismissIncomingOrderAlert();
+        return;
+      }
+      if (
+        (data.type === 'order:cancelled' ||
+          data.riderStage === 'cancelled' ||
+          data.status === 'cancelled') &&
+        data.orderId
+      ) {
+        const orderId = String(data.orderId);
+        const wasActive = stateRef.current.activeId === orderId;
+        actions.clearCancelledOrder(orderId);
+        void dismissIncomingOrderAlert();
+        if (wasActive) {
+          Alert.alert(
+            'Order cancelled',
+            data.orderNum
+              ? `Order ${String(data.orderNum)} was cancelled by the customer.`
+              : 'This order was cancelled by the customer.',
+          );
+          resetTo('Main');
+        }
         return;
       }
       if (data.type !== 'order:assigned') {

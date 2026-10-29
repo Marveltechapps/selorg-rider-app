@@ -36,6 +36,7 @@ export type Action =
   | {type: 'SHOW_INCOMING_ORDER'; payload: IncomingOrderPayload}
   | {type: 'DISMISS_INCOMING_ORDER'}
   | {type: 'DISMISS_INCOMING_ORDER_BY_ID'; orderId: string}
+  | {type: 'ORDER_REMOTE_CANCELLED'; orderId: string}
   | {type: 'SWITCH_ACTIVE_ORDER'; orderId: string};
 
 const clearedFlow = {
@@ -433,6 +434,40 @@ export function reducer(state: RiderState, action: Action): RiderState {
         return state;
       }
       return {...state, incomingOrderQueue: queue};
+    }
+
+    /**
+     * XAPP-01: customer (or ops) cancelled an order assigned to this rider.
+     * Drop the offer card, clear active/parked flow for that id, and prune lists.
+     */
+    case 'ORDER_REMOTE_CANCELLED': {
+      const {orderId} = action;
+      if (!orderId) {
+        return state;
+      }
+      let next = reducer(state, {type: 'DISMISS_INCOMING_ORDER_BY_ID', orderId});
+      const rest = {...next.flowByOrder};
+      delete rest[orderId];
+      const orders = next.orders.filter(o => o.id !== orderId);
+      if (next.activeId === orderId) {
+        next = {
+          ...next,
+          flowByOrder: rest,
+          orders,
+          ...clearedFlow,
+        };
+        const nextId = Object.keys(rest)[0];
+        if (nextId) {
+          return {
+            ...next,
+            flowByOrder: rest,
+            activeId: nextId,
+            ...rest[nextId],
+          };
+        }
+        return next;
+      }
+      return {...next, flowByOrder: rest, orders};
     }
 
     default:

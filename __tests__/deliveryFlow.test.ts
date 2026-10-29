@@ -48,6 +48,53 @@ describe('delivery flow reducer', () => {
     expect(next.flowScreen).toBeNull();
   });
 
+  it('XAPP-01: remote cancel clears active order and dismisses matching offer', () => {
+    const start = {
+      ...initialState,
+      activeId: 'order-1',
+      flowScreen: 'travel' as const,
+      flowByOrder: {
+        'order-1': {
+          flowScreen: 'travel' as const,
+          checked: {},
+          photoTaken: false,
+          bagItems: [],
+          cancelStage: null,
+          cancelReason: null,
+          cancelNote: '',
+        },
+      },
+      orders: [{id: 'order-1'}] as typeof initialState.orders,
+      incomingOrder: {
+        orderId: 'order-2',
+        orderNum: '2',
+        pickup: '',
+        deliver: '',
+        payout: 0,
+        distance: '',
+        pickupDistance: '',
+        time: '',
+        items: 0,
+        expiresAt: Date.now() + 30_000,
+      },
+      incomingOrderQueue: [],
+    };
+    const clearedActive = reducer(start, {
+      type: 'ORDER_REMOTE_CANCELLED',
+      orderId: 'order-1',
+    });
+    expect(clearedActive.activeId).toBeNull();
+    expect(clearedActive.flowByOrder['order-1']).toBeUndefined();
+    expect(clearedActive.orders).toEqual([]);
+    expect(clearedActive.incomingOrder?.orderId).toBe('order-2');
+
+    const clearedOffer = reducer(clearedActive, {
+      type: 'ORDER_REMOTE_CANCELLED',
+      orderId: 'order-2',
+    });
+    expect(clearedOffer.incomingOrder).toBeNull();
+  });
+
   it('sets break from the server instead of flipping it locally', () => {
     const online = {...initialState, isOnline: true, isOnBreak: false};
     const paused = reducer(online, {type: 'SET_BREAK', onBreak: true});

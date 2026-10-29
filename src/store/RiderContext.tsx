@@ -185,6 +185,7 @@ interface RiderActions {
   showIncomingOrder(payload: IncomingOrderPayload): void;
   dismissIncomingOrder(): void;
   dismissIncomingOrderById(orderId: string): void;
+  clearCancelledOrder(orderId: string): void;
   setPendingNotificationOrderId(id: string | null): void;
 
   toggleVehicleMode(): Promise<void>;
@@ -867,6 +868,8 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       dismissIncomingOrder: () => dispatch({type: 'DISMISS_INCOMING_ORDER'}),
       dismissIncomingOrderById: orderId =>
         dispatch({type: 'DISMISS_INCOMING_ORDER_BY_ID', orderId}),
+      clearCancelledOrder: orderId =>
+        dispatch({type: 'ORDER_REMOTE_CANCELLED', orderId}),
       setPendingNotificationOrderId: id =>
         p({pendingNotificationOrderId: id}),
 
