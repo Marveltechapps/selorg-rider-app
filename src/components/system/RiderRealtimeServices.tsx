@@ -288,13 +288,14 @@ export function RiderRealtimeServices() {
       void dismissIncomingOrderAlert();
     };
 
-    /** XAPP-01: customer cancelled while this rider still held the order. */
+    /** Customer, rider, or 2-hour expiry cancelled a held order. */
     const handleOrderStatus = (raw: unknown) => {
       const p = (raw ?? {}) as {
         orderId?: unknown;
         riderStage?: unknown;
         status?: unknown;
         orderNum?: unknown;
+        cause?: unknown;
       };
       const riderStage = String(p.riderStage ?? '').toLowerCase();
       const status = String(p.status ?? '').toLowerCase();
@@ -303,6 +304,14 @@ export function RiderRealtimeServices() {
       }
       const orderId = String(p.orderId ?? '').trim();
       if (!orderId) {
+        return;
+      }
+      const cause = String(p.cause || 'customer');
+      if (
+        cause === 'rider' &&
+        (stateRef.current.cancelStage === 'form' ||
+          stateRef.current.cancelStage === 'done')
+      ) {
         return;
       }
       const wasActive = stateRef.current.activeId === orderId;
@@ -320,7 +329,13 @@ export function RiderRealtimeServices() {
       void dismissIncomingOrderAlert();
       if (wasActive || wasIncoming) {
         const label = p.orderNum ? `Order ${String(p.orderNum)}` : 'This order';
-        Alert.alert('Order cancelled', `${label} was cancelled by the customer.`);
+        const message =
+          cause === 'expiry'
+            ? `${label} was cancelled because it was not delivered within 2 hours.`
+            : cause === 'rider'
+              ? `${label} was cancelled.`
+              : `${label} was cancelled by the customer.`;
+        Alert.alert('Order cancelled', message);
         if (wasActive) {
           resetTo('Main');
         }
@@ -464,16 +479,26 @@ export function RiderRealtimeServices() {
         data.orderId
       ) {
         const orderId = String(data.orderId);
+        const cause = String(data.cause || 'customer');
+        if (
+          cause === 'rider' &&
+          (stateRef.current.cancelStage === 'form' ||
+            stateRef.current.cancelStage === 'done')
+        ) {
+          return;
+        }
         const wasActive = stateRef.current.activeId === orderId;
         actions.clearCancelledOrder(orderId);
         void dismissIncomingOrderAlert();
         if (wasActive) {
-          Alert.alert(
-            'Order cancelled',
-            data.orderNum
-              ? `Order ${String(data.orderNum)} was cancelled by the customer.`
-              : 'This order was cancelled by the customer.',
-          );
+          const label = data.orderNum ? `Order ${String(data.orderNum)}` : 'This order';
+          const message =
+            cause === 'expiry'
+              ? `${label} was cancelled because it was not delivered within 2 hours.`
+              : cause === 'rider'
+                ? `${label} was cancelled.`
+                : `${label} was cancelled by the customer.`;
+          Alert.alert('Order cancelled', message);
           resetTo('Main');
         }
         return;

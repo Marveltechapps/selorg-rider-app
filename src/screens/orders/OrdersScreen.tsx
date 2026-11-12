@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Pressable, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Alert, AppState, DeviceEventEmitter, Pressable, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
@@ -64,6 +64,7 @@ export function OrdersScreen() {
   const stateRef = useRef(state);
   stateRef.current = state;
   const prevVehicleRef = useRef(state.vehicleType);
+  const expiryRefresh = useRef(false);
 
   const fetchOrders = useCallback(async () => {
     const mode = deliveryMode(stateRef.current);
@@ -159,6 +160,57 @@ export function OrdersScreen() {
       });
     }
   }, [actions]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'active') {
+        void fetchOrders();
+      }
+    });
+    const refreshSub = DeviceEventEmitter.addListener('rider:orders_refresh', () => {
+      void fetchOrders();
+    });
+    return () => {
+      sub.remove();
+      refreshSub.remove();
+    };
+  }, [fetchOrders]);
+
+  const handleExpired = useCallback(() => {
+    if (expiryRefresh.current) {
+      return;
+    }
+    expiryRefresh.current = true;
+    void fetchOrders().finally(() => {
+      expiryRefresh.current = false;
+    });
+  }, [fetchOrders]);
+
+  const requestCancel = (id: string, num: string) => {
+    if (acceptingId) {
+      return;
+    }
+    Alert.alert(
+      'Cancel this order?',
+      `${num} will be cancelled. The customer is notified, you are not paid for this delivery, and it will not be offered to another rider.`,
+      [
+        {text: 'Keep order', style: 'cancel'},
+        {
+          text: 'Cancel order',
+          style: 'destructive',
+          onPress: () => {
+            if (stateRef.current.cancelStage === 'form') {
+              return;
+            }
+            if (stateRef.current.activeId !== id) {
+              actions.switchActiveOrder(id);
+            }
+            actions.openCancel();
+          },
+        },
+      ],
+    );
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -330,6 +382,11 @@ export function OrdersScreen() {
                       num={o.num}
                       deliver={o.deliver}
                       meta={`${o.distance} · ${o.items} items · ₹${o.payout}`}
+                      acceptedAt={o.acceptedAt}
+                      deliveryDeadlineAt={o.deliveryDeadlineAt}
+                      riderStage={o.riderStage}
+                      onExpired={handleExpired}
+                      onCancel={() => requestCancel(o.id, o.num)}
                       onPress={() => {
                         if (isActive) {
                           resume();

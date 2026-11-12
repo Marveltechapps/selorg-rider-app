@@ -72,6 +72,10 @@ export interface Order {
   tip?: number | null;
   /** ISO timestamp of when the customer placed the order. */
   placedAt?: string | null;
+  /** ISO timestamp of when this rider accepted the order. */
+  acceptedAt?: string | null;
+  /** ISO timestamp when the 2-hour delivery window ends. */
+  deliveryDeadlineAt?: string | null;
 }
 
 export interface OrderItem {

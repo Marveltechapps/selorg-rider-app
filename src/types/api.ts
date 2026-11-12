@@ -157,6 +157,8 @@ export interface OrderListItemDto {
   expiresAt?: string | null;
   /** ISO timestamp of when the customer placed the order. */
   placedAt?: string | null;
+  acceptedAt?: string | null;
+  deliveryDeadlineAt?: string | null;
   deliveryNote?: string | null;
   tip?: number | null;
 }
@@ -191,6 +193,8 @@ export interface OrderDetailDto {
   expiresAt?: string | null;
   /** ISO timestamp of when the customer placed the order. */
   placedAt?: string | null;
+  acceptedAt?: string | null;
+  deliveryDeadlineAt?: string | null;
   status?: string;
   bagCode?: string;
   itemsList?: Array<{name: string; qty: string; image?: string | null}>;

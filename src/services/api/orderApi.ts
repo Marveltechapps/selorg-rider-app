@@ -71,6 +71,8 @@ export function mapOrder(dto: OrderListItemDto): Order {
     deliveryNote: dto.deliveryNote ?? undefined,
     tip: dto.tip ?? null,
     placedAt: dto.placedAt ?? null,
+    acceptedAt: dto.acceptedAt ?? null,
+    deliveryDeadlineAt: dto.deliveryDeadlineAt ?? null,
   };
 }
 
