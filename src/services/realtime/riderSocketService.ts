@@ -150,6 +150,7 @@ class RiderSocketService {
       'rider:application_rejected',
       'chat:message',
       'support:chat',
+      'earnings:updated',
     ].forEach(event => this.socket?.on(event, fan(event)));
   }
 

@@ -16,6 +16,46 @@ import type {
 } from '../../types/api';
 import {request, type ApiResult} from './client';
 
+export interface EarningsDashboard {
+  todayEarnings: number;
+  weeklyEarnings: number;
+  totalDeliveryEarnings: number;
+  totalTips: number;
+  totalEarnings: number;
+  availableBalance: number;
+  pendingEarnings: number;
+  reservedBalance: number;
+  withdrawals: Array<{
+    id: string;
+    amount: number;
+    status: string;
+    createdAt: string;
+    paidAt?: string | null;
+    rejectionReason?: string | null;
+    notes?: string | null;
+  }>;
+  payouts: Array<{
+    id: string;
+    weekKey: string;
+    cycle?: string;
+    payableAmount: number;
+    status: string;
+    weekTips: number;
+    weekDelivery: number;
+    paymentReference?: string | null;
+    failureReason?: string | null;
+  }>;
+  transactions: Array<{
+    id: string;
+    type: string;
+    category: string;
+    amount: number;
+    status: string;
+    description: string;
+    createdAt: string;
+  }>;
+}
+
 const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
 
 function isObjectId(id: string): boolean {
@@ -90,6 +130,8 @@ export interface RiderApi {
     page?: number,
     limit?: number,
   ): Promise<ApiResult<WalletTransactionDto[]>>;
+  getEarningsDashboard(): Promise<EarningsDashboard>;
+  withdraw(amount: number, idempotencyKey: string): Promise<ApiResult<{id: string; status: string; amount: number; availableBalance: number}>>;
 }
 
 export const riderApi: RiderApi = {
@@ -308,6 +350,21 @@ export const riderApi: RiderApi = {
   async getWalletTransactions(page = 1, limit = 20) {
     return request<WalletTransactionDto[]>(
       `/picker/wallet/transactions?page=${page}&limit=${limit}`,
+    );
+  },
+
+  async getEarningsDashboard() {
+    const result = await request<EarningsDashboard>('/picker/wallet/earnings-dashboard');
+    if (!result.ok || !result.data) {
+      throw new Error(result.error || 'Could not load earnings');
+    }
+    return result.data;
+  },
+
+  withdraw(amount: number, idempotencyKey: string) {
+    return request<{id: string; status: string; amount: number; availableBalance: number}>(
+      '/picker/wallet/withdraw',
+      {method: 'POST', body: JSON.stringify({amount, idempotencyKey})},
     );
   },
 };
