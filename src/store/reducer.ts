@@ -113,6 +113,13 @@ function activateOrder(state: RiderState, orderId: string, flow?: OrderFlowState
   const next = flow ?? parked[orderId] ?? freshFlow;
   return {
     ...state,
+    // Mark the claimed row so Available → My Orders flips immediately without
+    // waiting for the next assignorders poll (first-accept-wins UX).
+    orders: state.orders.map(o =>
+      o.id === orderId
+        ? {...o, assignedToMe: true, riderStage: o.riderStage === 'picked_up' || o.riderStage === 'at_store' ? o.riderStage : 'accepted'}
+        : o,
+    ),
     flowByOrder: {...parked, [orderId]: next},
     activeId: orderId,
     ...next,

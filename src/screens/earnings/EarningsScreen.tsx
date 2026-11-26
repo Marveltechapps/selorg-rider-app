@@ -1,11 +1,11 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Pressable, StyleSheet, TextInput, View} from 'react-native';
+import React, {useCallback, useEffect, useState} from 'react';
+import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
 import {GradientHeroCard} from '../../components/cards/GradientHeroCard';
 import {Card} from '../../components/cards/Card';
-import {riderApi, newIdempotencyKey, type EarningsSummary} from '../../services/api';
+import {riderApi, type EarningsSummary} from '../../services/api';
 import type {EarningsDashboard} from '../../services/api/riderApi';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import type {EarningsDay} from '../../types';
@@ -25,10 +25,6 @@ export function EarningsScreen() {
   const [daily, setDaily] = useState<EarningsDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [withdrawNote, setWithdrawNote] = useState('');
-  const [withdrawing, setWithdrawing] = useState(false);
-  const withdrawKey = useRef(newIdempotencyKey());
 
   const load = useCallback(async (p: Period = 'week') => {
     setLoading(true);
@@ -77,25 +73,6 @@ export function EarningsScreen() {
     });
   }, [load, period]);
 
-  const submitWithdrawal = async () => {
-    const amount = Number(withdrawAmount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setWithdrawNote('Enter the amount you want to withdraw.');
-      return;
-    }
-    setWithdrawing(true);
-    setWithdrawNote('');
-    const result = await riderApi.withdraw(amount, withdrawKey.current);
-    setWithdrawing(false);
-    if (!result.ok) {
-      setWithdrawNote(result.error || 'Withdrawal could not be requested.');
-      return;
-    }
-    withdrawKey.current = newIdempotencyKey();
-    setWithdrawAmount('');
-    setWithdrawNote(`Request ${result.data?.status || 'PENDING'} for ₹${result.data?.amount ?? amount}. It stays pending until finance records the bank transfer.`);
-    void load(period);
-  };
 
   if (loading && !summary && !error) {
     return (
@@ -138,30 +115,14 @@ export function EarningsScreen() {
           </View>
           {dashboard.reservedBalance > 0 ? (
             <AppText style={styles.note}>
-              {inr(dashboard.reservedBalance)} is reserved for a withdrawal or weekly payout and is not available to withdraw again.
+              {inr(dashboard.reservedBalance)} is reserved for a weekly payout and is not available in your spendable balance.
             </AppText>
           ) : null}
-
-          <AppText style={styles.section}>Withdraw</AppText>
-          <Card>
-            <TextInput
-              value={withdrawAmount}
-              onChangeText={setWithdrawAmount}
-              keyboardType="number-pad"
-              placeholder="Amount"
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
-            <Pressable onPress={() => { void submitWithdrawal(); }} style={styles.withdrawBtn} disabled={withdrawing}>
-              <AppText style={styles.retryLabel}>{withdrawing ? 'Requesting…' : 'Request withdrawal'}</AppText>
-            </Pressable>
-            {!!withdrawNote && <AppText style={styles.note}>{withdrawNote}</AppText>}
-          </Card>
 
           <AppText style={styles.section}>Weekly payouts</AppText>
           {dashboard.payouts.length === 0 ? (
             <Card style={styles.emptyCard}>
-              <AppText style={styles.emptyText}>No weekly payout yet. Available earnings stay in your balance until the weekly run or a withdrawal.</AppText>
+              <AppText style={styles.emptyText}>No weekly payout yet. Available earnings stay in your balance until the weekly run.</AppText>
             </Card>
           ) : (
             <Card padded={false}>
@@ -459,21 +420,5 @@ const styles = StyleSheet.create({
   statLabel: {fontSize: 11, fontWeight: '600', color: colors.textMuted},
   statValue: {marginTop: 4, fontSize: 16, fontWeight: '800', color: colors.ink},
   note: {marginTop: 8, fontSize: 12, color: colors.textMuted},
-  input: {
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  withdrawBtn: {
-    marginTop: 10,
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
   txnCopy: {flex: 1, paddingRight: 12},
 });

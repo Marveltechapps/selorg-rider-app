@@ -131,7 +131,6 @@ export interface RiderApi {
     limit?: number,
   ): Promise<ApiResult<WalletTransactionDto[]>>;
   getEarningsDashboard(): Promise<EarningsDashboard>;
-  withdraw(amount: number, idempotencyKey: string): Promise<ApiResult<{id: string; status: string; amount: number; availableBalance: number}>>;
 }
 
 export const riderApi: RiderApi = {
@@ -359,12 +358,5 @@ export const riderApi: RiderApi = {
       throw new Error(result.error || 'Could not load earnings');
     }
     return result.data;
-  },
-
-  withdraw(amount: number, idempotencyKey: string) {
-    return request<{id: string; status: string; amount: number; availableBalance: number}>(
-      '/picker/wallet/withdraw',
-      {method: 'POST', body: JSON.stringify({amount, idempotencyKey})},
-    );
   },
 };

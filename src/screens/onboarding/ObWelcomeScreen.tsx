@@ -18,6 +18,7 @@ import {
   DocumentIcon,
   GraduationIcon,
   BarChartIcon,
+  BankIcon,
   HeadphonesIcon,
   ClockMiniIcon,
 } from '../../components/common/Icons';
@@ -25,13 +26,14 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
 import {colors, radius, shadow} from '../../theme';
 
-/** The five onboarding stops, in the order `ObPersonal` walks the rider through. */
+/** Onboarding stops, in the order `ObPersonal` walks the rider through. */
 const OB_STEPS = [
   {Icon: UserIcon, label: 'Personal details', hint: 'Name, photo and contact'},
   {Icon: ScooterIcon, label: 'Vehicle information', hint: 'Type and registration'},
   {Icon: BuildingIcon, label: 'Choose your hub', hint: 'Where you pick up orders'},
-  {Icon: DocumentIcon, label: 'Upload documents', hint: 'Licence, ID and bank'},
+  {Icon: DocumentIcon, label: 'Upload documents', hint: 'Licence, ID and vehicle papers'},
   {Icon: GraduationIcon, label: 'Training & kit', hint: 'Short video, then your kit'},
+  {Icon: BankIcon, label: 'Bank details', hint: 'Account for weekly payouts'},
 ];
 
 /**

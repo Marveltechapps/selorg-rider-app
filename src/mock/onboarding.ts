@@ -81,4 +81,5 @@ export const OB_STEPS = [
   {icon: 'building', label: 'Choose your hub', n: '3'},
   {icon: 'doc', label: 'Upload documents', n: '4'},
   {icon: 'grad', label: 'Training & kit', n: '5'},
+  {icon: 'bank', label: 'Bank details', n: '6'},
 ];

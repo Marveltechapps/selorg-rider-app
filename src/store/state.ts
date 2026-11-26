@@ -84,6 +84,13 @@ export interface RiderState {
   obDocs: Record<string, boolean>;
   obKit: Record<string, boolean>;
   obVideo: boolean;
+  /** Bank onboarding — never store full account numbers here. */
+  obBankHolder: string;
+  obBankIfsc: string;
+  obBankName: string;
+  obBankBranch: string;
+  obBankAccountMasked: string;
+  obBankSaved: boolean;
   onboarded: boolean;
   locStage: 'idle' | 'locating' | 'ready';
 
@@ -200,6 +207,12 @@ export const initialState: RiderState = {
   obDocs: {},
   obKit: {},
   obVideo: false,
+  obBankHolder: '',
+  obBankIfsc: '',
+  obBankName: '',
+  obBankBranch: '',
+  obBankAccountMasked: '',
+  obBankSaved: false,
   onboarded: false,
   locStage: 'idle',
 

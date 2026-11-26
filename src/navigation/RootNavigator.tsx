@@ -47,6 +47,7 @@ import {ObVehicleScreen} from '../screens/onboarding/ObVehicleScreen';
 import {ObHubScreen} from '../screens/onboarding/ObHubScreen';
 import {ObKycScreen} from '../screens/onboarding/ObKycScreen';
 import {ObTrainingScreen} from '../screens/onboarding/ObTrainingScreen';
+import {ObBankScreen} from '../screens/onboarding/ObBankScreen';
 import {ObReviewScreen} from '../screens/onboarding/ObReviewScreen';
 import {ObDoneScreen} from '../screens/onboarding/ObDoneScreen';
 import {PendingScreen} from '../screens/onboarding/PendingScreen';
@@ -302,6 +303,7 @@ export function RootNavigator() {
           <Stack.Screen name="ObHub" component={ObHubScreen} />
           <Stack.Screen name="ObKyc" component={ObKycScreen} />
           <Stack.Screen name="ObTraining" component={ObTrainingScreen} />
+          <Stack.Screen name="ObBank" component={ObBankScreen} />
           <Stack.Screen name="ObReview" component={ObReviewScreen} />
           <Stack.Screen name="ObDone" component={ObDoneScreen} />
           <Stack.Screen name="Pending" component={PendingScreen} />

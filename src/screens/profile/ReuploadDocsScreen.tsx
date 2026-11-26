@@ -29,6 +29,11 @@ import {
   pickDocumentImage,
   type PickedDocumentImage,
 } from '../../services/media/pickDocumentImage';
+import {
+  bankDetailsError,
+  normalizeIfsc,
+  sanitizeBankAccount,
+} from '../../utils/validation';
 import {colors, radius} from '../../theme';
 
 type UploadState = 'idle' | 'uploading' | 'done' | 'error';
@@ -102,19 +107,17 @@ export function ReuploadDocsScreen() {
   const [bankIfsc, setBankIfsc] = useState('');
   const [bankError, setBankError] = useState('');
 
-  const bankValid =
-    bankHolder.trim().length > 1 &&
-    /^\d{9,18}$/.test(bankAcc) &&
-    bankAcc === bankAccConfirm &&
-    /^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc);
+  const bankErrorMessage = bankDetailsError({
+    accountHolderName: bankHolder,
+    accountNumber: bankAcc,
+    confirmAccountNumber: bankAccConfirm,
+    ifscCode: bankIfsc,
+  });
+  const bankValid = !bankErrorMessage;
 
   async function submitBank() {
     if (!bankValid) {
-      setBankError(
-        bankAcc !== bankAccConfirm
-          ? 'Account numbers do not match'
-          : 'Enter holder name, a 9–18 digit account number and a valid IFSC',
-      );
+      setBankError(bankErrorMessage || 'Enter valid bank details');
       return;
     }
     setBankError('');
@@ -122,14 +125,16 @@ export function ReuploadDocsScreen() {
     const result = await profileApi.addBankAccount({
       accountHolderName: bankHolder.trim(),
       accountNumber: bankAcc,
-      ifscCode: bankIfsc,
+      ifscCode: normalizeIfsc(bankIfsc),
     });
     if (result.ok) {
       setItemState('bank_details', 'done');
       setBankOpen(false);
     } else {
       setItemState('bank_details', 'error');
-      setBankError(result.error || 'Could not save bank details');
+      setBankError(
+        (result.error || 'Could not save bank details').replace(/\d{6,}/g, '****'),
+      );
     }
   }
 
@@ -274,7 +279,7 @@ export function ReuploadDocsScreen() {
                   placeholder="Account number"
                   placeholderTextColor={colors.textMuted}
                   value={bankAcc}
-                  onChangeText={t => setBankAcc(t.replace(/\D/g, ''))}
+                  onChangeText={t => setBankAcc(sanitizeBankAccount(t))}
                   keyboardType="number-pad"
                   maxLength={18}
                   secureTextEntry
@@ -284,7 +289,7 @@ export function ReuploadDocsScreen() {
                   placeholder="Confirm account number"
                   placeholderTextColor={colors.textMuted}
                   value={bankAccConfirm}
-                  onChangeText={t => setBankAccConfirm(t.replace(/\D/g, ''))}
+                  onChangeText={t => setBankAccConfirm(sanitizeBankAccount(t))}
                   keyboardType="number-pad"
                   maxLength={18}
                 />
@@ -293,7 +298,7 @@ export function ReuploadDocsScreen() {
                   placeholder="IFSC code (e.g. HDFC0001234)"
                   placeholderTextColor={colors.textMuted}
                   value={bankIfsc}
-                  onChangeText={t => setBankIfsc(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  onChangeText={t => setBankIfsc(normalizeIfsc(t))}
                   autoCapitalize="characters"
                   maxLength={11}
                 />

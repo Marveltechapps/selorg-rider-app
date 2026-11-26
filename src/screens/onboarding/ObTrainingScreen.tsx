@@ -213,7 +213,7 @@ export function ObTrainingScreen() {
     const items = Object.keys(state.obKit).filter(k => state.obKit[k]);
     await profileApi.acknowledgeKit(items, state.obHub ?? undefined);
     setSubmitting(false);
-    nav.navigate('ObReview');
+    nav.navigate('ObBank');
   };
 
   const handleSkip = (id: string) => {
@@ -246,7 +246,7 @@ export function ObTrainingScreen() {
       onBack={() => nav.goBack()}
       footer={
         <PrimaryButton
-          label={submitting ? 'Saving…' : 'Review & Submit'}
+          label={submitting ? 'Saving…' : 'Continue'}
           onPress={() => void onContinue()}
           disabled={!ready || submitting}
         />
@@ -304,7 +304,7 @@ export function ObTrainingScreen() {
       {!state.obVideo && (
         <AppText style={styles.hint}>
           {remaining > 0
-            ? `Keep watching — ${remaining}s left to unlock Review & Submit.`
+            ? `Keep watching — ${remaining}s left to continue.`
             : 'Video complete. Confirm all kit items to continue.'}
         </AppText>
       )}

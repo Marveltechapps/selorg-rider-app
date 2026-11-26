@@ -17,6 +17,7 @@ import {
 } from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
 import {profileApi} from '../../services/api/profileApi';
+import {riderApi} from '../../services/api/riderApi';
 import {bulkApi} from '../../services/api/bulkApi';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {clearedOrderPatch} from '../../constants/vehicles';
@@ -214,9 +215,25 @@ export function OrdersScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchOrders();
-      // Fallback only — primary refresh is socket-driven (handover events).
-      const iv = setInterval(fetchOrders, 30000);
+      // Re-sync online flag before listing — backend demotes scope=all → mine
+      // when PickerUser.isOnline is false, which produced empty available lists
+      // while Home still showed a non-zero availableOrdersCount.
+      void (async () => {
+        try {
+          const dashRes = await riderApi.getDashboardToday();
+          if (dashRes.ok && typeof dashRes.data?.isOnline === 'boolean') {
+            actions.patch({
+              isOnline: dashRes.data.isOnline,
+              ...(dashRes.data.isOnline ? {} : {isOnBreak: false}),
+            });
+          }
+        } catch {
+          // Keep local flag; fetchOrders still runs.
+        }
+        void fetchOrders();
+      })();
+      // Fallback poll (global 15s poll also runs in RiderRealtimeServices).
+      const iv = setInterval(fetchOrders, 15000);
       const refresh = () => {
         void fetchOrders();
       };
@@ -233,7 +250,7 @@ export function OrdersScreen() {
         clearInterval(iv);
         offs.forEach(off => off());
       };
-    }, [fetchOrders]),
+    }, [actions, fetchOrders]),
   );
 
   // Vehicle change: clear stale lists immediately, then reload for the new mode.
@@ -279,8 +296,10 @@ export function OrdersScreen() {
         nav.navigate('Accept');
       } else {
         const msg =
-          result.appCode === 'ORDER_ALREADY_ASSIGNED'
-            ? 'Another rider has already accepted this order.'
+          result.appCode === 'ORDER_EXPIRED'
+            ? 'This order expired (60-minute delivery window) and was cancelled.'
+            : result.appCode === 'ORDER_ALREADY_ASSIGNED'
+              ? 'Another rider has already accepted this order.'
             : result.error || 'Could not accept order';
         actions.patch({ordersError: msg});
         Alert.alert('Could not accept', msg);

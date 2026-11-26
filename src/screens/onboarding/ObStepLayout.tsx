@@ -14,7 +14,7 @@ import {SegmentedProgress} from '../../components/feedback/ProgressBar';
 import {colors} from '../../theme';
 
 interface ObStepLayoutProps {
-  step: number; // 1..5
+  step: number; // 1..6
   title: string;
   subtitle: string;
   onBack: () => void;
@@ -25,7 +25,9 @@ interface ObStepLayoutProps {
   headerRight?: React.ReactNode;
 }
 
-/** Shared chrome for onboarding steps 1–5. */
+const ONBOARDING_STEPS = 6;
+
+/** Shared chrome for onboarding steps 1–6. */
 export function ObStepLayout({
   step,
   title,
@@ -49,10 +51,12 @@ export function ObStepLayout({
             <BackArrowIcon size={20} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.progress}>
-            <SegmentedProgress total={5} filled={step} />
+            <SegmentedProgress total={ONBOARDING_STEPS} filled={step} />
           </View>
           <View style={styles.stepRow}>
-            <AppText style={styles.stepLabel}>STEP {step} OF 5</AppText>
+            <AppText style={styles.stepLabel}>
+              STEP {step} OF {ONBOARDING_STEPS}
+            </AppText>
             {headerRight}
           </View>
           <AppText style={styles.title}>{title}</AppText>

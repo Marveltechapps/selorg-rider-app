@@ -6,6 +6,7 @@ import React, {
   useReducer,
   useRef,
 } from 'react';
+import {DeviceEventEmitter} from 'react-native';
 import {authApi} from '../services/api/authApi';
 import {
   clearToken,
@@ -452,6 +453,13 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             obHubName: s.obHubName || d.obHubName || '',
             obKit: Object.keys(s.obKit).length ? s.obKit : d.obKit ?? {},
             obVideo: s.obVideo || !!d.obVideo,
+            obBankHolder: s.obBankHolder || d.obBankHolder || '',
+            obBankIfsc: s.obBankIfsc || d.obBankIfsc || '',
+            obBankName: s.obBankName || d.obBankName || '',
+            obBankBranch: s.obBankBranch || d.obBankBranch || '',
+            obBankAccountMasked:
+              s.obBankAccountMasked || d.obBankAccountMasked || '',
+            obBankSaved: s.obBankSaved || !!d.obBankSaved,
           },
         });
       } catch {
@@ -467,6 +475,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
     if (!onboarding || !draftHydratedRef.current) {
       return;
     }
+    // Persist review-safe bank fields only — never full account numbers.
     void storageService.set(
       STORAGE_KEYS.onboardingDraft,
       JSON.stringify({
@@ -478,6 +487,12 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         obHubName: state.obHubName,
         obKit: state.obKit,
         obVideo: state.obVideo,
+        obBankHolder: state.obBankHolder,
+        obBankIfsc: state.obBankIfsc,
+        obBankName: state.obBankName,
+        obBankBranch: state.obBankBranch,
+        obBankAccountMasked: state.obBankAccountMasked,
+        obBankSaved: state.obBankSaved,
       }),
     );
   }, [
@@ -490,6 +505,12 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
     state.obHubName,
     state.obKit,
     state.obVideo,
+    state.obBankHolder,
+    state.obBankIfsc,
+    state.obBankName,
+    state.obBankBranch,
+    state.obBankAccountMasked,
+    state.obBankSaved,
   ]);
 
   const actions = useMemo<RiderActions>(() => {
@@ -673,6 +694,10 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           setBackgroundLocationEnabled(true);
           void startDutyService();
           void startLocationTracking();
+          // Server demotes scope=all → mine while offline. Refresh immediately
+          // so store-wide available offers appear without waiting for a socket
+          // event or navigating to the Orders tab.
+          DeviceEventEmitter.emit('rider:orders_refresh');
         } else if (__DEV__) {
           console.warn('[goOnline] failed:', result.error, result.status);
         }
@@ -686,6 +711,16 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           };
         }
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
+        // Drop open offers from local state — offline riders must not keep
+        // stale Available cards that other riders can still claim.
+        const kept = stateRef.current.orders.filter(
+          o =>
+            o.assignedToMe ||
+            o.riderStage === 'accepted' ||
+            o.riderStage === 'at_store' ||
+            o.riderStage === 'picked_up',
+        );
+        p({orders: kept});
         stopLocationTracking();
         setBackgroundLocationEnabled(false);
         void stopDutyService();
