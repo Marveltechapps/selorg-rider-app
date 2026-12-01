@@ -5,9 +5,11 @@ import {
   StyleSheet,
   TextInput,
   TextInputKeyPressEventData,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {colors, radius, FONT_FAMILY} from '../../theme';
+import {otpCellMetrics} from '../../utils/responsiveLayout';
 
 interface OtpInputProps {
   value: string;
@@ -16,6 +18,8 @@ interface OtpInputProps {
 }
 
 export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
+  const {width} = useWindowDimensions();
+  const cell = otpCellMetrics(width, length);
   const refs = useRef<Array<TextInput | null>>([]);
   const scales = useRef(
     Array.from({length}, () => new Animated.Value(1)),
@@ -60,11 +64,15 @@ export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
   };
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, width >= 600 && styles.rowCapped]}>
       {[...Array(length)].map((_, i) => (
         <Animated.View
           key={i}
-          style={[styles.boxWrap, {transform: [{scale: scales[i]}]}]}>
+          style={[
+            styles.boxWrap,
+            width >= 600 ? {flex: 0, width: cell.width} : null,
+            {transform: [{scale: scales[i]}]},
+          ]}>
           <TextInput
             ref={el => {
               refs.current[i] = el;
@@ -77,6 +85,7 @@ export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
             maxLength={1}
             style={[
               styles.box,
+              {height: cell.height, fontSize: cell.fontSize},
               value[i]
                 ? styles.boxFilled
                 : styles.boxEmpty,
@@ -90,6 +99,7 @@ export function OtpInput({value, onChange, length = 4}: OtpInputProps) {
 
 const styles = StyleSheet.create({
   row: {flexDirection: 'row', gap: 12},
+  rowCapped: {justifyContent: 'center'},
   boxWrap: {flex: 1},
   box: {
     width: '100%',

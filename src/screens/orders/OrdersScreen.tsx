@@ -24,6 +24,7 @@ import {clearedOrderPatch} from '../../constants/vehicles';
 import {getAppConfig} from '../../config/appConfig';
 import type {BulkBatchStatus, FlowScreen} from '../../types';
 import {colors} from '../../theme';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 
 const FLOW_ROUTE: Record<
   string,
@@ -61,6 +62,8 @@ export function OrdersScreen() {
   const isBulk = deliveryMode(state) === 'bulk';
   const avail = availableOrders(state);
   const mine = acceptedOrders(state);
+  const layout = useResponsiveLayout();
+  const wide = layout.columns >= 2;
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -315,7 +318,7 @@ export function OrdersScreen() {
   };
 
   return (
-    <Screen contentContainerStyle={styles.body}>
+    <Screen contentContainerStyle={[styles.body, layout.isTablet && {paddingHorizontal: layout.horizontalPadding}]}>
       <AppText style={styles.title}>Live Orders</AppText>
       <AppText style={styles.sub}>
         {isBulk
@@ -381,12 +384,12 @@ export function OrdersScreen() {
                   Tap an order to switch to it — your progress on each is kept.
                 </AppText>
               )}
-              <View style={styles.list}>
+              <View style={wide ? styles.grid : styles.list}>
                 {mine.map(o => {
                   const isActive = o.id === state.activeId;
                   return (
+                    <View key={o.id} style={wide ? styles.gridItem : undefined}>
                     <ActiveOrderCard
-                      key={o.id}
                       isActive={isActive}
                       ctaLabel={
                         isActive ? undefined : 'Switch to this order →'
@@ -416,6 +419,7 @@ export function OrdersScreen() {
                         }
                       }}
                     />
+                    </View>
                   );
                 })}
               </View>
@@ -439,13 +443,14 @@ export function OrdersScreen() {
                 subtitle={state.ordersError}
               />
             ) : avail.length > 0 ? (
-              <View style={styles.list}>
+              <View style={wide ? styles.grid : styles.list}>
                 {avail.map(o => (
-                  <OrderCard
-                    key={o.id}
-                    order={o}
-                    onAccept={() => handleAccept(o.id)}
-                  />
+                  <View key={o.id} style={wide ? styles.gridItem : undefined}>
+                    <OrderCard
+                      order={o}
+                      onAccept={() => handleAccept(o.id)}
+                    />
+                  </View>
                 ))}
               </View>
             ) : (
@@ -528,4 +533,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   list: {gap: 12},
+  grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},
+  gridItem: {width: '48%', flexGrow: 1},
 });

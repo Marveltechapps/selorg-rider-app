@@ -4,12 +4,12 @@
   "private": true,
   "scripts": {
     "android": "react-native run-android",
-    "ios": "react-native run-ios",
+    "ios": "react-native run-ios --port 8081",
     "lint": "eslint .",
     "env:dev": "node -e \"require('fs').copyFileSync('.env.development','.env')\"",
     "env:prod": "node -e \"require('fs').copyFileSync('.env.production','.env')\"",
     "typecheck": "tsc --noEmit",
-    "start": "react-native start",
+    "start": "react-native start --port 8081",
     "test": "jest"
   },
   "dependencies": {

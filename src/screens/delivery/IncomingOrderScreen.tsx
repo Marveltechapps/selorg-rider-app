@@ -192,8 +192,9 @@ export function IncomingOrderScreen() {
   }
 
   return (
-    <View style={[styles.root, {paddingTop: insets.top}]}>
+    <View style={[styles.root, {paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right}]}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.card} />
+      <View style={styles.flexFill}>
 
       <View style={styles.header}>
         <AppText style={styles.headerTitle}>
@@ -212,6 +213,7 @@ export function IncomingOrderScreen() {
       )}
 
       <ScrollView
+        style={styles.flexFill}
         contentContainerStyle={[
           styles.list,
           {paddingBottom: insets.bottom + 24},
@@ -271,6 +273,7 @@ export function IncomingOrderScreen() {
           </View>
         </View>
       )}
+      </View>
     </View>
   );
 }
@@ -395,6 +398,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.screen,
   },
+  flexFill: {flex: 1},
   header: {
     flexDirection: 'row',
     alignItems: 'center',

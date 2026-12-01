@@ -35,6 +35,7 @@ import {dummyOrdersForHub} from '../../mock/orders';
 import type {DashboardTodayDto, IncentiveTodayDto} from '../../types/api';
 import {colors, radius, shadow} from '../../theme';
 import {useT} from '../../i18n';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 
 function firstName(full: string): string {
   const n = full.trim().split(/\s+/)[0];
@@ -71,6 +72,9 @@ export function HomeScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const t = useT();
+  const layout = useResponsiveLayout();
+  const wide = layout.columns >= 2;
+  const statWidth = layout.columns >= 3 ? '31%' : '47.6%';
   const bulk = selectBulk(state);
   const activeOrd = activeOrder(state);
 
@@ -297,7 +301,7 @@ export function HomeScreen() {
   };
 
   return (
-    <Screen contentContainerStyle={styles.body}>
+    <Screen contentContainerStyle={[styles.body, layout.isTablet && {paddingHorizontal: layout.horizontalPadding}]}>
       {/* header row */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
@@ -515,8 +519,9 @@ export function HomeScreen() {
         />
       )}
 
+      <View style={wide ? styles.dashRow : styles.dashStack}>
       {/* performance */}
-      <View style={styles.section}>
+      <View style={[styles.section, wide && styles.dashMain]}>
         <View style={styles.sectionHead}>
           <AppText style={styles.sectionTitle}>Today's Performance</AppText>
           <Pressable onPress={() => nav.navigate('Main', {screen: 'Earnings'})}>
@@ -538,28 +543,28 @@ export function HomeScreen() {
         ) : null}
         <View style={styles.grid}>
           <StatCard
-            style={styles.gridItem}
+            style={[styles.gridItem, {width: statWidth, maxWidth: statWidth}]}
             iconBg={colors.primaryTint}
             icon={<AppText style={styles.rupeeIcon}>₹</AppText>}
             value={dashboard?.earnings != null ? `₹${dashboard.earnings}` : '₹0'}
             label="Earnings"
           />
           <StatCard
-            style={styles.gridItem}
+            style={[styles.gridItem, {width: statWidth, maxWidth: statWidth}]}
             iconBg={colors.primaryTint}
             icon={<AppText style={styles.rupeeIcon}>₹</AppText>}
             value={fmtCod(dashboard?.codCollected)}
             label="COD Collected"
           />
           <StatCard
-            style={styles.gridItem}
+            style={[styles.gridItem, {width: statWidth, maxWidth: statWidth}]}
             iconBg={colors.infoBg}
             icon={<BoxSmallIcon />}
             value={fmtStat(dashboard?.ordersDelivered, '0')}
             label="Orders Delivered"
           />
           <StatCard
-            style={styles.gridItem}
+            style={[styles.gridItem, {width: statWidth, maxWidth: statWidth}]}
             iconBg={colors.purpleChipBg}
             icon={<ClockSmallIcon />}
             value={fmtStat(dashboard?.onlineHours, '0')}
@@ -567,7 +572,7 @@ export function HomeScreen() {
           />
           {dashboard?.distanceKmToday != null && (
             <StatCard
-              style={styles.gridItem}
+              style={[styles.gridItem, {width: statWidth, maxWidth: statWidth}]}
               iconBg={colors.infoBg}
               icon={<AppText style={styles.kmIcon}>km</AppText>}
               value={`${dashboard.distanceKmToday.toFixed(1)}`}
@@ -576,7 +581,7 @@ export function HomeScreen() {
           )}
           {dashboard?.earningsPerHour != null && (
             <StatCard
-              style={styles.gridItem}
+              style={[styles.gridItem, {width: statWidth, maxWidth: statWidth}]}
               iconBg={colors.primaryTint}
               icon={<AppText style={styles.rupeeIcon}>₹</AppText>}
               value={`₹${dashboard.earningsPerHour.toFixed(0)}/hr`}
@@ -590,7 +595,7 @@ export function HomeScreen() {
       <GradientView
         colors={['#4F39F6', '#9810FA']}
         angle={100}
-        style={styles.incentive}>
+        style={[styles.incentive, wide && styles.dashSide]}>
         <View style={styles.incentiveTop}>
           <View>
             <AppText style={styles.incentiveKicker}>DAILY INCENTIVE</AppText>
@@ -619,6 +624,7 @@ export function HomeScreen() {
           </AppText>
         </View>
       </GradientView>
+      </View>
 
       {/* ── Documents Required Modal ── */}
       <Modal
@@ -769,6 +775,10 @@ const styles = StyleSheet.create({
   },
 
   section: {gap: 12},
+  dashStack: {gap: 20},
+  dashRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 16},
+  dashMain: {flex: 1.35, minWidth: 0},
+  dashSide: {flex: 0.85, alignSelf: 'stretch'},
   sectionHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',

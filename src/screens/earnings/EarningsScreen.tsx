@@ -10,6 +10,7 @@ import type {EarningsDashboard} from '../../services/api/riderApi';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import type {EarningsDay} from '../../types';
 import {colors} from '../../theme';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 
 type Period = 'today' | 'week' | 'month';
 const PERIODS: {id: Period; label: string}[] = [
@@ -19,6 +20,8 @@ const PERIODS: {id: Period; label: string}[] = [
 ];
 
 export function EarningsScreen() {
+  const layout = useResponsiveLayout();
+  const statWidth = layout.columns >= 3 ? '31%' : '48%';
   const [period, setPeriod] = useState<Period>('week');
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
   const [dashboard, setDashboard] = useState<EarningsDashboard | null>(null);
@@ -100,18 +103,18 @@ export function EarningsScreen() {
   ).toLowerCase();
 
   return (
-    <Screen contentContainerStyle={styles.body}>
+    <Screen contentContainerStyle={[styles.body, layout.isTablet && {paddingHorizontal: layout.horizontalPadding}]}>
       <AppText style={styles.title}>Earnings</AppText>
 
       {dashboard ? (
         <View>
           <View style={styles.statGrid}>
-            <Stat label="Today" value={inr(dashboard.todayEarnings)} />
-            <Stat label="This week" value={inr(dashboard.weeklyEarnings)} />
-            <Stat label="Delivery pay" value={inr(dashboard.totalDeliveryEarnings)} />
-            <Stat label="Tips" value={inr(dashboard.totalTips)} />
-            <Stat label="Available" value={inr(dashboard.availableBalance)} />
-            <Stat label="Pending" value={inr(dashboard.pendingEarnings)} />
+            <Stat width={statWidth} label="Today" value={inr(dashboard.todayEarnings)} />
+            <Stat width={statWidth} label="This week" value={inr(dashboard.weeklyEarnings)} />
+            <Stat width={statWidth} label="Delivery pay" value={inr(dashboard.totalDeliveryEarnings)} />
+            <Stat width={statWidth} label="Tips" value={inr(dashboard.totalTips)} />
+            <Stat width={statWidth} label="Available" value={inr(dashboard.availableBalance)} />
+            <Stat width={statWidth} label="Pending" value={inr(dashboard.pendingEarnings)} />
           </View>
           {dashboard.reservedBalance > 0 ? (
             <AppText style={styles.note}>
@@ -272,9 +275,9 @@ function inr(amount: number): string {
   return `₹${Math.round(amount || 0).toLocaleString('en-IN')}`;
 }
 
-function Stat({label, value}: {label: string; value: string}) {
+function Stat({label, value, width}: {label: string; value: string; width?: `${number}%`}) {
   return (
-    <View style={styles.stat}>
+    <View style={[styles.stat, width ? {width, maxWidth: width} : null]}>
       <AppText style={styles.statLabel}>{label}</AppText>
       <AppText style={styles.statValue}>{value}</AppText>
     </View>
