@@ -5,9 +5,33 @@ rootProject.name = 'SelorgRiderApp'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
 
-// Native outputs go to a short path. The OneDrive checkout exceeds the
-// 260-character ninja object-path limit, and this root is not shared with
-// the picker or HSD builds.
+// Rebuild react-android + hermes-android from source with NDK r28 so ELF LOAD
+// segments are 16 KB-aligned. Prebuilt Maven artifacts for RN 0.75.4 are 4 KB.
+// Use a no-space path copy: Hermes CMake fails when the project path contains spaces
+// ("Selorg Final"). Sync via scripts/prepare-rn-16kb-source.sh before release builds.
+def rnFromSourceDir = file("/tmp/rn-075")
+if (!rnFromSourceDir.exists()) {
+    throw new GradleException(
+        "Missing /tmp/rn-075. Run: node scripts/prepare-rn-16kb-source.js")
+}
+includeBuild(rnFromSourceDir) {
+    dependencySubstitution {
+        substitute(module("com.facebook.react:react-android"))
+                .using(project(":packages:react-native:ReactAndroid"))
+        substitute(module("com.facebook.react:react-native"))
+                .using(project(":packages:react-native:ReactAndroid"))
+        substitute(module("com.facebook.react:hermes-android"))
+                .using(project(":packages:react-native:ReactAndroid:hermes-engine"))
+        substitute(module("com.facebook.react:hermes-engine"))
+                .using(project(":packages:react-native:ReactAndroid:hermes-engine"))
+    }
+}
+
+// Native outputs go to a short path. Long checkout paths (e.g. OneDrive /
+// Desktop) can exceed the ~250-character ninja object-path limit.
+def isWindows = System.getProperty("os.name").toLowerCase().contains("windows")
+def nativeBuildRoot = isWindows ? "C:/nr" : "/tmp/selorg-rider-nr"
+def nativeStagingRoot = isWindows ? "C:/xr" : "/tmp/selorg-rider-xr"
 def nativeOutputIndex = 0
 gradle.beforeProject { project ->
     if (project.parent == null) {
@@ -17,10 +41,10 @@ gradle.beforeProject { project ->
     def moduleId = String.format("%02x", nativeOutputIndex)
     ["com.android.application", "com.android.library"].each { pluginId ->
         project.pluginManager.withPlugin(pluginId) {
-            project.layout.buildDirectory.set(new File("C:/nr/${moduleId}"))
+            project.layout.buildDirectory.set(new File("${nativeBuildRoot}/${moduleId}"))
             def androidExt = project.extensions.findByName("android")
             if (androidExt != null) {
-                androidExt.externalNativeBuild.cmake.buildStagingDirectory = new File("C:/xr/${moduleId}")
+                androidExt.externalNativeBuild.cmake.buildStagingDirectory = new File("${nativeStagingRoot}/${moduleId}")
                 def args = androidExt.defaultConfig.externalNativeBuild.cmake.arguments
                 if (!args.any { it.toString().startsWith("-DCMAKE_OBJECT_PATH_MAX=") }) {
                     args.add("-DCMAKE_OBJECT_PATH_MAX=240")

@@ -1,6 +1,6 @@
 {
   "name": "SelorgRiderApp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -10,7 +10,10 @@
     "env:prod": "node -e \"require('fs').copyFileSync('.env.production','.env')\"",
     "typecheck": "tsc --noEmit",
     "start": "react-native start --port 8081",
-    "test": "jest"
+    "test": "jest",
+    "postinstall": "node scripts/apply-rn-16kb-patches.js",
+    "prepare:rn-16kb": "node scripts/apply-rn-16kb-patches.js && node scripts/prepare-rn-16kb-source.js",
+    "android:bundle:release": "npm run prepare:rn-16kb && cd android && ./gradlew :app:bundleRelease"
   },
   "dependencies": {
     "@notifee/react-native": "^9.1.8",
@@ -48,6 +51,7 @@
     "babel-jest": "^29.6.3",
     "eslint": "^8.19.0",
     "jest": "^29.6.3",
+    "patch-package": "^8.0.1",
     "prettier": "2.8.8",
     "react-native-dotenv": "^4.1.1",
     "react-test-renderer": "18.3.1",
