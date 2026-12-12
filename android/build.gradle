@@ -4,7 +4,9 @@ buildscript {
         minSdkVersion = 24
         compileSdkVersion = 36
         targetSdkVersion = 36
-        ndkVersion = "26.1.10909125"
+        // App/autolinked modules. RN core is rebuilt from source under /tmp/rn-075
+        // with NDK 27.1 + ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES (see settings.gradle).
+        ndkVersion = "28.2.13676358"
         kotlinVersion = "1.9.24"
     }
     repositories {

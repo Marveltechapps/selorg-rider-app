@@ -1,0 +1,11 @@
+{
+  "name": "decode-uri-component",
+  "version": "0.5.1",
+  "description": "CJS security shim of decode-uri-component@0.5.1 for React Navigation / query-string compatibility",
+  "license": "MIT",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=14.16"
+  }
+}

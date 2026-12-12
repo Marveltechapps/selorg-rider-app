@@ -44,7 +44,7 @@ interface SegmentedProgressProps {
   filled: number;
 }
 
-/** Onboarding 5-segment progress bar. */
+/** Onboarding segmented progress bar. */
 export function SegmentedProgress({total, filled}: SegmentedProgressProps) {
   return (
     <View style={styles.segRow}>

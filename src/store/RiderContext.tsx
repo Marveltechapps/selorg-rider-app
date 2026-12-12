@@ -6,6 +6,7 @@ import React, {
   useReducer,
   useRef,
 } from 'react';
+import {DeviceEventEmitter} from 'react-native';
 import {authApi} from '../services/api/authApi';
 import {
   clearToken,
@@ -122,8 +123,8 @@ interface RiderActions {
   verifyOtp(intentOverride?: 'login' | 'signup' | null): Promise<{ok: boolean; error?: string; route?: string}>;
 
   goOnline(): Promise<void>;
-  goOffline(): Promise<void>;
-  toggleBreak(): void;
+  goOffline(): Promise<{ok: boolean; error?: string}>;
+  toggleBreak(): Promise<{ok: boolean; error?: string}>;
   openShiftSheet(): void;
   closeShiftSheet(): void;
   pickShift(id: string): void;
@@ -185,6 +186,7 @@ interface RiderActions {
   showIncomingOrder(payload: IncomingOrderPayload): void;
   dismissIncomingOrder(): void;
   dismissIncomingOrderById(orderId: string): void;
+  clearCancelledOrder(orderId: string): void;
   setPendingNotificationOrderId(id: string | null): void;
 
   toggleVehicleMode(): Promise<void>;
@@ -377,6 +379,10 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           };
           patch.language = normalizeLanguage(prefs.data.language);
         }
+        const breakStatus = await riderApi.getBreakStatus();
+        if (!cancelled && breakStatus.ok && breakStatus.data) {
+          patch.isOnBreak = !!breakStatus.data.onBreak;
+        }
         dispatch({type: 'PATCH', patch});
       } catch {
         if (!cancelled && sessionEpochRef.current === epochAtStart) {
@@ -447,6 +453,13 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             obHubName: s.obHubName || d.obHubName || '',
             obKit: Object.keys(s.obKit).length ? s.obKit : d.obKit ?? {},
             obVideo: s.obVideo || !!d.obVideo,
+            obBankHolder: s.obBankHolder || d.obBankHolder || '',
+            obBankIfsc: s.obBankIfsc || d.obBankIfsc || '',
+            obBankName: s.obBankName || d.obBankName || '',
+            obBankBranch: s.obBankBranch || d.obBankBranch || '',
+            obBankAccountMasked:
+              s.obBankAccountMasked || d.obBankAccountMasked || '',
+            obBankSaved: s.obBankSaved || !!d.obBankSaved,
           },
         });
       } catch {
@@ -462,6 +475,7 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
     if (!onboarding || !draftHydratedRef.current) {
       return;
     }
+    // Persist review-safe bank fields only — never full account numbers.
     void storageService.set(
       STORAGE_KEYS.onboardingDraft,
       JSON.stringify({
@@ -473,6 +487,12 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         obHubName: state.obHubName,
         obKit: state.obKit,
         obVideo: state.obVideo,
+        obBankHolder: state.obBankHolder,
+        obBankIfsc: state.obBankIfsc,
+        obBankName: state.obBankName,
+        obBankBranch: state.obBankBranch,
+        obBankAccountMasked: state.obBankAccountMasked,
+        obBankSaved: state.obBankSaved,
       }),
     );
   }, [
@@ -485,6 +505,12 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
     state.obHubName,
     state.obKit,
     state.obVideo,
+    state.obBankHolder,
+    state.obBankIfsc,
+    state.obBankName,
+    state.obBankBranch,
+    state.obBankAccountMasked,
+    state.obBankSaved,
   ]);
 
   const actions = useMemo<RiderActions>(() => {
@@ -525,9 +551,13 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         try {
           const target =
             s.loginMethod === 'email' ? normalizeEmail(s.email) : s.phone;
-          const result = await authApi.sendOtp(s.loginMethod, target);
+          const intent = s.authIntent || 'login';
+          const result = await authApi.sendOtp(s.loginMethod, target, intent);
           if (!result.ok) {
-            if (result.appCode === 'ACCOUNT_NOT_FOUND') {
+            if (
+              result.appCode === 'ACCOUNT_NOT_FOUND' ||
+              result.appCode === 'USER_NOT_FOUND'
+            ) {
               p({loginNotFound: true});
             }
             return {ok: false, error: result.error};
@@ -554,8 +584,15 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
         const target =
           s.loginMethod === 'email' ? normalizeEmail(s.email) : s.phone;
-        const result = await authApi.resendOtp(s.loginMethod, target);
+        const intent = s.authIntent || 'login';
+        const result = await authApi.resendOtp(s.loginMethod, target, intent);
         if (!result.ok) {
+          if (
+            result.appCode === 'ACCOUNT_NOT_FOUND' ||
+            result.appCode === 'USER_NOT_FOUND'
+          ) {
+            p({loginNotFound: true});
+          }
           return {ok: false, error: result.error};
         }
         return {ok: true};
@@ -589,7 +626,10 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             intent,
           );
           if (!result.ok || !result.data) {
-            if (result.appCode === 'ACCOUNT_NOT_FOUND') {
+            if (
+              result.appCode === 'ACCOUNT_NOT_FOUND' ||
+              result.appCode === 'USER_NOT_FOUND'
+            ) {
               p({loginNotFound: true, otpError: result.error || ''});
             } else {
               p({
@@ -600,6 +640,22 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             return {ok: false, error: result.error};
           }
           const data = result.data;
+          // Mirror Picker app: reject cross-role email/phone sessions early.
+          if (data.user?.workforceRole === 'picker') {
+            await clearToken();
+            await storageService.remove(STORAGE_KEYS.user);
+            p({
+              isAuthenticated: false,
+              otpError:
+                'This account is registered as a Picker. Please use the Picker app.',
+              otp: '',
+            });
+            return {
+              ok: false,
+              error:
+                'This account is registered as a Picker. Please use the Picker app.',
+            };
+          }
           const route = nextRouteFromScreen(data.nextScreen, data.user);
           const patch: Partial<RiderState> = {
             isAuthenticated: true,
@@ -668,18 +724,50 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           setBackgroundLocationEnabled(true);
           void startDutyService();
           void startLocationTracking();
+          // Server demotes scope=all → mine while offline. Refresh immediately
+          // so store-wide available offers appear without waiting for a socket
+          // event or navigating to the Orders tab.
+          DeviceEventEmitter.emit('rider:orders_refresh');
         } else if (__DEV__) {
           console.warn('[goOnline] failed:', result.error, result.status);
         }
       },
       goOffline: async () => {
-        await riderApi.goOffline().catch(() => {});
+        const result = await riderApi.goOffline();
+        if (!result.ok) {
+          return {
+            ok: false,
+            error: result.error || "Couldn't go offline, try again",
+          };
+        }
         dispatch({type: 'TOGGLE_ONLINE_OFF'});
+        // Drop open offers from local state — offline riders must not keep
+        // stale Available cards that other riders can still claim.
+        const kept = stateRef.current.orders.filter(
+          o =>
+            o.assignedToMe ||
+            o.riderStage === 'accepted' ||
+            o.riderStage === 'at_store' ||
+            o.riderStage === 'picked_up',
+        );
+        p({orders: kept});
         stopLocationTracking();
         setBackgroundLocationEnabled(false);
         void stopDutyService();
+        return {ok: true};
       },
-      toggleBreak: () => dispatch({type: 'TOGGLE_BREAK'}),
+      toggleBreak: async () => {
+        const onBreak = stateRef.current.isOnBreak;
+        const result = onBreak ? await riderApi.endBreak() : await riderApi.startBreak();
+        if (!result.ok) {
+          return {
+            ok: false,
+            error: result.error || (onBreak ? "Couldn't end the break. Try again." : "Couldn't start a break. Try again."),
+          };
+        }
+        dispatch({type: 'SET_BREAK', onBreak: result.data?.onBreak ?? !onBreak});
+        return {ok: true};
+      },
       openShiftSheet: () =>
         p({
           shiftSheetOpen: true,
@@ -845,6 +933,8 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
       dismissIncomingOrder: () => dispatch({type: 'DISMISS_INCOMING_ORDER'}),
       dismissIncomingOrderById: orderId =>
         dispatch({type: 'DISMISS_INCOMING_ORDER_BY_ID', orderId}),
+      clearCancelledOrder: orderId =>
+        dispatch({type: 'ORDER_REMOTE_CANCELLED', orderId}),
       setPendingNotificationOrderId: id =>
         p({pendingNotificationOrderId: id}),
 

@@ -22,6 +22,7 @@ import {pickDocumentImage} from '../../services/media/pickDocumentImage';
 import {environment} from '../../config/environment';
 import {colors, radius, shadow} from '../../theme';
 import {useT} from '../../i18n';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 import type {RootStackParamList} from '../../types/navigation';
 
 interface MenuItem {
@@ -35,6 +36,8 @@ interface MenuItem {
 export function ProfileScreen() {
   const nav = useAppNavigation();
   const insets = useSafeAreaInsets();
+  const layout = useResponsiveLayout();
+  const wide = layout.columns >= 2;
   const {state, actions} = useRider();
   const t = useT();
   const [trips, setTrips] = useState('—');
@@ -147,7 +150,7 @@ export function ProfileScreen() {
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}>
+        contentContainerStyle={[styles.scroll, {width: '100%'}]}>
         <GradientView
           colors={[colors.primary, colors.primaryDark]}
           angle={150}
@@ -224,7 +227,7 @@ export function ProfileScreen() {
           </View>
         </GradientView>
 
-        <View style={styles.content}>
+        <View style={[styles.content, wide && {paddingHorizontal: layout.horizontalPadding}]}>
           <View style={styles.tiles}>
             <StatTile value={trips} label={t('profile.totalTrips')} />
             <StatTile value={onTime} label={t('profile.onTime')} />
@@ -236,8 +239,9 @@ export function ProfileScreen() {
             />
           </View>
 
+          <View style={wide ? styles.groupRow : undefined}>
           {groups.map(g => (
-            <View key={g.title}>
+            <View key={g.title} style={wide ? styles.groupCol : undefined}>
               <AppText style={styles.groupTitle}>{g.title}</AppText>
               <View style={styles.menuCard}>
                 {g.items.map((m, i) => (
@@ -264,6 +268,7 @@ export function ProfileScreen() {
               </View>
             </View>
           ))}
+          </View>
 
           <OutlineButton
             label={t('profile.logout')}
@@ -371,6 +376,8 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   content: {paddingHorizontal: 16, marginTop: -42},
+  groupRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 16},
+  groupCol: {flex: 1, minWidth: 0},
   tiles: {flexDirection: 'row', gap: 10},
   groupTitle: {
     fontWeight: '700',

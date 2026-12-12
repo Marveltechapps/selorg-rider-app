@@ -23,7 +23,7 @@ function mockOk<T>(data: T): ApiResult<T> {
   return {ok: true, data, status: 200};
 }
 
-function mapOrder(dto: OrderListItemDto): Order {
+export function mapOrder(dto: OrderListItemDto): Order {
   return {
     id: dto.id,
     num: dto.num?.startsWith('#') ? dto.num : `#${dto.num}`,
@@ -71,6 +71,8 @@ function mapOrder(dto: OrderListItemDto): Order {
     deliveryNote: dto.deliveryNote ?? undefined,
     tip: dto.tip ?? null,
     placedAt: dto.placedAt ?? null,
+    acceptedAt: dto.acceptedAt ?? null,
+    deliveryDeadlineAt: dto.deliveryDeadlineAt ?? null,
   };
 }
 
@@ -129,20 +131,39 @@ export interface OrderApi {
   requestCall(orderId: string): Promise<ApiResult<{callSid: string; status: string}>>;
 }
 
+/** Deduplicate by order id — keeps first occurrence. */
+export function dedupeOrdersById(orders: Order[]): Order[] {
+  const seen = new Set<string>();
+  const out: Order[] = [];
+  for (const order of orders) {
+    const id = String(order.id || '').trim();
+    if (!id || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    out.push(order);
+  }
+  return out;
+}
+
 export const orderApi: OrderApi = {
   async listAvailable(scope = 'all', hubId) {
     if (environment.useMockData) {
       return dummyOrdersForHub(hubId);
     }
+    // Hub is enforced server-side from the rider profile (currentLocationId).
+    // limit=50 is the API max so busy dark stores are not truncated at 20.
     const result = await request<{
       orders: OrderListItemDto[];
       total?: number;
-    }>(`/picker/shared-orders/assignorders?scope=${scope}`);
+    }>(`/picker/shared-orders/assignorders?scope=${scope}&page=1&limit=50`);
     if (!result.ok) {
       throw new Error(result.error || 'Could not load orders');
     }
     const orders = result.data?.orders;
-    return Array.isArray(orders) ? orders.map(mapOrder) : [];
+    return dedupeOrdersById(
+      Array.isArray(orders) ? orders.map(mapOrder) : [],
+    );
   },
 
   async getOrderDetail(orderId) {

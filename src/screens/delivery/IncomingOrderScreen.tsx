@@ -76,6 +76,8 @@ export function IncomingOrderScreen() {
 
   // Suppresses the auto-close effect while navigating to the accepted order.
   const navigatingAwayRef = useRef(false);
+  const ordersRef = useRef(state.orders);
+  ordersRef.current = state.orders;
 
   useEffect(() => {
     if (!toast) {
@@ -146,6 +148,10 @@ export function IncomingOrderScreen() {
                 : 'Another rider accepted that order.',
             );
             actions.dismissIncomingOrderById(offer.orderId);
+            // Remove from Available list so losers do not see a dead accept CTA.
+            actions.patch({
+              orders: ordersRef.current.filter(o => o.id !== offer.orderId),
+            });
             return;
           }
           setError(offer.orderId, result.error || 'Could not accept order');
@@ -186,8 +192,9 @@ export function IncomingOrderScreen() {
   }
 
   return (
-    <View style={[styles.root, {paddingTop: insets.top}]}>
+    <View style={[styles.root, {paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right}]}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.card} />
+      <View style={styles.flexFill}>
 
       <View style={styles.header}>
         <AppText style={styles.headerTitle}>
@@ -206,6 +213,7 @@ export function IncomingOrderScreen() {
       )}
 
       <ScrollView
+        style={styles.flexFill}
         contentContainerStyle={[
           styles.list,
           {paddingBottom: insets.bottom + 24},
@@ -265,6 +273,7 @@ export function IncomingOrderScreen() {
           </View>
         </View>
       )}
+      </View>
     </View>
   );
 }
@@ -389,6 +398,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.screen,
   },
+  flexFill: {flex: 1},
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,4 +1,5 @@
 import {environment, getApiBaseUrl, pinApiBaseUrl} from '../../config/environment';
+import {reviewDemoResponse} from '../../demo/reviewDemo';
 import type {ServiceEnvelope} from '../../types/api';
 import {storageService, STORAGE_KEYS} from '../storage/storageService';
 
@@ -84,6 +85,9 @@ async function discoverReachableBase(): Promise<boolean> {
 }
 
 export async function ensureReachableApiHost(force = false): Promise<boolean> {
+  if (process.env.JEST_WORKER_ID) {
+    return true;
+  }
   if (reachablePinned && !force) {
     return true;
   }
@@ -112,6 +116,7 @@ function isAbortError(err: unknown): boolean {
 async function fetchWithHostFallback(
   path: string,
   init: RequestInit,
+  timeoutMs = environment.requestTimeoutMs,
 ): Promise<{res: Response} | {networkError: true; aborted: boolean; retryable: boolean}> {
   const discovered = await ensureReachableApiHost();
   const host = getApiBaseUrl();
@@ -119,7 +124,6 @@ async function fetchWithHostFallback(
     return {networkError: true, aborted: false, retryable: false};
   }
   const controller = new AbortController();
-  const timeoutMs = Math.min(environment.requestTimeoutMs, 8000);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${host}${path}`, {
@@ -377,7 +381,17 @@ export type RequestOptions = RequestInit & {
   /** On 401 after refresh fail, return error without global logout. */
   skipUnauthorized?: boolean;
   idempotent?: boolean;
+  timeoutMs?: number;
 };
+
+function canResend(method: string, headers: Record<string, string>): boolean {
+  const verb = method.toUpperCase();
+  if (verb === 'GET' || verb === 'HEAD') {
+    return true;
+  }
+  const key = headers['Idempotency-Key'] || headers['idempotency-key'];
+  return Boolean(key && key.trim());
+}
 
 export async function request<T>(
   path: string,
@@ -389,8 +403,19 @@ export async function request<T>(
     skipRefresh,
     skipUnauthorized,
     idempotent,
+    timeoutMs,
     ...restInit
   } = init ?? {};
+
+  const demo = reviewDemoResponse<T>(path, {
+    method: String(restInit.method || 'GET'),
+    body: restInit.body,
+    token: _token,
+    skipAuth,
+  });
+  if (demo) {
+    return demo;
+  }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -403,18 +428,21 @@ export async function request<T>(
     headers['Idempotency-Key'] = newIdempotencyKey();
   }
 
+  const method = String(restInit.method || 'GET');
+  const resend = canResend(method, headers);
+
   let fetched = await fetchWithHostFallback(path, {
     ...restInit,
     headers,
-  });
-  if ('networkError' in fetched && fetched.retryable) {
+  }, timeoutMs);
+  if ('networkError' in fetched && fetched.retryable && resend) {
     // The pinned host can go stale (Wi‑Fi change, adb reverse dropped). Probe again once.
     const recovered = await ensureReachableApiHost(true);
     if (recovered) {
       fetched = await fetchWithHostFallback(path, {
         ...restInit,
         headers,
-      });
+      }, timeoutMs);
     }
   }
   if ('networkError' in fetched) {
@@ -499,11 +527,21 @@ export async function request<T>(
 }
 
 /** Multipart upload (proof photos, documents). Do not set Content-Type manually. */
+const UPLOAD_TIMEOUT_MS = 60_000;
+
 export async function requestMultipart<T>(
   path: string,
   formData: FormData,
   init?: {method?: string; idempotent?: boolean; skipRefresh?: boolean},
 ): Promise<ApiResult<T>> {
+  const demo = reviewDemoResponse<T>(path, {
+    method: init?.method ?? 'POST',
+    token: _token,
+  });
+  if (demo) {
+    return demo;
+  }
+
   const headers: Record<string, string> = {
     // Identifies the rider app so support and other routing use the Rider queues.
     'x-selorg-client': 'rider',
@@ -512,20 +550,22 @@ export async function requestMultipart<T>(
   if (init?.idempotent) {
     headers['Idempotency-Key'] = newIdempotencyKey();
   }
+  const method = init?.method ?? 'POST';
+  const resend = canResend(method, headers);
 
   let fetched = await fetchWithHostFallback(path, {
-    method: init?.method ?? 'POST',
+    method,
     headers,
     body: formData,
-  });
-  if ('networkError' in fetched && fetched.retryable) {
+  }, UPLOAD_TIMEOUT_MS);
+  if ('networkError' in fetched && fetched.retryable && resend) {
     const recovered = await ensureReachableApiHost(true);
     if (recovered) {
       fetched = await fetchWithHostFallback(path, {
-        method: init?.method ?? 'POST',
+        method,
         headers,
         body: formData,
-      });
+      }, UPLOAD_TIMEOUT_MS);
     }
   }
   if ('networkError' in fetched) {

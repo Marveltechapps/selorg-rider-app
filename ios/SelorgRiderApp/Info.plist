@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>SelorgRiderApp</string>
+	<string>Rider</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -20,35 +20,6 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-	<key>CFBundleVersion</key>
-	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>LSRequiresIPhoneOS</key>
-	<true/>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
-		<key>NSAllowsArbitraryLoads</key>
-		<false/>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
-	<key>NSCameraUsageDescription</key>
-	<string>Selorg needs camera access to photograph deliveries and your KYC documents.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Selorg needs photo library access to upload your KYC documents.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Selorg uses your location to show nearby hubs and track active deliveries. GPS is not simulated.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Selorg uses your location to track active deliveries in the background.</string>
-	<!-- Background push (remote-notification) lets APNs wake the app for high-priority order alerts. -->
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-		<string>fetch</string>
-		<string>location</string>
-	</array>
-	<!-- Custom alert sound bundled in the app (order_alert.mp3 → max 30 s, aiff/caf/wav format recommended). -->
-	<!-- Reference this filename in the FCM payload: { "notification": { "sound": "order_alert.mp3" } } -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -58,6 +29,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>
@@ -66,6 +39,29 @@
 		<string>comgooglemaps-x-callback</string>
 		<string>maps</string>
 		<string>googlemaps</string>
+	</array>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Selorg needs camera access to photograph deliveries and your KYC documents.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Selorg uses your location to track active deliveries in the background.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Selorg uses your location to show nearby hubs and track active deliveries. GPS is not simulated.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Selorg needs photo library access to upload your KYC documents.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+		<string>fetch</string>
+		<string>location</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
@@ -76,6 +72,13 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>

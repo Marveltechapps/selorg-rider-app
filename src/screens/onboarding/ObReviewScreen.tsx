@@ -21,6 +21,13 @@ export function ObReviewScreen() {
   const docsUploaded = obDocsCount(state);
   const docsComplete = docsUploaded === DOC_LIST.length;
 
+  const bankReady = state.obBankSaved && !!state.obBankAccountMasked;
+  const bankSummary = bankReady
+    ? `${state.obBankHolder || '—'} · ${state.obBankAccountMasked}${
+        state.obBankIfsc ? ` · ${state.obBankIfsc}` : ''
+      }`
+    : 'Not saved';
+
   const rows = [
     ['Name', state.obName || '—'],
     ['Email', state.obEmail || '—'],
@@ -32,6 +39,7 @@ export function ObReviewScreen() {
       }`,
     ],
     ['Hub', hubName],
+    ['Bank account', bankSummary],
   ];
 
   const onSubmit = async () => {
@@ -53,6 +61,11 @@ export function ObReviewScreen() {
     }
     if (plateError) {
       setError(plateError);
+      setSubmitting(false);
+      return;
+    }
+    if (!bankReady) {
+      setError('Add your bank details before submitting your application.');
       setSubmitting(false);
       return;
     }
@@ -105,7 +118,7 @@ export function ObReviewScreen() {
               <AppText style={styles.rowValue}>{value}</AppText>
             </View>
           ))}
-          <View style={styles.row}>
+          <View style={[styles.row, styles.rowBorder]}>
             <AppText style={styles.rowLabel}>Documents</AppText>
             <AppText
               style={[
@@ -117,6 +130,16 @@ export function ObReviewScreen() {
                 : `${docsUploaded}/${DOC_LIST.length} uploaded`}
             </AppText>
           </View>
+          <View style={styles.row}>
+            <AppText style={styles.rowLabel}>Bank details</AppText>
+            <AppText
+              style={[
+                styles.rowValue,
+                {color: bankReady ? colors.primary : colors.danger},
+              ]}>
+              {bankReady ? '✓ Saved' : 'Required'}
+            </AppText>
+          </View>
         </View>
         {!!error && <AppText style={styles.error}>{error}</AppText>}
       </ScrollView>
@@ -124,7 +147,7 @@ export function ObReviewScreen() {
         <PrimaryButton
           label={submitting ? 'Submitting…' : 'Submit Application'}
           onPress={() => { void onSubmit(); }}
-          disabled={submitting || !docsComplete}
+          disabled={submitting || !docsComplete || !bankReady}
         />
       </View>
     </SafeAreaView>

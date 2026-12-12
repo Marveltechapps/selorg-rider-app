@@ -143,11 +143,30 @@ export const profileApi = {
     });
   },
 
+  listBankAccounts(): Promise<
+    ApiResult<
+      Array<{
+        id: string;
+        accountHolderName?: string;
+        bankName?: string | null;
+        accountNumberMasked?: string;
+        ifscCode?: string;
+        branchName?: string | null;
+        isPrimary?: boolean;
+        verificationStatus?: string;
+        label?: string;
+      }>
+    >
+  > {
+    return request('/picker/bank/accounts');
+  },
+
   addBankAccount(body: {
     accountHolderName: string;
     accountNumber: string;
     ifscCode: string;
     bankName?: string;
+    branchName?: string;
   }): Promise<ApiResult<unknown>> {
     return request('/picker/bank/accounts', {
       method: 'POST',

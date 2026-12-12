@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef} from 'react';
-import {AppState, DeviceEventEmitter, type AppStateStatus} from 'react-native';
+import {Alert, AppState, DeviceEventEmitter, type AppStateStatus} from 'react-native';
 import {useRider} from '../../store/RiderContext';
 import {
   setLocationContext,
@@ -29,10 +29,34 @@ import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {getToken} from '../../services/api/client';
 import {navigate, resetTo} from '../../navigation/navigationRef';
 import {orderApi} from '../../services/api/orderApi';
-import type {IncomingOrderPayload} from '../../types';
+import type {IncomingOrderPayload, Order} from '../../types';
 import {storageService, STORAGE_KEYS} from '../../services/storage/storageService';
 
 const ORDER_TTL_MS = 30_000;
+
+function orderToIncomingPayload(order: Order): IncomingOrderPayload {
+  return {
+    orderId: order.id,
+    orderNum: order.num || order.id,
+    pickup: order.pickup || '',
+    deliver: order.deliver || '',
+    payout: order.payout || 0,
+    distance: order.distance || '',
+    pickupDistance: order.pickupDistance || '',
+    time: order.time || '',
+    items: order.items || 0,
+    expiresAt: Date.now() + ORDER_TTL_MS,
+    paymentMode: order.paymentMode,
+  };
+}
+
+function isOpenOffer(order: Order): boolean {
+  if (order.assignedToMe) {
+    return false;
+  }
+  const stage = String(order.riderStage || '').toLowerCase();
+  return !stage || stage === 'offered' || stage === 'unassigned' || stage === 'pending';
+}
 
 /** Normalize an FCM data payload or WS payload into IncomingOrderPayload. */
 function normalizePayload(
@@ -224,6 +248,70 @@ export function RiderRealtimeServices() {
     }
   }, [actions]);
 
+  /**
+   * Global list refresh for handover / offer events.
+   * Must not live only on OrdersScreen focus — riders often stay on Home while
+   * HSD racks the order and emits `order:ready_for_dispatch`.
+   */
+  const refreshOrdersFromServer = useCallback(
+    (opts?: {offerPopup?: boolean}) => {
+      const s = stateRef.current;
+      if (!s.isAuthenticated || s.accountStatus !== 'approved') {
+        return;
+      }
+      DeviceEventEmitter.emit('rider:orders_refresh');
+      void orderApi
+        .listAvailable('all', s.epHubId || s.obHub)
+        .then(orders => {
+          const prev = stateRef.current;
+          const held = orders.filter(
+            o =>
+              o.assignedToMe ||
+              o.riderStage === 'accepted' ||
+              o.riderStage === 'at_store' ||
+              o.riderStage === 'picked_up',
+          );
+          const restored =
+            held.find(o => o.id === prev.activeId) ??
+            (prev.activeId ? null : held[0]) ??
+            null;
+          const patch: Partial<typeof prev> = {orders};
+          if (restored) {
+            patch.activeId = restored.id;
+            if (!(prev.activeId === restored.id && prev.flowScreen)) {
+              patch.flowScreen =
+                restored.riderStage === 'picked_up' ? 'nav' : 'accept';
+            }
+          } else if (
+            prev.activeId &&
+            !orders.some(o => o.id === prev.activeId)
+          ) {
+            patch.activeId = null;
+            patch.flowScreen = null;
+          }
+          actions.patch(patch);
+
+          if (!opts?.offerPopup || !prev.isOnline || prev.isOnBreak) {
+            return;
+          }
+          const open = orders.find(isOpenOffer);
+          if (!open) {
+            return;
+          }
+          const alreadyShown =
+            prev.incomingOrder?.orderId === open.id ||
+            prev.incomingOrderQueue.some(o => o.orderId === open.id) ||
+            prev.seenOrderIds.includes(open.id);
+          if (alreadyShown) {
+            return;
+          }
+          showOrder(orderToIncomingPayload(open));
+        })
+        .catch(() => {});
+    },
+    [actions, showOrder],
+  );
+
   // ─── WebSocket: order:assigned ────────────────────────────────────────────
   useEffect(() => {
     if (!state.isAuthenticated || state.accountStatus !== 'approved') {
@@ -235,6 +323,13 @@ export function RiderRealtimeServices() {
       if (payload) {
         showOrder(payload);
       }
+      refreshOrdersFromServer({offerPopup: false});
+    };
+
+    const handleDispatchReady = () => {
+      // Handover / rack-ready: refresh list for every screen, and surface an
+      // offer popup when the list API still returns a live open offer.
+      refreshOrdersFromServer({offerPopup: true});
     };
 
     const handleReconnect = () => {
@@ -242,29 +337,7 @@ export function RiderRealtimeServices() {
       if (!stateRef.current.isAuthenticated) {
         return;
       }
-      void orderApi
-        .listAvailable('all', stateRef.current.epHubId || stateRef.current.obHub)
-        .then(orders => {
-          // Keep whichever order the rider is working on; only adopt another
-          // when they have none. A rider can hold several at once.
-          const held = orders.filter(
-            o =>
-              o.assignedToMe ||
-              o.riderStage === 'accepted' ||
-              o.riderStage === 'at_store' ||
-              o.riderStage === 'picked_up',
-          );
-          const current = stateRef.current.activeId;
-          const assigned =
-            held.find(o => o.id === current) ?? (current ? null : held[0]);
-          if (assigned) {
-            actions.patch({
-              activeId: assigned.id,
-              flowScreen: assigned.riderStage === 'picked_up' ? 'nav' : 'accept',
-            });
-          }
-        })
-        .catch(() => {});
+      refreshOrdersFromServer({offerPopup: true});
     };
 
     const handleChatMessage = (raw: unknown) => {
@@ -275,9 +348,8 @@ export function RiderRealtimeServices() {
     };
 
     /**
-     * Another rider claimed an order we were offered. Drop the card and the
-     * alert immediately rather than leaving a dead offer on screen until its
-     * timer runs out.
+     * Another rider claimed an order we were offered. Drop the card, the
+     * alert, and the Available list row immediately (first-accept-wins).
      */
     const handleTaken = (raw: unknown) => {
       const orderId = String((raw as {orderId?: unknown})?.orderId ?? '').trim();
@@ -286,17 +358,98 @@ export function RiderRealtimeServices() {
       }
       actions.dismissIncomingOrderById(orderId);
       void dismissIncomingOrderAlert();
+      const prev = stateRef.current;
+      if (prev.orders.some(o => o.id === orderId && !o.assignedToMe)) {
+        actions.patch({
+          orders: prev.orders.filter(
+            o => o.id !== orderId || Boolean(o.assignedToMe),
+          ),
+        });
+      }
+      // Authoritative refresh in case multiple offers changed together.
+      refreshOrdersFromServer({offerPopup: false});
+    };
+
+    /** Customer, rider, or 2-hour expiry cancelled a held order. */
+    const handleOrderStatus = (raw: unknown) => {
+      const p = (raw ?? {}) as {
+        orderId?: unknown;
+        riderStage?: unknown;
+        status?: unknown;
+        orderNum?: unknown;
+        cause?: unknown;
+        cancellationReason?: unknown;
+      };
+      const riderStage = String(p.riderStage ?? '').toLowerCase();
+      const status = String(p.status ?? '').toLowerCase();
+      if (riderStage !== 'cancelled' && status !== 'cancelled') {
+        return;
+      }
+      const orderId = String(p.orderId ?? '').trim();
+      if (!orderId) {
+        return;
+      }
+      const cause = String(p.cause || 'customer');
+      if (
+        cause === 'rider' &&
+        (stateRef.current.cancelStage === 'form' ||
+          stateRef.current.cancelStage === 'done')
+      ) {
+        return;
+      }
+      const wasActive = stateRef.current.activeId === orderId;
+      const wasIncoming =
+        stateRef.current.incomingOrder?.orderId === orderId ||
+        stateRef.current.incomingOrderQueue.some(o => o.orderId === orderId) ||
+        Boolean(stateRef.current.flowByOrder[orderId]);
+      if (!wasActive && !wasIncoming && stateRef.current.activeId !== orderId) {
+        // Still clear if listed in open orders.
+        if (!stateRef.current.orders.some(o => o.id === orderId)) {
+          return;
+        }
+      }
+      actions.clearCancelledOrder(orderId);
+      void dismissIncomingOrderAlert();
+      if (wasActive || wasIncoming) {
+        const label = p.orderNum ? `Order ${String(p.orderNum)}` : 'This order';
+        const reason = String((p as { cancellationReason?: unknown }).cancellationReason || '');
+        const message =
+          cause === 'system_auto_cancel' || reason.startsWith('AUTO_CANCELLED_')
+            ? reason === 'AUTO_CANCELLED_NO_PICKER_OR_RIDER_WITHIN_30_MINUTES'
+              ? `${label} was auto-cancelled — no picker or rider within 30 minutes.`
+              : `${label} was auto-cancelled — not delivered within 60 minutes.`
+            : cause === 'expiry'
+              ? `${label} was cancelled because it was not delivered within 2 hours.`
+              : cause === 'rider'
+                ? `${label} was cancelled.`
+                : `${label} was cancelled by the customer.`;
+        Alert.alert('Order cancelled', message);
+        if (wasActive) {
+          resetTo('Main');
+        }
+      }
     };
 
     const unsubs = [
       riderSocketService.on('order:assigned', handleAssigned),
+      riderSocketService.on('order:ready_for_dispatch', handleDispatchReady),
+      riderSocketService.on('order.handed_over', handleDispatchReady),
+      riderSocketService.on('order.hhd_scanned', handleDispatchReady),
+      riderSocketService.on('order.picked', handleDispatchReady),
       riderSocketService.on('order:taken', handleTaken),
+      riderSocketService.on('order:status', handleOrderStatus),
       riderSocketService.on('reconnect', handleReconnect),
       riderSocketService.on('chat:message', handleChatMessage),
       riderSocketService.on('support:chat', handleSupportChat),
     ];
     return () => unsubs.forEach(u => u());
-  }, [state.isAuthenticated, state.accountStatus, actions, showOrder]);
+  }, [
+    state.isAuthenticated,
+    state.accountStatus,
+    actions,
+    showOrder,
+    refreshOrdersFromServer,
+  ]);
 
   // ─── WebSocket: rider:docs_required (all authenticated riders) ────────────
   useEffect(() => {
@@ -324,6 +477,16 @@ export function RiderRealtimeServices() {
         handleApproved();
       } else if (status === 'rejected' || status === 'application_rejected') {
         handleRejected();
+      } else if (
+        status === 'suspended' ||
+        status === 'inactive' ||
+        status === 'blocked' ||
+        status === 'deactivated'
+      ) {
+        // Stop duty locally; next API call returns ACCOUNT_SUSPENDED.
+        actions.patch({isOnline: false, isOnBreak: false});
+        void stopDutyService().catch(() => undefined);
+        setLocationSharingEnabled(false);
       }
     };
     const unsubs = [
@@ -344,6 +507,12 @@ export function RiderRealtimeServices() {
       const s = stateRef.current;
       if (!s.isAuthenticated || s.accountStatus !== 'approved') {
         return;
+      }
+      // Catch offers that arrived while backgrounded (handover / sweeper).
+      if (s.isOnline && !s.isOnBreak) {
+        refreshOrdersFromServer({offerPopup: true});
+      } else {
+        refreshOrdersFromServer({offerPopup: false});
       }
       // A reject tapped on the alert while backgrounded is only recorded to
       // storage there — the API call happens once the app is alive again.
@@ -389,7 +558,31 @@ export function RiderRealtimeServices() {
     };
     const sub = AppState.addEventListener('change', handleAppState);
     return () => sub.remove();
-  }, [showOrder]);
+  }, [showOrder, refreshOrdersFromServer]);
+
+  // ─── Reliable poll while online (missed socket / sweeper lag) ─────────────
+  useEffect(() => {
+    if (
+      !state.isAuthenticated ||
+      state.accountStatus !== 'approved' ||
+      !state.isOnline ||
+      state.isOnBreak
+    ) {
+      return;
+    }
+    // Faster than the Orders-tab 30s poll so store-wide offers from the
+    // backend offer sweeper (~30s) surface on Home without a tab switch.
+    const iv = setInterval(() => {
+      refreshOrdersFromServer({offerPopup: false});
+    }, 15_000);
+    return () => clearInterval(iv);
+  }, [
+    state.isAuthenticated,
+    state.accountStatus,
+    state.isOnline,
+    state.isOnBreak,
+    refreshOrdersFromServer,
+  ]);
 
   // ─── FCM foreground message handler ──────────────────────────────────────
   useEffect(() => {
@@ -403,8 +596,54 @@ export function RiderRealtimeServices() {
     const unsubscribe = messaging.onMessage(async (message: RemoteMessage) => {
       const data = message.data ?? {};
       if (data.type === 'order:taken' && data.orderId) {
-        actions.dismissIncomingOrderById(String(data.orderId));
+        const takenId = String(data.orderId);
+        actions.dismissIncomingOrderById(takenId);
         void dismissIncomingOrderAlert();
+        const prev = stateRef.current;
+        if (prev.orders.some(o => o.id === takenId && !o.assignedToMe)) {
+          actions.patch({
+            orders: prev.orders.filter(
+              o => o.id !== takenId || Boolean(o.assignedToMe),
+            ),
+          });
+        }
+        refreshOrdersFromServer({offerPopup: false});
+        return;
+      }
+      if (
+        (data.type === 'order:cancelled' ||
+          data.riderStage === 'cancelled' ||
+          data.status === 'cancelled') &&
+        data.orderId
+      ) {
+        const orderId = String(data.orderId);
+        const cause = String(data.cause || 'customer');
+        if (
+          cause === 'rider' &&
+          (stateRef.current.cancelStage === 'form' ||
+            stateRef.current.cancelStage === 'done')
+        ) {
+          return;
+        }
+        const wasActive = stateRef.current.activeId === orderId;
+        actions.clearCancelledOrder(orderId);
+        void dismissIncomingOrderAlert();
+        if (wasActive) {
+          const label = data.orderNum ? `Order ${String(data.orderNum)}` : 'This order';
+          const reason = String(data.cancellationReason || '');
+          const alertBody =
+            cause === 'system_auto_cancel' || reason.startsWith('AUTO_CANCELLED_')
+              ? reason === 'AUTO_CANCELLED_NO_PICKER_OR_RIDER_WITHIN_30_MINUTES'
+                ? `${label} was auto-cancelled — no picker or rider within 30 minutes.`
+                : `${label} was auto-cancelled — not delivered within 60 minutes.`
+              : cause === 'expiry'
+                ? `${label} was cancelled because it was not delivered within 2 hours.`
+                : cause === 'rider'
+                  ? `${label} was cancelled.`
+                  : `${label} was cancelled by the customer.`;
+          Alert.alert('Order cancelled', alertBody);
+          resetTo('Main');
+        }
         return;
       }
       if (data.type !== 'order:assigned') {
@@ -416,7 +655,13 @@ export function RiderRealtimeServices() {
       }
     });
     return () => unsubscribe?.();
-  }, [state.isAuthenticated, state.accountStatus, actions, showOrder]);
+  }, [
+    state.isAuthenticated,
+    state.accountStatus,
+    actions,
+    showOrder,
+    refreshOrdersFromServer,
+  ]);
 
   // ─── FCM notification tap: background → foreground ───────────────────────
   useEffect(() => {

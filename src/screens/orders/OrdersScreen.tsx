@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Pressable, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Alert, AppState, DeviceEventEmitter, Pressable, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
 import {AppText} from '../../components/common/AppText';
@@ -17,12 +17,14 @@ import {
 } from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
 import {profileApi} from '../../services/api/profileApi';
+import {riderApi} from '../../services/api/riderApi';
 import {bulkApi} from '../../services/api/bulkApi';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {clearedOrderPatch} from '../../constants/vehicles';
 import {getAppConfig} from '../../config/appConfig';
 import type {BulkBatchStatus, FlowScreen} from '../../types';
 import {colors} from '../../theme';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 
 const FLOW_ROUTE: Record<
   string,
@@ -60,10 +62,13 @@ export function OrdersScreen() {
   const isBulk = deliveryMode(state) === 'bulk';
   const avail = availableOrders(state);
   const mine = acceptedOrders(state);
+  const layout = useResponsiveLayout();
+  const wide = layout.columns >= 2;
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const prevVehicleRef = useRef(state.vehicleType);
+  const expiryRefresh = useRef(false);
 
   const fetchOrders = useCallback(async () => {
     const mode = deliveryMode(stateRef.current);
@@ -160,11 +165,78 @@ export function OrdersScreen() {
     }
   }, [actions]);
 
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      if (next === 'active') {
+        void fetchOrders();
+      }
+    });
+    const refreshSub = DeviceEventEmitter.addListener('rider:orders_refresh', () => {
+      void fetchOrders();
+    });
+    return () => {
+      sub.remove();
+      refreshSub.remove();
+    };
+  }, [fetchOrders]);
+
+  const handleExpired = useCallback(() => {
+    if (expiryRefresh.current) {
+      return;
+    }
+    expiryRefresh.current = true;
+    void fetchOrders().finally(() => {
+      expiryRefresh.current = false;
+    });
+  }, [fetchOrders]);
+
+  const requestCancel = (id: string, num: string) => {
+    if (acceptingId) {
+      return;
+    }
+    Alert.alert(
+      'Cancel this order?',
+      `${num} will be cancelled. The customer is notified, you are not paid for this delivery, and it will not be offered to another rider.`,
+      [
+        {text: 'Keep order', style: 'cancel'},
+        {
+          text: 'Cancel order',
+          style: 'destructive',
+          onPress: () => {
+            if (stateRef.current.cancelStage === 'form') {
+              return;
+            }
+            if (stateRef.current.activeId !== id) {
+              actions.switchActiveOrder(id);
+            }
+            actions.openCancel();
+          },
+        },
+      ],
+    );
+  };
+
   useFocusEffect(
     useCallback(() => {
-      fetchOrders();
-      // Fallback only — primary refresh is socket-driven (handover events).
-      const iv = setInterval(fetchOrders, 30000);
+      // Re-sync online flag before listing — backend demotes scope=all → mine
+      // when PickerUser.isOnline is false, which produced empty available lists
+      // while Home still showed a non-zero availableOrdersCount.
+      void (async () => {
+        try {
+          const dashRes = await riderApi.getDashboardToday();
+          if (dashRes.ok && typeof dashRes.data?.isOnline === 'boolean') {
+            actions.patch({
+              isOnline: dashRes.data.isOnline,
+              ...(dashRes.data.isOnline ? {} : {isOnBreak: false}),
+            });
+          }
+        } catch {
+          // Keep local flag; fetchOrders still runs.
+        }
+        void fetchOrders();
+      })();
+      // Fallback poll (global 15s poll also runs in RiderRealtimeServices).
+      const iv = setInterval(fetchOrders, 15000);
       const refresh = () => {
         void fetchOrders();
       };
@@ -181,7 +253,7 @@ export function OrdersScreen() {
         clearInterval(iv);
         offs.forEach(off => off());
       };
-    }, [fetchOrders]),
+    }, [actions, fetchOrders]),
   );
 
   // Vehicle change: clear stale lists immediately, then reload for the new mode.
@@ -227,8 +299,10 @@ export function OrdersScreen() {
         nav.navigate('Accept');
       } else {
         const msg =
-          result.appCode === 'ORDER_ALREADY_ASSIGNED'
-            ? 'Another rider has already accepted this order.'
+          result.appCode === 'ORDER_EXPIRED'
+            ? 'This order expired (60-minute delivery window) and was cancelled.'
+            : result.appCode === 'ORDER_ALREADY_ASSIGNED'
+              ? 'Another rider has already accepted this order.'
             : result.error || 'Could not accept order';
         actions.patch({ordersError: msg});
         Alert.alert('Could not accept', msg);
@@ -244,7 +318,7 @@ export function OrdersScreen() {
   };
 
   return (
-    <Screen contentContainerStyle={styles.body}>
+    <Screen contentContainerStyle={[styles.body, layout.isTablet && {paddingHorizontal: layout.horizontalPadding}]}>
       <AppText style={styles.title}>Live Orders</AppText>
       <AppText style={styles.sub}>
         {isBulk
@@ -310,12 +384,12 @@ export function OrdersScreen() {
                   Tap an order to switch to it — your progress on each is kept.
                 </AppText>
               )}
-              <View style={styles.list}>
+              <View style={wide ? styles.grid : styles.list}>
                 {mine.map(o => {
                   const isActive = o.id === state.activeId;
                   return (
+                    <View key={o.id} style={wide ? styles.gridItem : undefined}>
                     <ActiveOrderCard
-                      key={o.id}
                       isActive={isActive}
                       ctaLabel={
                         isActive ? undefined : 'Switch to this order →'
@@ -330,6 +404,11 @@ export function OrdersScreen() {
                       num={o.num}
                       deliver={o.deliver}
                       meta={`${o.distance} · ${o.items} items · ₹${o.payout}`}
+                      acceptedAt={o.acceptedAt}
+                      deliveryDeadlineAt={o.deliveryDeadlineAt}
+                      riderStage={o.riderStage}
+                      onExpired={handleExpired}
+                      onCancel={() => requestCancel(o.id, o.num)}
                       onPress={() => {
                         if (isActive) {
                           resume();
@@ -340,6 +419,7 @@ export function OrdersScreen() {
                         }
                       }}
                     />
+                    </View>
                   );
                 })}
               </View>
@@ -363,13 +443,14 @@ export function OrdersScreen() {
                 subtitle={state.ordersError}
               />
             ) : avail.length > 0 ? (
-              <View style={styles.list}>
+              <View style={wide ? styles.grid : styles.list}>
                 {avail.map(o => (
-                  <OrderCard
-                    key={o.id}
-                    order={o}
-                    onAccept={() => handleAccept(o.id)}
-                  />
+                  <View key={o.id} style={wide ? styles.gridItem : undefined}>
+                    <OrderCard
+                      order={o}
+                      onAccept={() => handleAccept(o.id)}
+                    />
+                  </View>
                 ))}
               </View>
             ) : (
@@ -452,4 +533,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   list: {gap: 12},
+  grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},
+  gridItem: {width: '48%', flexGrow: 1},
 });

@@ -26,6 +26,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
 import {useAppConfig} from '../../hooks/useAppConfig';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 import {authTargetError} from '../../utils/validation';
 import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
 
@@ -42,6 +43,7 @@ export function LoginScreen() {
   const {state, actions} = useRider();
   const enter = useScreenEnter();
   const cfg = useAppConfig();
+  const layout = useResponsiveLayout();
   const [sendError, setSendError] = useState('');
 
   const methods = cfg.emailLoginEnabled
@@ -112,17 +114,20 @@ export function LoginScreen() {
           style={styles.fill}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
-            contentContainerStyle={styles.scroll}
+            contentContainerStyle={[
+              styles.scroll,
+              layout.columns >= 2 && styles.scrollWide,
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <Animated.View style={enter}>
-              <View style={styles.logoWrap}>
+            <Animated.View style={[enter, layout.columns >= 2 && styles.wideRow]}>
+              <View style={[styles.logoWrap, layout.columns >= 2 && styles.widePane]}>
                 <View style={styles.logoTile}>
                   <Image source={logo} style={styles.logo} resizeMode="cover" />
                 </View>
               </View>
 
-              <View style={styles.card}>
+              <View style={[styles.card, layout.columns >= 2 && styles.widePane]}>
                 <AppText style={styles.title}>{title}</AppText>
                 <AppText style={styles.subtitle}>{subtitle}</AppText>
 
@@ -207,7 +212,11 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     flexGrow: 1,
     justifyContent: 'center',
+    width: '100%',
   },
+  scrollWide: {paddingHorizontal: 40},
+  wideRow: {flexDirection: 'row', alignItems: 'center', gap: 36, width: '100%'},
+  widePane: {flex: 1, minWidth: 0},
   logoWrap: {alignItems: 'center', marginBottom: 24, marginTop: 0},
   logoTile: {
     width: 88,

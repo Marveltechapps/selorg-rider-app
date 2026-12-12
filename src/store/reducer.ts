@@ -23,7 +23,7 @@ export type Action =
   | {type: 'ENTER_APP'}
   | {type: 'TOGGLE_ONLINE_ON'}
   | {type: 'TOGGLE_ONLINE_OFF'}
-  | {type: 'TOGGLE_BREAK'}
+  | {type: 'SET_BREAK'; onBreak: boolean}
   | {type: 'START_SHIFT'}
   | {type: 'TOGGLE_BULK_BAG'; bag: string}
   | {type: 'START_BULK_DELIVERY'}
@@ -36,6 +36,7 @@ export type Action =
   | {type: 'SHOW_INCOMING_ORDER'; payload: IncomingOrderPayload}
   | {type: 'DISMISS_INCOMING_ORDER'}
   | {type: 'DISMISS_INCOMING_ORDER_BY_ID'; orderId: string}
+  | {type: 'ORDER_REMOTE_CANCELLED'; orderId: string}
   | {type: 'SWITCH_ACTIVE_ORDER'; orderId: string};
 
 const clearedFlow = {
@@ -112,6 +113,13 @@ function activateOrder(state: RiderState, orderId: string, flow?: OrderFlowState
   const next = flow ?? parked[orderId] ?? freshFlow;
   return {
     ...state,
+    // Mark the claimed row so Available → My Orders flips immediately without
+    // waiting for the next assignorders poll (first-accept-wins UX).
+    orders: state.orders.map(o =>
+      o.id === orderId
+        ? {...o, assignedToMe: true, riderStage: o.riderStage === 'picked_up' || o.riderStage === 'at_store' ? o.riderStage : 'accepted'}
+        : o,
+    ),
     flowByOrder: {...parked, [orderId]: next},
     activeId: orderId,
     ...next,
@@ -258,9 +266,9 @@ export function reducer(state: RiderState, action: Action): RiderState {
     case 'TOGGLE_ONLINE_OFF':
       return {...state, isOnline: false, isOnBreak: false, activeShiftId: null};
 
-    case 'TOGGLE_BREAK':
+    case 'SET_BREAK':
       if (!state.isOnline) {return state;}
-      return {...state, isOnBreak: !state.isOnBreak};
+      return {...state, isOnBreak: action.onBreak};
 
     case 'START_SHIFT':
       return state.pickedShiftId
@@ -433,6 +441,40 @@ export function reducer(state: RiderState, action: Action): RiderState {
         return state;
       }
       return {...state, incomingOrderQueue: queue};
+    }
+
+    /**
+     * XAPP-01: customer (or ops) cancelled an order assigned to this rider.
+     * Drop the offer card, clear active/parked flow for that id, and prune lists.
+     */
+    case 'ORDER_REMOTE_CANCELLED': {
+      const {orderId} = action;
+      if (!orderId) {
+        return state;
+      }
+      let next = reducer(state, {type: 'DISMISS_INCOMING_ORDER_BY_ID', orderId});
+      const rest = {...next.flowByOrder};
+      delete rest[orderId];
+      const orders = next.orders.filter(o => o.id !== orderId);
+      if (next.activeId === orderId) {
+        next = {
+          ...next,
+          flowByOrder: rest,
+          orders,
+          ...clearedFlow,
+        };
+        const nextId = Object.keys(rest)[0];
+        if (nextId) {
+          return {
+            ...next,
+            flowByOrder: rest,
+            activeId: nextId,
+            ...rest[nextId],
+          };
+        }
+        return next;
+      }
+      return {...next, flowByOrder: rest, orders};
     }
 
     default:

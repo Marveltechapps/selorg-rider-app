@@ -10,10 +10,12 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {activeOrder} from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
+import {profileApi} from '../../services/api/profileApi';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {
   applyDetailCoords,
   pickupDestination,
+  pinFromHubs,
 } from '../../utils/mapCoords';
 import {openMapsNavigation} from '../../utils/openMaps';
 import {geocodePlace} from '../../services/maps/directions';
@@ -31,28 +33,44 @@ export function TravelScreen() {
   const [routeLabel, setRouteLabel] = useState<string | null>(null);
 
   useEffect(() => {
-    setDestination(pickupDestination(a, state.epHubId || state.obHub));
+    const hubId = state.epHubId || state.obHub;
+    const known = pickupDestination(a, hubId);
+    if (known) {
+      setDestination(known);
+    }
     if (!a?.id) {
       return;
     }
+    const orderId = a.id;
+    const seed = a;
     let cancelled = false;
     (async () => {
-      const detail = await orderApi.getOrderDetail(a.id);
-      if (cancelled || !detail.ok || !detail.data) {
-        return;
+      const detail = await orderApi.getOrderDetail(orderId);
+      let enriched = seed;
+      if (!cancelled && detail.ok && detail.data) {
+        enriched = applyDetailCoords(seed, detail.data);
+        actions.patch({
+          orders: ordersRef.current.map(o =>
+            o.id === orderId ? {...o, ...enriched} : o,
+          ),
+        });
       }
-      const enriched = applyDetailCoords(a, detail.data);
-      actions.patch({
-        orders: state.orders.map(o =>
-          o.id === a.id ? {...o, ...enriched} : o,
-        ),
-      });
-      let next = pickupDestination(enriched, state.epHubId || state.obHub);
-      if (!next) {
-        const label = [enriched.pickup, detail.data.pickup && typeof detail.data.pickup === 'object' ? detail.data.pickup.address : '']
+      let next = pickupDestination(enriched, hubId);
+      if (!next && detail.ok && detail.data) {
+        const pickup = detail.data.pickup;
+        const label = [
+          enriched.pickup,
+          pickup && typeof pickup === 'object' ? pickup.address : '',
+        ]
           .filter(Boolean)
           .join(', ');
-        next = await geocodePlace(label || enriched.pickup || a.pickup);
+        next = await geocodePlace(label || enriched.pickup || seed.pickup);
+      }
+      if (!next) {
+        const hubs = await profileApi.listHubs();
+        if (hubs.ok && Array.isArray(hubs.data)) {
+          next = pinFromHubs(hubs.data, hubId, enriched.pickup);
+        }
       }
       if (!cancelled && next) {
         setDestination(next);

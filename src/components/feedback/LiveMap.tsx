@@ -6,6 +6,8 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import {WebView} from 'react-native-webview';
+import {hasGoogleMapsKey} from '../../config/environment';
 import MapView, {
   Marker,
   Polyline,
@@ -27,7 +29,6 @@ import {
 } from '../../services/maps/directions';
 import {colors} from '../../theme';
 import {MapPlaceholder} from './MapPlaceholder';
-import {WebLiveMap} from './WebLiveMap';
 import {BikeMarkerView} from './BikeMarker';
 import {
   curvedPath,
@@ -125,10 +126,93 @@ function regionFor(points: LatLng[]): Region {
   };
 }
 
+function roundMapCoord(n: number): number {
+  return Math.round(n * 1e3) / 1e3;
+}
+
+/** OSM map used when Android has no Google Maps key (native MapView stays blank). */
+function WebFallbackMap({
+  rider,
+  destination,
+}: {
+  rider: LatLng | null;
+  destination: LatLng | null;
+}) {
+  const riderLat = rider ? roundMapCoord(rider.latitude) : null;
+  const riderLng = rider ? roundMapCoord(rider.longitude) : null;
+  const destLat = destination ? roundMapCoord(destination.latitude) : null;
+  const destLng = destination ? roundMapCoord(destination.longitude) : null;
+  const html = useMemo(
+    () => buildOsmHtml(riderLat, riderLng, destLat, destLng),
+    [riderLat, riderLng, destLat, destLng],
+  );
+  return (
+    <WebView
+      style={StyleSheet.absoluteFill}
+      originWhitelist={['*']}
+      source={{html}}
+      scrollEnabled={false}
+      javaScriptEnabled
+      setSupportMultipleWindows={false}
+    />
+  );
+}
+
+function buildOsmHtml(
+  riderLat: number | null,
+  riderLng: number | null,
+  destLat: number | null,
+  destLng: number | null,
+): string {
+  const rider =
+    riderLat != null && riderLng != null
+      ? `[${riderLat},${riderLng}]`
+      : 'null';
+  const dest =
+    destLat != null && destLng != null ? `[${destLat},${destLng}]` : 'null';
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>html,body,#map{height:100%;margin:0;background:#e6ede6}</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  var rider = ${rider};
+  var dest = ${dest};
+  var map = L.map('map', {zoomControl: false, attributionControl: false});
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
+  var pts = [];
+  if (rider) {
+    L.circleMarker(rider, {radius: 8, color: '#fff', weight: 2, fillColor: '#237227', fillOpacity: 1}).addTo(map);
+    pts.push(rider);
+  }
+  if (dest) {
+    L.marker(dest).addTo(map);
+    pts.push(dest);
+  }
+  if (pts.length >= 2) {
+    L.polyline(pts, {color: '#237227', weight: 4}).addTo(map);
+    map.fitBounds(pts, {padding: [48, 48]});
+  } else if (pts.length === 1) {
+    map.setView(pts[0], 15);
+  } else {
+    map.setView([13.0067, 80.2206], 12);
+  }
+</script>
+</body>
+</html>`;
+}
+
 /**
- * Live Google/Apple map with rider GPS + destination pin + driving route.
- * Falls back to a WebView Google Map, then the design SVG, if native maps
- * are not linked or coordinates are missing.
+ * Live map with rider GPS + destination pin + driving route.
+ * Android without a Google Maps key uses an OpenStreetMap WebView, because
+ * the native MapView renders a blank tile grid. Missing coordinates fall
+ * back to the design placeholder.
  */
 export function LiveMap({
   height,
@@ -147,6 +231,8 @@ export function LiveMap({
   const lastRouteOrigin = useRef<LatLng | null>(null);
   const fittedKey = useRef('');
   const followFrom = useRef<LatLng | null>(null);
+  const onRouteInfoRef = useRef(onRouteInfo);
+  onRouteInfoRef.current = onRouteInfo;
   const [mapReady, setMapReady] = useState(false);
   const [rider, setRider] = useState<GpsPoint | null>(
     () => getLastGpsPoint() || null,
@@ -197,11 +283,15 @@ export function LiveMap({
     };
   }, [fixedOrigin]);
 
-  const riderPoint: LatLng | null = fixedOrigin
-    ? fixedOrigin
-    : rider
-      ? {latitude: rider.latitude, longitude: rider.longitude}
-      : null;
+  const riderPoint = useMemo<LatLng | null>(() => {
+    if (fixedOrigin) {
+      return fixedOrigin;
+    }
+    if (!rider) {
+      return null;
+    }
+    return {latitude: rider.latitude, longitude: rider.longitude};
+  }, [fixedOrigin, rider]);
 
   useEffect(() => {
     fittedKey.current = '';
@@ -213,7 +303,7 @@ export function LiveMap({
   useEffect(() => {
     if (!riderPoint || !dest) {
       setRoute(null);
-      onRouteInfo?.(null);
+      onRouteInfoRef.current?.(null);
       return;
     }
     if (
@@ -230,14 +320,12 @@ export function LiveMap({
         return;
       }
       setRoute(next);
-      onRouteInfo?.(next);
+      onRouteInfoRef.current?.(next);
     })();
     return () => {
       cancelled = true;
     };
-    // onRouteInfo is optional UI glue; omit from deps to avoid refetch loops.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [riderPoint?.latitude, riderPoint?.longitude, dest?.latitude, dest?.longitude]);
+  }, [riderPoint, dest]);
 
   const routePoints = useMemo(() => {
     if (route?.points && route.points.length >= 2) {
@@ -353,12 +441,9 @@ export function LiveMap({
   }, [
     mapReady,
     animateBike,
-    riderPoint?.latitude,
-    riderPoint?.longitude,
-    rider?.heading,
-    rider?.speed,
-    dest?.latitude,
-    dest?.longitude,
+    riderPoint,
+    rider,
+    dest,
   ]);
 
   const wrapStyle: StyleProp<ViewStyle> = fill
@@ -375,21 +460,21 @@ export function LiveMap({
     </MapPlaceholder>
   );
 
-  const webFallback = (
-    <View style={wrapStyle} pointerEvents="box-none">
-      <WebLiveMap
-        origin={riderPoint}
-        destination={dest}
-        accent={accent}
-        animateBike={animateBike}
-        style={StyleSheet.absoluteFill}>
-        {children}
-      </WebLiveMap>
+  if (!dest && !riderPoint) {
+    return placeholder;
+  }
+
+  const mapShell = (
+    <View style={wrapStyle} collapsable={false} pointerEvents="box-none">
+      <WebFallbackMap rider={riderPoint} destination={dest} />
+      {children}
     </View>
   );
 
-  if (!dest && !riderPoint) {
-    return placeholder;
+  // Android MapView with an empty GOOGLE_MAPS_API_KEY draws a blank grid and
+  // hides the darkstore pin. OpenStreetMap still shows the location.
+  if (Platform.OS === 'android' && !hasGoogleMapsKey()) {
+    return mapShell;
   }
 
   const storeIsDest = direction === 'toStore';
@@ -401,9 +486,14 @@ export function LiveMap({
         : 0;
 
   return (
-    <MapErrorBoundary fallback={webFallback}>
+    <MapErrorBoundary fallback={mapShell}>
       <View style={wrapStyle} collapsable={false} pointerEvents="box-none">
         <MapView
+          key={
+            dest
+              ? `${dest.latitude.toFixed(5)},${dest.longitude.toFixed(5)}`
+              : 'gps'
+          }
           ref={mapRef}
           style={StyleSheet.absoluteFill}
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
@@ -471,5 +561,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.neutralTile,
   },
-  fill: {flex: 1},
+  fill: {flex: 1, minHeight: 260},
 });

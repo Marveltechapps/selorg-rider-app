@@ -33,7 +33,7 @@ import {
 } from '../../services/api/profileApi';
 import type {DocumentDto} from '../../types/api';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
-import {colors, radius} from '../../theme';
+import {colors} from '../../theme';
 
 type DocUiStatus = 'missing' | 'partial' | 'pending' | 'approved' | 'rejected';
 type SlotSide = KycDocumentSide | 'file';

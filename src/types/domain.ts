@@ -72,6 +72,10 @@ export interface Order {
   tip?: number | null;
   /** ISO timestamp of when the customer placed the order. */
   placedAt?: string | null;
+  /** ISO timestamp of when this rider accepted the order. */
+  acceptedAt?: string | null;
+  /** ISO timestamp when the 2-hour delivery window ends. */
+  deliveryDeadlineAt?: string | null;
 }
 
 export interface OrderItem {
@@ -94,6 +98,17 @@ export interface BulkOrder {
   orderId?: string;
   latitude?: number | null;
   longitude?: number | null;
+  paymentMode?: 'cod' | 'prepaid' | string;
+  codAmount?: number | null;
+}
+
+/** Cash the rider must send when this stop is cash on delivery. */
+export function codCollectedForStop(
+  stop: {codAmount?: number | null} | null | undefined,
+): number | undefined {
+  const amount = Number(stop?.codAmount);
+  if (!Number.isFinite(amount) || amount <= 0) return undefined;
+  return Math.round(amount);
 }
 
 export interface BulkStop extends BulkOrder {

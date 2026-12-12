@@ -3,6 +3,7 @@ import {
   API_BASE_URL as ENV_API_BASE_URL_DOT,
   APP_MODE as ENV_APP_MODE_DOT,
   DEV_API_BASE_URL as ENV_DEV_API_BASE_URL_DOT,
+  GOOGLE_MAPS_API_KEY as ENV_GOOGLE_MAPS_API_KEY_DOT,
   PROD_API_BASE_URL as ENV_PROD_API_BASE_URL_DOT,
 } from '@env';
 import {DEV_LAN_HOSTS} from './devHosts.generated';
@@ -146,11 +147,10 @@ function getDevApiCandidates(): string[] {
 
 function getApiBaseUrls(): string[] {
   // APP_MODE=production wins even in a debug build (useful for testing against
-  // https://api.selorg.com from Metro). A release build never falls back to the
-  // local dev candidates unless APP_MODE explicitly says development.
-  const isProduction =
-    ENV_APP_MODE === 'production' ||
-    (!__DEV__ && ENV_APP_MODE !== 'development');
+  // https://api.selorg.com from Metro). Release builds always stay on production,
+  // matching the Picker and HSD apps, so a local APP_MODE=development cannot ship
+  // a Play build that calls 127.0.0.1.
+  const isProduction = !__DEV__ || ENV_APP_MODE === 'production';
 
   if (isProduction) {
     return [
@@ -176,6 +176,15 @@ export function pinApiBaseUrl(url: string): void {
   if (next) {
     activeApiBaseUrl = next;
   }
+}
+
+/** Native Google Maps on Android stays blank without a real key. */
+export function hasGoogleMapsKey(): boolean {
+  const value = String(ENV_GOOGLE_MAPS_API_KEY_DOT || '').trim();
+  if (!value || value === 'your-google-maps-api-key') {
+    return false;
+  }
+  return value.length >= 20;
 }
 
 export const environment = {
