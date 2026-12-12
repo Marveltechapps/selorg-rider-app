@@ -1,4 +1,5 @@
 import {environment, getApiBaseUrl, pinApiBaseUrl} from '../../config/environment';
+import {reviewDemoResponse} from '../../demo/reviewDemo';
 import type {ServiceEnvelope} from '../../types/api';
 import {storageService, STORAGE_KEYS} from '../storage/storageService';
 
@@ -406,6 +407,16 @@ export async function request<T>(
     ...restInit
   } = init ?? {};
 
+  const demo = reviewDemoResponse<T>(path, {
+    method: String(restInit.method || 'GET'),
+    body: restInit.body,
+    token: _token,
+    skipAuth,
+  });
+  if (demo) {
+    return demo;
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'x-selorg-client': 'rider',
@@ -523,6 +534,14 @@ export async function requestMultipart<T>(
   formData: FormData,
   init?: {method?: string; idempotent?: boolean; skipRefresh?: boolean},
 ): Promise<ApiResult<T>> {
+  const demo = reviewDemoResponse<T>(path, {
+    method: init?.method ?? 'POST',
+    token: _token,
+  });
+  if (demo) {
+    return demo;
+  }
+
   const headers: Record<string, string> = {
     // Identifies the rider app so support and other routing use the Rider queues.
     'x-selorg-client': 'rider',

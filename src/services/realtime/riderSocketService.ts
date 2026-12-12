@@ -1,5 +1,6 @@
 import {io, type Socket} from 'socket.io-client';
 import {environment} from '../../config/environment';
+import {isReviewDemoToken} from '../../demo/reviewDemo';
 import {getToken} from '../api/client';
 
 type Listener = (payload: unknown) => void;
@@ -37,7 +38,11 @@ class RiderSocketService {
 
   connect(token?: string | null, hubKey?: string | null): void {
     const authToken = token || getToken();
-    if (!authToken || environment.useMockData) {
+    if (
+      !authToken ||
+      environment.useMockData ||
+      isReviewDemoToken(authToken)
+    ) {
       return;
     }
     this.hubKey = hubKey ?? this.hubKey;
