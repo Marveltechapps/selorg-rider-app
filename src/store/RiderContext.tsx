@@ -551,9 +551,13 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         try {
           const target =
             s.loginMethod === 'email' ? normalizeEmail(s.email) : s.phone;
-          const result = await authApi.sendOtp(s.loginMethod, target);
+          const intent = s.authIntent || 'login';
+          const result = await authApi.sendOtp(s.loginMethod, target, intent);
           if (!result.ok) {
-            if (result.appCode === 'ACCOUNT_NOT_FOUND') {
+            if (
+              result.appCode === 'ACCOUNT_NOT_FOUND' ||
+              result.appCode === 'USER_NOT_FOUND'
+            ) {
               p({loginNotFound: true});
             }
             return {ok: false, error: result.error};
@@ -580,8 +584,15 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
         const target =
           s.loginMethod === 'email' ? normalizeEmail(s.email) : s.phone;
-        const result = await authApi.resendOtp(s.loginMethod, target);
+        const intent = s.authIntent || 'login';
+        const result = await authApi.resendOtp(s.loginMethod, target, intent);
         if (!result.ok) {
+          if (
+            result.appCode === 'ACCOUNT_NOT_FOUND' ||
+            result.appCode === 'USER_NOT_FOUND'
+          ) {
+            p({loginNotFound: true});
+          }
           return {ok: false, error: result.error};
         }
         return {ok: true};
@@ -615,7 +626,10 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             intent,
           );
           if (!result.ok || !result.data) {
-            if (result.appCode === 'ACCOUNT_NOT_FOUND') {
+            if (
+              result.appCode === 'ACCOUNT_NOT_FOUND' ||
+              result.appCode === 'USER_NOT_FOUND'
+            ) {
               p({loginNotFound: true, otpError: result.error || ''});
             } else {
               p({
@@ -626,6 +640,22 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
             return {ok: false, error: result.error};
           }
           const data = result.data;
+          // Mirror Picker app: reject cross-role email/phone sessions early.
+          if (data.user?.workforceRole === 'picker') {
+            await clearToken();
+            await storageService.remove(STORAGE_KEYS.user);
+            p({
+              isAuthenticated: false,
+              otpError:
+                'This account is registered as a Picker. Please use the Picker app.',
+              otp: '',
+            });
+            return {
+              ok: false,
+              error:
+                'This account is registered as a Picker. Please use the Picker app.',
+            };
+          }
           const route = nextRouteFromScreen(data.nextScreen, data.user);
           const patch: Partial<RiderState> = {
             isAuthenticated: true,

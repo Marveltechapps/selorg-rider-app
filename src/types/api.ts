@@ -26,6 +26,9 @@ export interface AuthUserDto {
   status: string;
   onboardingCompleted: boolean;
   rejectedReason: string | null;
+  /** Account type from picker_users — Rider app must reject `picker`. */
+  workforceRole?: 'picker' | 'rider' | null;
+  role?: string | null;
 }
 
 export interface VerifyOtpData {

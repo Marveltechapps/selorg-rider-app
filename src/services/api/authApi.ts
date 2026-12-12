@@ -23,13 +23,14 @@ function normalizeTarget(method: LoginMethod, target: string): string {
 export type SendOtpData = {
   channel?: string;
   message?: string;
-  deliveryStatus?: 'sent' | 'failed';
+  deliveryStatus?: 'sent' | 'failed' | 'pending';
 };
 
 /**
  * Backend must never return a usable OTP to the client. Strip it if present.
- * Treat deliveryStatus === 'failed' as a hard send failure (parity with
- * Customer Web warnIfUndelivered, but Rider blocks navigation).
+ * Non-production may return success with deliveryStatus=failed while logging the
+ * OTP server-side — keep ok:true so email login can continue from the log.
+ * Production failures arrive as HTTP 4xx/5xx and stay ok:false.
  */
 function normalizeSendOtpResult(
   result: ApiResult<SendOtpData>,
@@ -42,24 +43,20 @@ function normalizeSendOtpResult(
     const copy = {...data} as SendOtpData & {otp?: unknown};
     delete copy.otp;
     result.data = copy;
-    if (copy.deliveryStatus === 'failed') {
-      return {
-        ok: false,
-        data: copy,
-        error: copy.message || 'Unable to send OTP. Please try again.',
-        appCode: 'OTP_PROVIDER_ERROR',
-        status: 502,
-      };
-    }
   }
   return result;
 }
 
 export interface AuthApi {
-  sendOtp(method: LoginMethod, target: string): Promise<ApiResult<SendOtpData>>;
+  sendOtp(
+    method: LoginMethod,
+    target: string,
+    intent?: 'login' | 'signup' | null,
+  ): Promise<ApiResult<SendOtpData>>;
   resendOtp(
     method: LoginMethod,
     target: string,
+    intent?: 'login' | 'signup' | null,
   ): Promise<ApiResult<SendOtpData>>;
   verifyOtp(
     method: LoginMethod,
@@ -72,13 +69,17 @@ export interface AuthApi {
 }
 
 export const authApi: AuthApi = {
-  async sendOtp(method, target) {
+  async sendOtp(method, target, intent) {
     const normalized = normalizeTarget(method, target);
     const result =
       method === 'email' || isEmail(normalized)
         ? await request<SendOtpData>('/picker/auth/send-otp-email', {
             method: 'POST',
-            body: JSON.stringify({email: normalized}),
+            body: JSON.stringify({
+              email: normalized,
+              // Email login must gate unknown accounts on send (USER_NOT_FOUND).
+              intent: intent || 'login',
+            }),
             skipAuth: true,
           })
         : await request<SendOtpData>('/picker/auth/send-otp', {
@@ -92,13 +93,16 @@ export const authApi: AuthApi = {
     return normalizeSendOtpResult(result);
   },
 
-  async resendOtp(method, target) {
+  async resendOtp(method, target, intent) {
     const normalized = normalizeTarget(method, target);
     const result =
       method === 'email' || isEmail(normalized)
         ? await request<SendOtpData>('/picker/auth/resend-otp-email', {
             method: 'POST',
-            body: JSON.stringify({email: normalized}),
+            body: JSON.stringify({
+              email: normalized,
+              intent: intent || 'login',
+            }),
             skipAuth: true,
           })
         : await request<SendOtpData>('/picker/auth/resend-otp', {

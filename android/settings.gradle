@@ -9,22 +9,24 @@ includeBuild('../node_modules/@react-native/gradle-plugin')
 // segments are 16 KB-aligned. Prebuilt Maven artifacts for RN 0.75.4 are 4 KB.
 // Use a no-space path copy: Hermes CMake fails when the project path contains spaces
 // ("Selorg Final"). Sync via scripts/prepare-rn-16kb-source.sh before release builds.
+// Optional for local debug (4 KB page devices). For 16 KB page release builds,
+// run: node scripts/prepare-rn-16kb-source.js
 def rnFromSourceDir = file("/tmp/rn-075")
-if (!rnFromSourceDir.exists()) {
-    throw new GradleException(
-        "Missing /tmp/rn-075. Run: node scripts/prepare-rn-16kb-source.js")
-}
-includeBuild(rnFromSourceDir) {
-    dependencySubstitution {
-        substitute(module("com.facebook.react:react-android"))
-                .using(project(":packages:react-native:ReactAndroid"))
-        substitute(module("com.facebook.react:react-native"))
-                .using(project(":packages:react-native:ReactAndroid"))
-        substitute(module("com.facebook.react:hermes-android"))
-                .using(project(":packages:react-native:ReactAndroid:hermes-engine"))
-        substitute(module("com.facebook.react:hermes-engine"))
-                .using(project(":packages:react-native:ReactAndroid:hermes-engine"))
+if (rnFromSourceDir.exists()) {
+    includeBuild(rnFromSourceDir) {
+        dependencySubstitution {
+            substitute(module("com.facebook.react:react-android"))
+                    .using(project(":packages:react-native:ReactAndroid"))
+            substitute(module("com.facebook.react:react-native"))
+                    .using(project(":packages:react-native:ReactAndroid"))
+            substitute(module("com.facebook.react:hermes-android"))
+                    .using(project(":packages:react-native:ReactAndroid:hermes-engine"))
+            substitute(module("com.facebook.react:hermes-engine"))
+                    .using(project(":packages:react-native:ReactAndroid:hermes-engine"))
+        }
     }
+} else {
+    println("WARN: /tmp/rn-075 missing — using Maven RN artifacts (OK for 4 KB page devices).")
 }
 
 // Native outputs go to a short path. Long checkout paths (e.g. OneDrive /

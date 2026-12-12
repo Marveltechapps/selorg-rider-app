@@ -25,7 +25,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {profileApi, type KycDocumentType, type KycDocumentSide} from '../../services/api/profileApi';
 import {
-  captureCameraPhoto,
+  captureFacePhoto,
   pickDocumentImage,
   type PickedDocumentImage,
 } from '../../services/media/pickDocumentImage';
@@ -141,7 +141,7 @@ export function ReuploadDocsScreen() {
   async function handleFace() {
     try {
       setItemState('face_photo', 'uploading');
-      const picked = await captureCameraPhoto();
+      const picked = await captureFacePhoto();
       if (!picked) {
         setItemState('face_photo', 'idle');
         return;
