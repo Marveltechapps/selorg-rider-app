@@ -5,11 +5,13 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {
   GearIcon,
+  MapPinIcon,
   DocumentIcon,
   MoneyIcon,
   WalletIcon,
   BellIcon,
   HeadphonesIcon,
+  LogoutIcon,
 } from '../../components/common/Icons';
 import {GradientView} from '../../components/common/GradientView';
 import {StatTile} from '../../components/cards/StatTile';
@@ -94,6 +96,13 @@ export function ProfileScreen() {
     {
       title: t('profile.account'),
       items: [
+        {
+          icon: <MapPinIcon size={16} color={colors.primary} />,
+          bg: colors.primaryTint,
+          label: 'Hub',
+          sub: 'Request a move to another hub',
+          route: 'HubChange',
+        },
         {
           icon: <DocumentIcon size={16} color={colors.primary} />,
           bg: colors.primaryTint,
@@ -273,6 +282,7 @@ export function ProfileScreen() {
           <OutlineButton
             label={t('profile.logout')}
             tone="danger"
+            leading={<LogoutIcon size={18} color={colors.danger} />}
             onPress={() => {
               void actions.logout();
             }}

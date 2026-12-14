@@ -10,6 +10,7 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
+import {useHubDataVersion} from '../../hooks/useHubDataVersion';
 import {selectBulk} from '../../store/selectors';
 import {bulkApi} from '../../services/api/bulkApi';
 import {getCurrentPosition} from '../../services/location/locationTracker';
@@ -24,6 +25,8 @@ export function BulkActiveScreen() {
   const b = selectBulk(state);
   const cur = b.current;
   const {callState, requestCall} = useMaskedCall();
+  // Re-render when the live hub list changes so the hub pin follows admin edits.
+  useHubDataVersion();
 
   const phaseAction = async () => {
     if (state.bulkStopPhase === 'arrived') {

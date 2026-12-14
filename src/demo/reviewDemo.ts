@@ -168,6 +168,14 @@ function freshState() {
     tickets: [] as SupportTicketDto[],
     notificationRead: false,
     seq: 0,
+    hubRequest: null as null | {
+      status: 'pending' | 'rejected';
+      toHubKey: string;
+      toHubName: string;
+      reason: string;
+      requestedAt: string;
+      decisionNote: string | null;
+    },
   };
 }
 
@@ -512,6 +520,44 @@ function handleSession(
         };
       }
       return ok({...demo.profile});
+    case 'GET /picker/hub-change':
+      return ok({
+        current: {id: HUB.id, name: HUB.name, address: HUB.address},
+        locked: true,
+        request: demo.hubRequest,
+        notice: null,
+      });
+    case 'POST /picker/hub-change': {
+      const hubId = String(body.hubId || '');
+      const reason = String(body.reason || '').trim();
+      if (reason.length < 5) {
+        return fail(400, 'Tell us why you want to move, in at least 5 characters.');
+      }
+      if (!hubId || hubId === HUB.id) {
+        return fail(400, 'Choose a different hub.');
+      }
+      demo.hubRequest = {
+        status: 'pending',
+        toHubKey: hubId,
+        toHubName: hubId === 'DS-TNagar-01' ? 'T. Nagar Darkstore' : hubId,
+        reason,
+        requestedAt: now,
+        decisionNote: null,
+      };
+      return ok({
+        current: {id: HUB.id, name: HUB.name, address: HUB.address},
+        locked: true,
+        request: demo.hubRequest,
+        notice: null,
+      });
+    }
+    case 'POST /picker/hub-change/acknowledge':
+      return ok({
+        current: {id: HUB.id, name: HUB.name, address: HUB.address},
+        locked: true,
+        request: demo.hubRequest,
+        notice: null,
+      });
     case 'GET /picker/work-locations':
       return ok([
         {
@@ -519,6 +565,12 @@ function handleSession(
           name: HUB.name,
           address: HUB.address,
           coordinates: {latitude: HUB.latitude, longitude: HUB.longitude},
+          isActive: true,
+        },
+        {
+          id: 'DS-TNagar-01',
+          name: 'T. Nagar Darkstore',
+          address: 'Usman Road, T. Nagar, Chennai',
           isActive: true,
         },
       ]);

@@ -12,6 +12,7 @@ import {
   clearToken,
   hydrateToken,
   setUnauthorizedHandler,
+  tryRefreshToken,
 } from '../services/api/client';
 import {profileApi} from '../services/api/profileApi';
 import {configApi} from '../services/api/configApi';
@@ -166,7 +167,8 @@ interface RiderActions {
 
   setContactVia(v: ContactVia): void;
   setChatInput(v: string): void;
-  sendChat(): Promise<void>;
+  /** Sends the typed support message. Resolves to an error message, or null on success. */
+  sendChat(): Promise<string | null>;
   receiveChat(text: string): void;
 
   openCancel(): void;
@@ -306,6 +308,14 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           return;
         }
 
+        // Rotate an expired JWT before the first profile call so a night of
+        // idle time does not look like a forced logout on cold start.
+        try {
+          await tryRefreshToken();
+        } catch {
+          // Keep the stored token; profile fetch + 401 interceptor handle revoke.
+        }
+
         // Load cached user from storage.
         const storedUser = await storageService.get(STORAGE_KEYS.user);
         if (storedUser) {
@@ -329,9 +339,15 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         }
         if (!profile.ok || !profile.data) {
           // API failed — already restored from cache above (if available).
-          if (!user) {
+          // A dropped network or a refresh that could not reach the server
+          // must not erase a token that is still in storage.
+          const keepSession =
+            profile.status === 0 || profile.appCode === 'AUTH_REFRESH_UNAVAILABLE';
+          if (!user && !keepSession) {
             await clearToken();
             await storageService.remove(STORAGE_KEYS.user);
+            finishUnauthenticated();
+          } else if (!user && keepSession) {
             finishUnauthenticated();
           }
           return;
@@ -867,16 +883,29 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
         const s = stateRef.current;
         const t = s.chatInput.trim();
         if (!t) {
-          return;
+          return null;
         }
         dispatch({type: 'SEND_CHAT'});
         const sent = await supportApi.sendChatMessage(t);
+        if (!sent.ok) {
+          // Drop the optimistic bubble and give the text back, so the rider
+          // sees the failure instead of a message that silently vanishes on
+          // the next poll.
+          const cur = stateRef.current;
+          const idx = cur.chat.map(m => m.me && m.text === t).lastIndexOf(true);
+          p({
+            chat: idx >= 0 ? cur.chat.filter((_, i) => i !== idx) : cur.chat,
+            chatInput: cur.chatInput ? cur.chatInput : t,
+          });
+          return sent.error || 'Message not sent. Please try again.';
+        }
         const msgs = await supportApi.getChatMessages();
-        if (sent.ok && msgs.ok && msgs.data?.messages) {
+        if (msgs.ok && msgs.data?.messages) {
           p({
             chat: msgs.data.messages.map(m => ({me: m.me, text: m.text})),
           });
         }
+        return null;
       },
       receiveChat: text => dispatch({type: 'RECEIVE_CHAT', text}),
 

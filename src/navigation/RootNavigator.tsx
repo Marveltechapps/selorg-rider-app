@@ -61,6 +61,7 @@ import {WalletScreen} from '../screens/profile/WalletScreen';
 import {NotificationsScreen} from '../screens/profile/NotificationsScreen';
 import {SupportScreen} from '../screens/profile/SupportScreen';
 import {SettingsScreen} from '../screens/profile/SettingsScreen';
+import {HubChangeScreen} from '../screens/profile/HubChangeScreen';
 import {PrivacyScreen} from '../screens/profile/PrivacyScreen';
 import {TermsScreen} from '../screens/profile/TermsScreen';
 
@@ -316,6 +317,7 @@ export function RootNavigator() {
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="Support" component={SupportScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
+          <Stack.Screen name="HubChange" component={HubChangeScreen} />
           <Stack.Screen name="Privacy" component={PrivacyScreen} />
           <Stack.Screen name="Terms" component={TermsScreen} />
         </Stack.Navigator>

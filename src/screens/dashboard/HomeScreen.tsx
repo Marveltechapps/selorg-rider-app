@@ -35,6 +35,7 @@ import {dummyOrdersForHub} from '../../mock/orders';
 import type {DashboardTodayDto, IncentiveTodayDto} from '../../types/api';
 import {colors, radius, shadow} from '../../theme';
 import {useT} from '../../i18n';
+import {HubChangeBanner} from '../../components/hub/HubChangeBanner';
 import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 
 function firstName(full: string): string {
@@ -71,6 +72,9 @@ const ITEM_LABEL: Record<string, string> = {
 export function HomeScreen() {
   const nav = useAppNavigation();
   const {state, actions} = useRider();
+  const onHubChanged = useCallback((id: string) => {
+    actions.patch({epHubId: id});
+  }, [actions]);
   const t = useT();
   const layout = useResponsiveLayout();
   const wide = layout.columns >= 2;
@@ -368,6 +372,8 @@ export function HomeScreen() {
           </AppText>
         </View>
       </View>
+
+      <HubChangeBanner onHubId={onHubChanged} />
 
       {/* docs required banner — shown when admin requests information */}
       {state.accountStatus === 'docs_required' && (

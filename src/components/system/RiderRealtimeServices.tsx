@@ -29,6 +29,8 @@ import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {getToken} from '../../services/api/client';
 import {navigate, resetTo} from '../../navigation/navigationRef';
 import {orderApi} from '../../services/api/orderApi';
+import {profileApi} from '../../services/api/profileApi';
+import {setLiveHubs} from '../../utils/mapCoords';
 import type {IncomingOrderPayload, Order} from '../../types';
 import {storageService, STORAGE_KEYS} from '../../services/storage/storageService';
 
@@ -311,6 +313,49 @@ export function RiderRealtimeServices() {
     },
     [actions, showOrder],
   );
+
+  // ─── Hub data: live from the server, refreshed when the admin edits it ────
+  useEffect(() => {
+    if (!state.isAuthenticated) {
+      setLiveHubs([]);
+      return;
+    }
+    let alive = true;
+    const loadHubs = async () => {
+      const res = await profileApi.listHubs();
+      if (alive && res.ok && Array.isArray(res.data)) {
+        setLiveHubs(res.data);
+        DeviceEventEmitter.emit('hub:updated');
+      }
+    };
+    void loadHubs();
+    // Dark store renamed / moved / deactivated in the dashboard.
+    const offUpdated = riderSocketService.on('hub:updated', () => {
+      void loadHubs();
+    });
+    // Admin assigned this rider to a different hub: switch now so the socket
+    // joins the new hub room and available orders come from the new store.
+    const offChanged = riderSocketService.on('workforce:hub-changed', (raw: unknown) => {
+      const hubId = String((raw as {hubId?: unknown} | null)?.hubId || '').trim();
+      if (hubId) {
+        actions.patch({epHubId: hubId});
+      }
+      void loadHubs();
+      void refreshOrdersFromServer();
+    });
+    const onResume = AppState.addEventListener('change', next => {
+      if (next === 'active') {
+        void loadHubs();
+      }
+    });
+    return () => {
+      alive = false;
+      offUpdated();
+      offChanged();
+      onResume.remove();
+    };
+  }, [state.isAuthenticated, actions, refreshOrdersFromServer]);
+
 
   // ─── WebSocket: order:assigned ────────────────────────────────────────────
   useEffect(() => {

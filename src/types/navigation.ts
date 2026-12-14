@@ -62,6 +62,7 @@ export type RootStackParamList = {
   Notifications: undefined;
   Support: undefined;
   Settings: undefined;
+  HubChange: undefined;
   Privacy: undefined;
   Terms: undefined;
 };

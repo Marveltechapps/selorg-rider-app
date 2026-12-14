@@ -8,6 +8,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {colors, radius} from '../../theme';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
+import {openLegalPage} from '../../constants/legal';
 
 const logo = require('../../assets/images/selorg-logo.png');
 
@@ -55,8 +56,14 @@ export function AuthLandingScreen() {
           </View>
 
           <AppText style={styles.legal}>
-            By continuing you agree to Selorg's{'\n'}Terms of Service & Privacy
-            Policy
+            By continuing you agree to Selorg's{'\n'}
+            <AppText style={styles.legalLink} onPress={() => { void openLegalPage('terms'); }}>
+              Terms of Service
+            </AppText>
+            {' & '}
+            <AppText style={styles.legalLink} onPress={() => { void openLegalPage('privacy'); }}>
+              Privacy Policy
+            </AppText>
           </AppText>
         </Animated.View>
       </SafeAreaView>
@@ -102,6 +109,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textFaint,
     marginTop: 20,
+    lineHeight: 16,
+  },
+  legalLink: {
+    fontWeight: '700',
+    fontSize: 11,
+    color: colors.primary,
     lineHeight: 16,
   },
 });

@@ -8,6 +8,7 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
+import {useHubDataVersion} from '../../hooks/useHubDataVersion';
 import {activeOrder} from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
 import {profileApi} from '../../services/api/profileApi';
@@ -31,6 +32,7 @@ export function TravelScreen() {
     () => pickupDestination(a, state.epHubId || state.obHub),
   );
   const [routeLabel, setRouteLabel] = useState<string | null>(null);
+  const hubVersion = useHubDataVersion();
 
   useEffect(() => {
     const hubId = state.epHubId || state.obHub;
@@ -81,7 +83,7 @@ export function TravelScreen() {
     };
     // Intentionally depend on order id + hub only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [a?.id, state.epHubId, state.obHub]);
+  }, [a?.id, state.epHubId, state.obHub, hubVersion]);
 
   useEffect(() => {
     if (!a?.id) {

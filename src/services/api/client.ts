@@ -14,6 +14,12 @@ function apiHosts(): string[] {
 }
 
 const PROBE_TIMEOUT_MS = 2500;
+
+/** Registered by the socket module so a rotated JWT reaches the handshake without a client import cycle. */
+let onAccessTokenRefreshed: ((token: string) => void) | null = null;
+export function setAccessTokenRefreshListener(listener: (token: string) => void): void {
+  onAccessTokenRefreshed = listener;
+}
 let reachablePinned = false;
 let probeInFlight: Promise<boolean> | null = null;
 
@@ -139,7 +145,8 @@ async function fetchWithHostFallback(
 }
 
 let _token: string | null = null;
-let _refreshing: Promise<boolean> | null = null;
+type RefreshOutcome = 'ok' | 'rejected' | 'unavailable';
+let _refreshing: Promise<RefreshOutcome> | null = null;
 let _onUnauthorized: (() => void) | null = null;
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
@@ -341,9 +348,9 @@ async function parseEnvelope<T>(res: Response): Promise<{
   }
 }
 
-async function tryRefreshToken(): Promise<boolean> {
+export async function tryRefreshToken(): Promise<RefreshOutcome> {
   if (!_token) {
-    return false;
+    return 'rejected';
   }
   if (_refreshing) {
     return _refreshing;
@@ -358,16 +365,20 @@ async function tryRefreshToken(): Promise<boolean> {
         },
       });
       if ('networkError' in fetched) {
-        return false;
+        return 'unavailable';
+      }
+      if (fetched.res.status >= 500) {
+        return 'unavailable';
       }
       const {envelope} = await parseEnvelope<{token: string}>(fetched.res);
       if (envelope?.success && envelope.data?.token) {
         saveToken(envelope.data.token);
-        return true;
+        onAccessTokenRefreshed?.(envelope.data.token);
+        return 'ok';
       }
-      return false;
+      return 'rejected';
     } catch {
-      return false;
+      return 'unavailable';
     } finally {
       _refreshing = null;
     }
@@ -460,8 +471,17 @@ export async function request<T>(
 
   if (res.status === 401 && !skipAuth && !skipRefresh) {
     const refreshed = await tryRefreshToken();
-    if (refreshed) {
+    if (refreshed === 'ok') {
       return request<T>(path, {...init, skipRefresh: true});
+    }
+    if (refreshed === 'unavailable') {
+      return {
+        ok: false,
+        data: null as unknown as T,
+        error: 'Network unavailable.',
+        status: 0,
+        appCode: 'AUTH_REFRESH_UNAVAILABLE',
+      };
     }
     if (!skipUnauthorized) {
       // The handler owns credential clearing. This used to call `clearToken()`
@@ -583,11 +603,20 @@ export async function requestMultipart<T>(
 
   if (res.status === 401 && !init?.skipRefresh) {
     const refreshed = await tryRefreshToken();
-    if (refreshed) {
+    if (refreshed === 'ok') {
       return requestMultipart<T>(path, formData, {
         ...init,
         skipRefresh: true,
       });
+    }
+    if (refreshed === 'unavailable') {
+      return {
+        ok: false,
+        data: null as unknown as T,
+        error: 'Network unavailable.',
+        status: 0,
+        appCode: 'AUTH_REFRESH_UNAVAILABLE',
+      };
     }
     void clearToken();
     _onUnauthorized?.();

@@ -1,6 +1,18 @@
 import type {LatLngPoint, Order} from '../types';
 import type {HubDto, OrderDetailDto} from '../types/api';
-import {HUBS} from '../mock/onboarding';
+
+/**
+ * Hubs as the server last reported them (GET /picker/work-locations).
+ * Refreshed on login, app resume and on the `hub:updated` /
+ * `workforce:hub-changed` socket events, so a dark store moved in the admin
+ * dashboard moves here too. The old fallback was a hard-coded mock list,
+ * which pinned riders to stale coordinates.
+ */
+let liveHubs: HubDto[] = [];
+
+export function setLiveHubs(hubs: HubDto[] | null | undefined): void {
+  liveHubs = Array.isArray(hubs) ? hubs : [];
+}
 
 export function toLatLng(
   lat?: number | string | null,
@@ -20,7 +32,7 @@ export function toLatLng(
   return {latitude, longitude};
 }
 
-/** Hub pin from mock HUBS or API HubDto coordinates. */
+/** Hub pin from the given HubDto, else from the live hub list. */
 export function hubLatLng(
   hubId?: string | null,
   hubDto?: HubDto | null,
@@ -42,11 +54,11 @@ export function hubLatLng(
       return fromGeo;
     }
   }
-  if (!hubId) {
+  if (!hubId || hubDto) {
     return null;
   }
-  const hub = HUBS.find(h => h.id === hubId);
-  return toLatLng(hub?.latitude, hub?.longitude);
+  const live = liveHubs.find(h => (h.id || h._id || h.code || '') === hubId);
+  return live ? hubLatLng(hubId, live) : null;
 }
 
 /** Darkstore pin from the work-location list when the order itself has no coords. */

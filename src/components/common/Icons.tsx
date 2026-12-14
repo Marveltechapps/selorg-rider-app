@@ -237,6 +237,26 @@ export const ChatIcon = ({size = 16, color = colors.primary}: IconProps) => (
   </Svg>
 );
 
+/** Logout: door frame with an arrow leaving it. SVG, so it renders on every
+ *  Android font (the old "⏻" glyph showed as a blank box). */
+export const LogoutIcon = ({size = 18, color = colors.danger}: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M9 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H9"
+      stroke={color}
+      strokeWidth={1.9}
+      strokeLinecap="round"
+    />
+    <Path
+      d="M14 8l4 4-4 4M18 12H9"
+      stroke={color}
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 export const MotorbikeIcon = ({size = 20, color = colors.primary}: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Circle cx={5.5} cy={17} r={2.5} stroke={color} strokeWidth={1.7} />
