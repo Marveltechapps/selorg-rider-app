@@ -257,7 +257,14 @@ export function HomeScreen() {
       );
       return;
     }
-    await actions.goOnline();
+    const onlineResult = await actions.goOnline();
+    if (!onlineResult.ok) {
+      Alert.alert(
+        "Couldn't go online",
+        onlineResult.error || "Couldn't go online. Try again.",
+      );
+      return;
+    }
     // Measured on a Samsung device: with battery optimisation ON, a
     // high-priority FCM push does NOT arrive while the phone is in deep Doze.
     // The rider stays "online" server-side and silently receives nothing, so

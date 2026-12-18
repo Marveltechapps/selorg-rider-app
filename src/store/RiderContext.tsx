@@ -123,7 +123,7 @@ interface RiderActions {
   resendOtp(): Promise<{ok: boolean; error?: string}>;
   verifyOtp(intentOverride?: 'login' | 'signup' | null): Promise<{ok: boolean; error?: string; route?: string}>;
 
-  goOnline(): Promise<void>;
+  goOnline(): Promise<{ok: boolean; error?: string}>;
   goOffline(): Promise<{ok: boolean; error?: string}>;
   toggleBreak(): Promise<{ok: boolean; error?: string}>;
   openShiftSheet(): void;
@@ -742,11 +742,18 @@ export function RiderProvider({children}: {children: React.ReactNode}) {
           void startLocationTracking();
           // Server demotes scope=all → mine while offline. Refresh immediately
           // so store-wide available offers appear without waiting for a socket
-          // event or navigating to the Orders tab.
+          // event or navigating to the Orders tab. Backend also pushes open
+          // offers on go-online; this poll covers API list visibility.
           DeviceEventEmitter.emit('rider:orders_refresh');
-        } else if (__DEV__) {
+          return {ok: true};
+        }
+        if (__DEV__) {
           console.warn('[goOnline] failed:', result.error, result.status);
         }
+        return {
+          ok: false,
+          error: result.error || "Couldn't go online. Try again.",
+        };
       },
       goOffline: async () => {
         const result = await riderApi.goOffline();

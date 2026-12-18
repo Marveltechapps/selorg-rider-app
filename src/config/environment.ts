@@ -198,7 +198,7 @@ export const environment = {
   codDepositLimit: 2000,
   supportPhone: '+91 9444183378',
   supportEmail: 'selorginfo@gmail.com',
-  appVersion: 'v1.0.0',
+  appVersion: 'v1.4',
 };
 
 if (__DEV__) {

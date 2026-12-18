@@ -246,6 +246,8 @@ export function OrdersScreen() {
         riderSocketService.on('order.hhd_scanned', refresh),
         riderSocketService.on('order.picked', refresh),
         riderSocketService.on('order:assigned', refresh),
+        // Another rider claimed an open offer — drop it from Available immediately.
+        riderSocketService.on('order:taken', refresh),
         riderSocketService.on('order:status', refresh),
         riderSocketService.on('reconnect', refresh),
       ];

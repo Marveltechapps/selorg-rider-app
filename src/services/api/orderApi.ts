@@ -358,7 +358,7 @@ export const orderApi: OrderApi = {
         status: 'cancelled',
         riderStage: 'cancelled',
         updatedAt: new Date().toISOString(),
-        cancellation: {reason, note, reassigned: false},
+        cancellation: {reason, note, reassigned: true},
       });
     }
     return request<OrderStatusUpdateDto>(
