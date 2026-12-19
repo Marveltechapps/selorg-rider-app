@@ -29,6 +29,7 @@ export const ROUTES = {
   ObHub: 'ObHub',
   ObKyc: 'ObKyc',
   ObTraining: 'ObTraining',
+  ObBank: 'ObBank',
   ObReview: 'ObReview',
   ObDone: 'ObDone',
   Pending: 'Pending',

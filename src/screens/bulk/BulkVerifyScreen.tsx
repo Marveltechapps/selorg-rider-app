@@ -10,6 +10,9 @@ import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
 import {bulkApi, completedSummaryFrom} from '../../services/api/bulkApi';
 import {pickDocumentImage} from '../../services/media/pickDocumentImage';
+import {getCurrentPosition} from '../../services/location/locationTracker';
+import {Checkbox} from '../../components/inputs/Checkbox';
+import {codCollectedForStop} from '../../types/domain';
 import {colors} from '../../theme';
 
 export function BulkVerifyScreen() {
@@ -20,8 +23,15 @@ export function BulkVerifyScreen() {
   const [photoId, setPhotoId] = React.useState<string | null>(null);
   const [capturing, setCapturing] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [cashConfirmed, setCashConfirmed] = React.useState(false);
 
   const stopLabel = b.current ? `Stop ${b.current.idx + 1} of ${b.total}` : '';
+  const codDue = codCollectedForStop(b.current);
+  const cashReady = codDue == null || cashConfirmed;
+
+  React.useEffect(() => {
+    setCashConfirmed(false);
+  }, [b.current?.id]);
 
   const capturePhoto = async () => {
     if (capturing || !b.current?.id) {
@@ -57,12 +67,19 @@ export function BulkVerifyScreen() {
   };
 
   const confirm = async () => {
-    if (!taken || !b.current?.id || !photoId) {
+    if (!taken || !b.current?.id || !photoId || !cashReady) {
+      return;
+    }
+    const point = await getCurrentPosition().catch(() => null);
+    if (!point) {
+      setError('Turn on location to confirm this delivery.');
       return;
     }
     const result = await bulkApi.markDelivered(b.current.id, {
       photo: true,
       photoId,
+      location: {latitude: point.latitude, longitude: point.longitude},
+      ...(codDue != null ? {codCollected: codDue} : {}),
     });
     if (!result.ok) {
       setError(result.error || 'Could not confirm delivery.');
@@ -126,6 +143,22 @@ export function BulkVerifyScreen() {
         </Pressable>
       </View>
 
+      {codDue != null && (
+        <Pressable
+          onPress={() => setCashConfirmed(prev => !prev)}
+          style={[styles.codRow, cashConfirmed && styles.codRowConfirmed]}>
+          <Checkbox
+            checked={cashConfirmed}
+            onToggle={() => setCashConfirmed(prev => !prev)}
+            boxOnly
+          />
+          <View style={styles.codText}>
+            <AppText style={styles.codTitle}>Collect ₹{codDue} cash</AppText>
+            <AppText style={styles.boxSub}>COD stop — tap to confirm cash collected</AppText>
+          </View>
+        </Pressable>
+      )}
+
       {!!error && (
         <AppText style={styles.err}>{error}</AppText>
       )}
@@ -134,7 +167,7 @@ export function BulkVerifyScreen() {
         <PrimaryButton
           label="Confirm Delivery"
           onPress={confirm}
-          disabled={!taken || !photoId || capturing}
+          disabled={!taken || !photoId || capturing || !cashReady}
         />
       </View>
     </SafeAreaView>
@@ -188,6 +221,21 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
   },
+  codRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.neutralTile,
+    backgroundColor: colors.fieldBg,
+  },
+  codRowConfirmed: {borderColor: 'rgba(35,114,39,.3)', backgroundColor: colors.primaryTint06},
+  codText: {flex: 1},
+  codTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   err: {
     fontWeight: '600',
     fontSize: 13,

@@ -54,6 +54,78 @@ export function vehicleRegistrationError(value: string): string | null {
   return null;
 }
 
+/** Indian bank account: 9–18 digits (matches picker bank schema). */
+export const BANK_ACCOUNT_RE = /^\d{9,18}$/;
+
+/** IFSC: 4 letters + 0 + 6 alphanumeric (matches picker bank schema). */
+export const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+export function normalizeIfsc(value: string): string {
+  return value.replace(/\s+/g, '').toUpperCase().slice(0, 11);
+}
+
+export function sanitizeBankAccount(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 18);
+}
+
+export function isValidBankAccount(value: string): boolean {
+  return BANK_ACCOUNT_RE.test(value.trim());
+}
+
+export function isValidIfsc(value: string): boolean {
+  return IFSC_RE.test(normalizeIfsc(value));
+}
+
+export function maskBankAccount(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length < 4) {
+    return '****';
+  }
+  return `${'*'.repeat(Math.max(4, digits.length - 4))}${digits.slice(-4)}`;
+}
+
+/** Returns a user-facing error, or null when the bank form is complete and valid. */
+export function bankDetailsError(input: {
+  accountHolderName: string;
+  accountNumber: string;
+  confirmAccountNumber: string;
+  ifscCode: string;
+  bankName?: string;
+  requireBankName?: boolean;
+}): string | null {
+  const holder = input.accountHolderName.trim();
+  const account = input.accountNumber.trim();
+  const confirm = input.confirmAccountNumber.trim();
+  const ifsc = normalizeIfsc(input.ifscCode);
+  const bankName = (input.bankName || '').trim();
+
+  if (holder.length < 2) {
+    return 'Enter the account holder name.';
+  }
+  if (!account) {
+    return 'Enter the bank account number.';
+  }
+  if (!isValidBankAccount(account)) {
+    return 'Account number must be 9 to 18 digits.';
+  }
+  if (!confirm) {
+    return 'Confirm the bank account number.';
+  }
+  if (account !== confirm) {
+    return 'Account number and confirmation do not match.';
+  }
+  if (!ifsc) {
+    return 'Enter the IFSC code.';
+  }
+  if (!isValidIfsc(ifsc)) {
+    return 'Enter a valid IFSC (e.g. HDFC0001234).';
+  }
+  if (input.requireBankName && bankName.length < 2) {
+    return 'Enter the bank name.';
+  }
+  return null;
+}
+
 export function authTargetError(
   method: 'email' | 'mobile' | 'whatsapp',
   email: string,

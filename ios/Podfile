@@ -5,14 +5,63 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
-platform :ios, min_ios_version_supported
+# Xcode 27 builds only for iOS 15.0 and later.
+MIN_IOS = '15.1'
+platform :ios, MIN_IOS
 prepare_react_native_project!
+
+# React Native 0.75 build scripts break when the project path contains a space
+# (for example "Selorg Final"). Quotes the paths they use; safe to run repeatedly.
+def allow_spaces_in_project_path(installer, react_native_path)
+  installer.pods_project.targets.each do |target|
+    target.shell_script_build_phases.each do |phase|
+      phase.shell_script = phase.shell_script.gsub(
+        '/bin/sh -c "$WITH_ENVIRONMENT $SCRIPT_PHASES_SCRIPT"'
+      ) { '/bin/sh -c "\"$WITH_ENVIRONMENT\" \"$SCRIPT_PHASES_SCRIPT\""' }
+    end
+  end
+
+  root = File.expand_path(react_native_path, installer.sandbox.root.dirname.to_s)
+  {
+    'scripts/xcode/with-environment.sh' => [
+      %(if [ -n "$1" ]; then\n  $1\nfi),
+      %(if [ $# -ne 0 ]; then\n  "$@"\nfi),
+    ],
+    'scripts/react-native-xcode.sh' => [
+      '"$NODE_BINARY $NODE_ARGS $REACT_NATIVE_DIR/cli.js config"',
+      '"\"$NODE_BINARY\" $NODE_ARGS \"$REACT_NATIVE_DIR/cli.js\" config"',
+    ],
+    'sdks/hermes-engine/utils/replace_hermes_version.js' => [
+      'tar -xf ${tarballURLPath} -C ${finalLocation}',
+      'tar -xf "${tarballURLPath}" -C "${finalLocation}"',
+    ],
+  }.each do |file, (from, to)|
+    path = File.join(root, file)
+    text = File.read(path)
+    if text.include?(from)
+      File.write(path, text.sub(from) { to })
+    elsif !text.include?(to)
+      Pod::UI.warn "Space-in-path fix no longer matches #{file}; check it after the React Native upgrade."
+    end
+  end
+end
 
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
   Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
   use_frameworks! :linkage => linkage.to_sym
 end
+
+# Firebase Swift pods need module maps when linked as static libraries.
+# GoogleUtilities alone is not enough: FirebaseInstallations @imports FirebaseCore.
+pod 'GoogleUtilities', :modular_headers => true
+pod 'GoogleDataTransport', :modular_headers => true
+pod 'nanopb', :modular_headers => true
+pod 'FirebaseCore', :modular_headers => true
+pod 'FirebaseCoreInternal', :modular_headers => true
+pod 'FirebaseCoreExtension', :modular_headers => true
+pod 'FirebaseInstallations', :modular_headers => true
+pod 'FirebaseMessaging', :modular_headers => true
 
 target 'SelorgRiderApp' do
   config = use_native_modules!
@@ -36,5 +85,16 @@ target 'SelorgRiderApp' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+    allow_spaces_in_project_path(installer, config[:reactNativePath])
+
+    # Some pods pin an older target, which Xcode 27 rejects.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |bc|
+        current = bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if current.nil? || Gem::Version.new(current) < Gem::Version.new(MIN_IOS)
+          bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = MIN_IOS
+        end
+      end
+    end
   end
 end

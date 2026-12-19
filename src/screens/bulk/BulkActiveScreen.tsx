@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  View,
-} from 'react-native';
+import {Alert, Pressable, ScrollView, StatusBar, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {MapPinIcon, ClockSmallIcon, HourglassIcon, PhoneIcon} from '../../components/common/Icons';
@@ -16,8 +10,10 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
+import {useHubDataVersion} from '../../hooks/useHubDataVersion';
 import {selectBulk} from '../../store/selectors';
 import {bulkApi} from '../../services/api/bulkApi';
+import {getCurrentPosition} from '../../services/location/locationTracker';
 import {hubLatLng, stopLatLng} from '../../utils/mapCoords';
 import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {colors} from '../../theme';
@@ -29,6 +25,8 @@ export function BulkActiveScreen() {
   const b = selectBulk(state);
   const cur = b.current;
   const {callState, requestCall} = useMaskedCall();
+  // Re-render when the live hub list changes so the hub pin follows admin edits.
+  useHubDataVersion();
 
   const phaseAction = async () => {
     if (state.bulkStopPhase === 'arrived') {
@@ -41,9 +39,20 @@ export function BulkActiveScreen() {
     }
     const phase =
       state.bulkStopPhase === 'toNav' ? 'navigating' : 'arrived';
-    const result = await bulkApi.arrive(stopId, phase);
+    let location: {latitude: number; longitude: number} | undefined;
+    if (phase === 'arrived') {
+      const point = await getCurrentPosition().catch(() => null);
+      if (!point) {
+        Alert.alert('Location needed', 'Turn on location before marking arrived.');
+        return;
+      }
+      location = {latitude: point.latitude, longitude: point.longitude};
+    }
+    const result = await bulkApi.arrive(stopId, phase, location);
     if (result.ok) {
       actions.bulkPhaseAdvance();
+    } else {
+      Alert.alert('Could not update this stop', result.error || 'Try again.');
     }
   };
 

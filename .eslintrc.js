@@ -1,5 +1,6 @@
 module.exports = {
   root: true,
+  env: {es2020: true},
   extends: '@react-native',
   rules: {
     // Conditional/derived styles (border + background reacting to selection

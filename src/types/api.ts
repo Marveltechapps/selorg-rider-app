@@ -26,6 +26,9 @@ export interface AuthUserDto {
   status: string;
   onboardingCompleted: boolean;
   rejectedReason: string | null;
+  /** Account type from picker_users — Rider app must reject `picker`. */
+  workforceRole?: 'picker' | 'rider' | null;
+  role?: string | null;
 }
 
 export interface VerifyOtpData {
@@ -157,6 +160,8 @@ export interface OrderListItemDto {
   expiresAt?: string | null;
   /** ISO timestamp of when the customer placed the order. */
   placedAt?: string | null;
+  acceptedAt?: string | null;
+  deliveryDeadlineAt?: string | null;
   deliveryNote?: string | null;
   tip?: number | null;
 }
@@ -191,6 +196,8 @@ export interface OrderDetailDto {
   expiresAt?: string | null;
   /** ISO timestamp of when the customer placed the order. */
   placedAt?: string | null;
+  acceptedAt?: string | null;
+  deliveryDeadlineAt?: string | null;
   status?: string;
   bagCode?: string;
   itemsList?: Array<{name: string; qty: string; image?: string | null}>;
@@ -383,6 +390,8 @@ export interface BulkStopDto {
   phase?: string;
   bagLoaded?: boolean;
   maskedPhone?: string;
+  paymentMode?: 'cod' | 'prepaid' | string;
+  codAmount?: number | null;
 }
 
 export interface BulkBatchDto {

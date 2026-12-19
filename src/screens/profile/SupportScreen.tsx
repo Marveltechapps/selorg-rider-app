@@ -4,7 +4,6 @@ import {
   DeviceEventEmitter,
   KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -53,6 +52,8 @@ export function SupportScreen() {
     'payment' | 'order' | 'account' | 'app' | 'other'
   >('other');
   const [ticketBusy, setTicketBusy] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState('');
 
   const chatOnline = cfg.supportChatOnline;
   const chatOfflineHint = `Offline · ${cfg.supportChatHours} IST`;
@@ -188,7 +189,7 @@ export function SupportScreen() {
       hintColor: chatOnline ? colors.primary : colors.textFaint,
       onPress: () => {
         actions.setContactVia('chat');
-        setTimeout(() => scrollRef.current?.scrollToEnd({animated: true}), 100);
+        setChatError('');
       },
     },
   ];
@@ -209,7 +210,9 @@ export function SupportScreen() {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android 15+ enforces edge-to-edge at targetSdk 35+, so adjustResize
+        // no longer lifts the input above the keyboard. Pad on both platforms.
+        behavior="padding"
         keyboardVerticalOffset={0}>
         <ScrollView
           ref={scrollRef}
@@ -253,6 +256,40 @@ export function SupportScreen() {
             />
           )}
 
+          {state.contactVia === 'chat' && (
+            <View style={styles.chat}>
+              {state.chat.length === 0 && (
+                <AppText style={styles.chatEmpty}>
+                  No messages yet. Type below and press send. A support agent will reply here.
+                </AppText>
+              )}
+              {!!chatError && (
+                <AppText style={styles.ticketErr}>{chatError}</AppText>
+              )}
+              {state.chat.map((m, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.bubbleRow,
+                    {justifyContent: m.me ? 'flex-end' : 'flex-start'},
+                  ]}>
+                  <View
+                    style={[
+                      styles.bubble,
+                      m.me ? styles.bubbleMe : styles.bubbleThem,
+                    ]}>
+                    <AppText
+                      style={[
+                        styles.bubbleText,
+                        {color: m.me ? colors.white : colors.ink},
+                      ]}>
+                      {m.text}
+                    </AppText>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
           <AppText style={styles.quickHelp}>{tr('support.tickets')}</AppText>
           <View style={styles.ticketForm}>
             <TextInput
@@ -360,32 +397,6 @@ export function SupportScreen() {
             )}
           </View>
 
-          {state.contactVia === 'chat' && (
-            <View style={styles.chat}>
-              {state.chat.map((m, i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.bubbleRow,
-                    {justifyContent: m.me ? 'flex-end' : 'flex-start'},
-                  ]}>
-                  <View
-                    style={[
-                      styles.bubble,
-                      m.me ? styles.bubbleMe : styles.bubbleThem,
-                    ]}>
-                    <AppText
-                      style={[
-                        styles.bubbleText,
-                        {color: m.me ? colors.white : colors.ink},
-                      ]}>
-                      {m.text}
-                    </AppText>
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
         </ScrollView>
 
         {state.contactVia === 'chat' && (
@@ -395,17 +406,24 @@ export function SupportScreen() {
               onChangeText={actions.setChatInput}
               placeholder="Type your message..."
               placeholderTextColor={colors.textFaint}
+              maxLength={2000}
               style={styles.input}
             />
             <Pressable
-              onPress={() => {
-                void actions.sendChat();
-                setTimeout(
-                  () => scrollRef.current?.scrollToEnd({animated: true}),
-                  100,
-                );
+              disabled={chatSending || !state.chatInput.trim()}
+              onPress={async () => {
+                setChatSending(true);
+                setChatError('');
+                const err = await actions.sendChat();
+                setChatSending(false);
+                if (err) {
+                  setChatError(err);
+                }
               }}
-              style={styles.sendBtn}>
+              style={[
+                styles.sendBtn,
+                (chatSending || !state.chatInput.trim()) && styles.sendBtnOff,
+              ]}>
               <SendIcon size={18} />
             </Pressable>
           </View>
@@ -519,7 +537,9 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
   },
-  chat: {gap: 10, marginTop: 16},
+  chat: {gap: 10, marginTop: 16, marginBottom: 8},
+  chatEmpty: {fontSize: 13, color: colors.textFaint, textAlign: 'center', paddingVertical: 12},
+  sendBtnOff: {opacity: 0.5},
   bubbleRow: {flexDirection: 'row'},
   bubble: {
     maxWidth: '78%',

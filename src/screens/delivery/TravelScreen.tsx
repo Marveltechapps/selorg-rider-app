@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {BackArrowIcon, BuildingIcon} from '../../components/common/Icons';
 import {LiveMap} from '../../components/feedback/LiveMap';
@@ -8,12 +8,15 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {OutlineButton} from '../../components/buttons/OutlineButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
+import {useHubDataVersion} from '../../hooks/useHubDataVersion';
 import {activeOrder} from '../../store/selectors';
 import {orderApi} from '../../services/api/orderApi';
+import {profileApi} from '../../services/api/profileApi';
 import {riderSocketService} from '../../services/realtime/riderSocketService';
 import {
   applyDetailCoords,
   pickupDestination,
+  pinFromHubs,
 } from '../../utils/mapCoords';
 import {openMapsNavigation} from '../../utils/openMaps';
 import {geocodePlace} from '../../services/maps/directions';
@@ -21,6 +24,7 @@ import {colors} from '../../theme';
 
 export function TravelScreen() {
   const nav = useAppNavigation();
+  const insets = useSafeAreaInsets();
   const {state, actions} = useRider();
   const a = activeOrder(state);
   const ordersRef = useRef(state.orders);
@@ -29,30 +33,47 @@ export function TravelScreen() {
     () => pickupDestination(a, state.epHubId || state.obHub),
   );
   const [routeLabel, setRouteLabel] = useState<string | null>(null);
+  const hubVersion = useHubDataVersion();
 
   useEffect(() => {
-    setDestination(pickupDestination(a, state.epHubId || state.obHub));
+    const hubId = state.epHubId || state.obHub;
+    const known = pickupDestination(a, hubId);
+    if (known) {
+      setDestination(known);
+    }
     if (!a?.id) {
       return;
     }
+    const orderId = a.id;
+    const seed = a;
     let cancelled = false;
     (async () => {
-      const detail = await orderApi.getOrderDetail(a.id);
-      if (cancelled || !detail.ok || !detail.data) {
-        return;
+      const detail = await orderApi.getOrderDetail(orderId);
+      let enriched = seed;
+      if (!cancelled && detail.ok && detail.data) {
+        enriched = applyDetailCoords(seed, detail.data);
+        actions.patch({
+          orders: ordersRef.current.map(o =>
+            o.id === orderId ? {...o, ...enriched} : o,
+          ),
+        });
       }
-      const enriched = applyDetailCoords(a, detail.data);
-      actions.patch({
-        orders: state.orders.map(o =>
-          o.id === a.id ? {...o, ...enriched} : o,
-        ),
-      });
-      let next = pickupDestination(enriched, state.epHubId || state.obHub);
-      if (!next) {
-        const label = [enriched.pickup, detail.data.pickup && typeof detail.data.pickup === 'object' ? detail.data.pickup.address : '']
+      let next = pickupDestination(enriched, hubId);
+      if (!next && detail.ok && detail.data) {
+        const pickup = detail.data.pickup;
+        const label = [
+          enriched.pickup,
+          pickup && typeof pickup === 'object' ? pickup.address : '',
+        ]
           .filter(Boolean)
           .join(', ');
-        next = await geocodePlace(label || enriched.pickup || a.pickup);
+        next = await geocodePlace(label || enriched.pickup || seed.pickup);
+      }
+      if (!next) {
+        const hubs = await profileApi.listHubs();
+        if (hubs.ok && Array.isArray(hubs.data)) {
+          next = pinFromHubs(hubs.data, hubId, enriched.pickup);
+        }
       }
       if (!cancelled && next) {
         setDestination(next);
@@ -63,7 +84,7 @@ export function TravelScreen() {
     };
     // Intentionally depend on order id + hub only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [a?.id, state.epHubId, state.obHub]);
+  }, [a?.id, state.epHubId, state.obHub, hubVersion]);
 
   useEffect(() => {
     if (!a?.id) {
@@ -115,7 +136,7 @@ export function TravelScreen() {
           }}>
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
-            style={styles.backBtn}>
+            style={[styles.backBtn, {top: insets.top + 8}]}>
             <BackArrowIcon size={20} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.floatCard}>
@@ -187,7 +208,6 @@ const styles = StyleSheet.create({
   emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
   backBtn: {
     position: 'absolute',
-    top: 14,
     left: 14,
     width: 40,
     height: 40,

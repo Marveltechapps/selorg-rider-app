@@ -1,5 +1,7 @@
 import React, {useEffect, useRef} from 'react';
 import {Animated, Pressable, StyleSheet, View} from 'react-native';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
+import {tabBarSideInset} from '../../utils/responsiveLayout';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {AppText} from '../common/AppText';
@@ -108,9 +110,11 @@ function TabItem({
 
 /** Custom tab bar with animated icon-chip on the active tab. */
 export function BottomTabBar({state, navigation}: BottomTabBarProps) {
+  const layout = useResponsiveLayout();
+  const side = tabBarSideInset(layout.width);
   return (
-    <SafeAreaView edges={['bottom']} style={styles.safe}>
-      <View style={styles.bar}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.safe}>
+      <View style={[styles.bar, side ? {marginHorizontal: side} : null]}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const onPress = () => {

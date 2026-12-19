@@ -1,5 +1,5 @@
-import {GOOGLE_MAPS_API_KEY} from '@env';
 import type {LatLng} from 'react-native-maps';
+import {request} from '../api/client';
 
 export interface RouteInfo {
   distanceText: string;
@@ -56,10 +56,6 @@ export function decodePolyline(encoded: string): LatLng[] {
   return coords;
 }
 
-function mapsKey(): string {
-  return (GOOGLE_MAPS_API_KEY || '').trim();
-}
-
 function metersBetween(a: LatLng, b: LatLng): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
   const R = 6371000;
@@ -86,28 +82,22 @@ export function movedFarEnough(
 
 /** Address → pin when an order has a label but no stored coordinates. */
 export async function geocodePlace(address: string): Promise<LatLng | null> {
-  const key = mapsKey();
   const query = address.trim();
-  if (!key || query.length < 3) {
+  if (query.length < 3) {
     return null;
   }
   try {
-    const url =
-      'https://maps.googleapis.com/maps/api/geocode/json' +
-      `?address=${encodeURIComponent(query)}&key=${key}`;
-    const res = await fetch(url);
-    const json = (await res.json()) as {
-      status?: string;
-      results?: Array<{geometry?: {location?: {lat?: number; lng?: number}}}>;
-    };
-    const loc = json.results?.[0]?.geometry?.location;
-    if (json.status !== 'OK' || loc?.lat == null || loc.lng == null) {
+    const result = await request<{latitude: number; longitude: number}>(
+      `/picker/maps/geocode?address=${encodeURIComponent(query)}`,
+    );
+    const loc = result.data;
+    if (!result.ok || loc?.latitude == null || loc.longitude == null) {
       return null;
     }
-    if (!Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) {
+    if (!Number.isFinite(loc.latitude) || !Number.isFinite(loc.longitude)) {
       return null;
     }
-    return {latitude: loc.lat, longitude: loc.lng};
+    return {latitude: loc.latitude, longitude: loc.longitude};
   } catch {
     return null;
   }
@@ -132,59 +122,33 @@ export async function fetchDrivingRoute(
   origin: LatLng,
   destination: LatLng,
 ): Promise<RouteInfo | null> {
-  const key = mapsKey();
-  if (!key) {
-    return straightLineRoute(origin, destination);
-  }
   const id = cacheKey(origin, destination);
   const hit = cache.get(id);
   if (hit) {
     return hit;
   }
   try {
-    const url =
-      'https://maps.googleapis.com/maps/api/directions/json' +
-      `?origin=${origin.latitude},${origin.longitude}` +
-      `&destination=${destination.latitude},${destination.longitude}` +
-      `&mode=driving&key=${key}`;
-    const res = await fetch(url);
-    const json = (await res.json()) as {
-      status?: string;
-      routes?: Array<{
-        overview_polyline?: {points?: string};
-        legs?: Array<{
-          distance?: {text?: string; value?: number};
-          duration?: {text?: string; value?: number};
-        }>;
-      }>;
-    };
-    if (json.status !== 'OK' || !json.routes?.[0]) {
+    const result = await request<{
+      distanceText: string;
+      durationText: string;
+      distanceMeters: number;
+      durationSeconds: number;
+      encodedPolyline: string;
+    }>('/picker/maps/directions', {
+      method: 'POST',
+      body: JSON.stringify({origin, destination}),
+    });
+    const data = result.data;
+    if (!result.ok || !data?.encodedPolyline) {
       return straightLineRoute(origin, destination);
     }
-    const route = json.routes[0];
-    const encoded = route.overview_polyline?.points;
-    const points = encoded ? decodePolyline(encoded) : [origin, destination];
-    const legs = route.legs || [];
-    const distanceMeters = legs.reduce(
-      (sum, l) => sum + (l.distance?.value || 0),
-      0,
-    );
-    const durationSeconds = legs.reduce(
-      (sum, l) => sum + (l.duration?.value || 0),
-      0,
-    );
+    const points = decodePolyline(data.encodedPolyline);
     const info: RouteInfo = {
       points: points.length >= 2 ? points : [origin, destination],
-      distanceMeters,
-      durationSeconds,
-      distanceText:
-        legs[0]?.distance?.text ||
-        (distanceMeters
-          ? `${(distanceMeters / 1000).toFixed(1)} km`
-          : ''),
-      durationText:
-        legs[0]?.duration?.text ||
-        (durationSeconds ? `${Math.max(1, Math.round(durationSeconds / 60))} min` : ''),
+      distanceMeters: data.distanceMeters,
+      durationSeconds: data.durationSeconds,
+      distanceText: data.distanceText,
+      durationText: data.durationText,
     };
     cache.set(id, info);
     return info;

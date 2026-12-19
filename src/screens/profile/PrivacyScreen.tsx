@@ -1,59 +1,39 @@
-import React, {useCallback, useState} from 'react';
-import {ActivityIndicator, View, StyleSheet} from 'react-native';
+import React, {useCallback, useRef} from 'react';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {LegalScreen} from './LegalScreen';
-import {configApi} from '../../services/api';
-import type {LegalSection} from '../../types';
+import {useAppNavigation} from '../../hooks/useAppNavigation';
+import {openLegalPage} from '../../constants/legal';
 import {colors} from '../../theme';
 
+/**
+ * Legacy route — opens the published webapp Privacy page and returns.
+ * Prefer Settings → Privacy Policy (openLegalPage) for new entry points.
+ */
 export function PrivacyScreen() {
-  const [sections, setSections] = useState<LegalSection[]>([]);
-  const [dateLine, setDateLine] = useState('');
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    const result = await configApi.getPrivacy();
-    if (result.ok && result.data?.sections?.length) {
-      setSections(result.data.sections);
-      setDateLine(
-        result.data.lastUpdatedDisplay ??
-          result.data.effectiveDateDisplay ??
-          (result.data.effectiveDate
-            ? `Effective ${result.data.effectiveDate}`
-            : ''),
-      );
-    } else {
-      setSections([
-        {
-          h: 'Unavailable',
-          b: result.error || 'Privacy policy could not be loaded. Please retry.',
-        },
-      ]);
-    }
-    setLoading(false);
-  }, []);
+  const nav = useAppNavigation();
+  const opened = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load]),
+      if (opened.current) {
+        return;
+      }
+      opened.current = true;
+      void openLegalPage('privacy').finally(() => {
+        if (nav.canGoBack()) {
+          nav.goBack();
+        }
+      });
+      return () => {
+        opened.current = false;
+      };
+    }, [nav]),
   );
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
-  }
-
   return (
-    <LegalScreen
-      title="Privacy Policy"
-      dateLine={dateLine}
-      sections={sections}
-    />
+    <View style={styles.center}>
+      <ActivityIndicator size="large" color={colors.primary} />
+    </View>
   );
 }
 

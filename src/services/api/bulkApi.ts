@@ -38,6 +38,8 @@ function mapStop(stop: BulkStopDto): BulkOrder & {id: string} {
     orderId: stop.orderId,
     latitude: stop.latitude ?? null,
     longitude: stop.longitude ?? null,
+    paymentMode: stop.paymentMode,
+    codAmount: stop.codAmount ?? null,
     // phone intentionally omitted — never stored in state
   };
 }
@@ -138,6 +140,7 @@ export interface BulkApi {
   arrive(
     stopId: string,
     phase: 'navigating' | 'arrived',
+    location?: {latitude: number; longitude: number},
   ): Promise<ApiResult<{stopId: string; phase: string}>>;
   uploadProofPhoto(
     stopId: string,
@@ -151,6 +154,7 @@ export interface BulkApi {
       otp?: string;
       codCollected?: number;
       photo?: boolean;
+      location?: {latitude: number; longitude: number};
     },
   ): Promise<ApiResult<unknown>>;
   markFailed(
@@ -185,10 +189,10 @@ export const bulkApi: BulkApi = {
     });
   },
 
-  async arrive(stopId, phase) {
+  async arrive(stopId, phase, location) {
     return request(`/picker/bulk/stops/${stopId}/arrive`, {
       method: 'POST',
-      body: JSON.stringify({phase}),
+      body: JSON.stringify({phase, ...(location ? {location} : {})}),
     });
   },
 

@@ -74,7 +74,10 @@ export function applyRemoteConfig(dto: AppConfigDto | null | undefined): Runtime
     otpLength: dto.otpLength ?? runtime.otpLength,
     otpResendSeconds: dto.otpResendSeconds ?? runtime.otpResendSeconds,
     codDepositLimit: dto.codDepositLimit ?? runtime.codDepositLimit,
-    supportPhone: dto.support?.phone ?? runtime.supportPhone,
+    // The rider helpline is fixed in the app (environment.supportPhone). The
+    // shared /picker/config endpoint serves the picker default, which is not
+    // the rider number.
+    supportPhone: environment.supportPhone,
     supportEmail: dto.support?.email ?? runtime.supportEmail,
     supportHours: dto.support?.hours ?? runtime.supportHours,
     supportEmailSlaHours: dto.support?.emailSlaHours ?? runtime.supportEmailSlaHours,

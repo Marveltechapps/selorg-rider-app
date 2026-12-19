@@ -1,5 +1,5 @@
-import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, StyleSheet, TextInput, View} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, DeviceEventEmitter, StyleSheet, TextInput, View} from 'react-native';
 import {AppText} from '../common/AppText';
 import {PopIn} from '../feedback/PopIn';
 import {CrossIcon, WarningIcon} from '../common/Icons';
@@ -42,6 +42,11 @@ export function CancelOrderSheet() {
   );
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const inFlight = useRef(false);
+  const labelRef = useRef(num);
+  if (a?.num) {
+    labelRef.current = a.num;
+  }
 
   useEffect(() => {
     if (state.cancelStage !== 'form') {
@@ -74,25 +79,34 @@ export function CancelOrderSheet() {
         '—';
 
   async function handleConfirm() {
-    if (!state.activeId || !state.cancelReason || !valid) {
+    if (inFlight.current || !state.activeId || !state.cancelReason || !valid) {
       return;
     }
+    const orderId = state.activeId;
+    inFlight.current = true;
     setCancelling(true);
     setCancelError('');
     try {
       const result = await orderApi.cancel(
-        state.activeId,
+        orderId,
         state.cancelReason,
         state.cancelNote || undefined,
       );
-      if (result.ok) {
+      if (result.ok || result.appCode === 'ORDER_CANCELLED') {
         actions.confirmCancel();
+        actions.patch({
+          orders: state.orders.filter(o => o.id !== orderId),
+        });
+        DeviceEventEmitter.emit('rider:orders_refresh');
+      } else if (result.appCode === 'IDEMPOTENCY_IN_PROGRESS') {
+        setCancelError('Cancellation is already in progress.');
       } else {
         setCancelError(result.error || 'Could not cancel order');
       }
     } catch {
       setCancelError('Could not cancel order');
     } finally {
+      inFlight.current = false;
       setCancelling(false);
     }
   }
@@ -174,7 +188,7 @@ export function CancelOrderSheet() {
           </PopIn>
           <AppText style={styles.doneTitle}>Order cancelled</AppText>
           <AppText style={styles.doneBody}>
-            {num} has been returned to the hub for reassignment.
+            {labelRef.current} is cancelled. The customer has been notified and this order will not be offered to another rider.
           </AppText>
           <View style={styles.reasonCard}>
             <AppText style={styles.reasonLabel}>Reason</AppText>

@@ -47,6 +47,7 @@ import {ObVehicleScreen} from '../screens/onboarding/ObVehicleScreen';
 import {ObHubScreen} from '../screens/onboarding/ObHubScreen';
 import {ObKycScreen} from '../screens/onboarding/ObKycScreen';
 import {ObTrainingScreen} from '../screens/onboarding/ObTrainingScreen';
+import {ObBankScreen} from '../screens/onboarding/ObBankScreen';
 import {ObReviewScreen} from '../screens/onboarding/ObReviewScreen';
 import {ObDoneScreen} from '../screens/onboarding/ObDoneScreen';
 import {PendingScreen} from '../screens/onboarding/PendingScreen';
@@ -60,6 +61,7 @@ import {WalletScreen} from '../screens/profile/WalletScreen';
 import {NotificationsScreen} from '../screens/profile/NotificationsScreen';
 import {SupportScreen} from '../screens/profile/SupportScreen';
 import {SettingsScreen} from '../screens/profile/SettingsScreen';
+import {HubChangeScreen} from '../screens/profile/HubChangeScreen';
 import {PrivacyScreen} from '../screens/profile/PrivacyScreen';
 import {TermsScreen} from '../screens/profile/TermsScreen';
 
@@ -302,6 +304,7 @@ export function RootNavigator() {
           <Stack.Screen name="ObHub" component={ObHubScreen} />
           <Stack.Screen name="ObKyc" component={ObKycScreen} />
           <Stack.Screen name="ObTraining" component={ObTrainingScreen} />
+          <Stack.Screen name="ObBank" component={ObBankScreen} />
           <Stack.Screen name="ObReview" component={ObReviewScreen} />
           <Stack.Screen name="ObDone" component={ObDoneScreen} />
           <Stack.Screen name="Pending" component={PendingScreen} />
@@ -314,6 +317,7 @@ export function RootNavigator() {
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="Support" component={SupportScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
+          <Stack.Screen name="HubChange" component={HubChangeScreen} />
           <Stack.Screen name="Privacy" component={PrivacyScreen} />
           <Stack.Screen name="Terms" component={TermsScreen} />
         </Stack.Navigator>

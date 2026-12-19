@@ -35,7 +35,7 @@ const en = {
   'profile.switchMode': 'Switch mode',
   'profile.bulk': 'Bulk Delivery',
   'profile.standard': 'Standard Delivery',
-  'profile.logout': '⏻ Log out',
+  'profile.logout': 'Log out',
 
   'settings.title': 'Settings',
   'settings.push': 'Push notifications',

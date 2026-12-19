@@ -3,24 +3,32 @@ import {
   deriveDeliveryMode,
   vehicleLabel,
 } from '../constants/vehicles';
+import {isExpiredHold} from '../utils/orderTime';
 import type {RiderState} from './state';
 
+function isHeldLive(order: Order, now = Date.now()): boolean {
+  const held =
+    order.assignedToMe ||
+    order.riderStage === 'accepted' ||
+    order.riderStage === 'at_store' ||
+    order.riderStage === 'picked_up';
+  return Boolean(held) && !isExpiredHold(order, now);
+}
+
 export const activeOrder = (s: RiderState): Order | null => {
-  if (!s.activeId) {
-    return s.orders[0] ?? null;
+  if (s.activeId) {
+    const current = s.orders.find(o => o.id === s.activeId);
+    if (current && !isExpiredHold(current)) {
+      return current;
+    }
+    return s.orders.find(o => isHeldLive(o)) ?? null;
   }
-  return s.orders.find(o => o.id === s.activeId) ?? null;
+  return s.orders.find(o => isHeldLive(o)) ?? s.orders[0] ?? null;
 };
 
 /** Every order this rider currently holds — one card each on the Orders tab. */
 export const acceptedOrders = (s: RiderState): Order[] =>
-  s.orders.filter(
-    o =>
-      o.assignedToMe ||
-      o.riderStage === 'accepted' ||
-      o.riderStage === 'at_store' ||
-      o.riderStage === 'picked_up',
-  );
+  s.orders.filter(o => isHeldLive(o));
 
 export const availableOrders = (s: RiderState): Order[] =>
   s.orders.filter(
@@ -30,7 +38,9 @@ export const availableOrders = (s: RiderState): Order[] =>
       o.riderStage !== 'accepted' &&
       o.riderStage !== 'at_store' &&
       o.riderStage !== 'picked_up' &&
-      o.riderStage !== 'delivered',
+      o.riderStage !== 'delivered' &&
+      o.riderStage !== 'cancelled' &&
+      !isExpiredHold(o),
   );
 
 export const checkedCount = (s: RiderState): number =>

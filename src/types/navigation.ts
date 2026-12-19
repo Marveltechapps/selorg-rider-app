@@ -45,6 +45,7 @@ export type RootStackParamList = {
   ObHub: undefined;
   ObKyc: undefined;
   ObTraining: undefined;
+  ObBank: undefined;
   ObReview: undefined;
   ObDone: undefined;
   Pending: {applicationId?: string} | undefined;
@@ -61,6 +62,7 @@ export type RootStackParamList = {
   Notifications: undefined;
   Support: undefined;
   Settings: undefined;
+  HubChange: undefined;
   Privacy: undefined;
   Terms: undefined;
 };

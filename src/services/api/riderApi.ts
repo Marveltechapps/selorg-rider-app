@@ -16,6 +16,46 @@ import type {
 } from '../../types/api';
 import {request, type ApiResult} from './client';
 
+export interface EarningsDashboard {
+  todayEarnings: number;
+  weeklyEarnings: number;
+  totalDeliveryEarnings: number;
+  totalTips: number;
+  totalEarnings: number;
+  availableBalance: number;
+  pendingEarnings: number;
+  reservedBalance: number;
+  withdrawals: Array<{
+    id: string;
+    amount: number;
+    status: string;
+    createdAt: string;
+    paidAt?: string | null;
+    rejectionReason?: string | null;
+    notes?: string | null;
+  }>;
+  payouts: Array<{
+    id: string;
+    weekKey: string;
+    cycle?: string;
+    payableAmount: number;
+    status: string;
+    weekTips: number;
+    weekDelivery: number;
+    paymentReference?: string | null;
+    failureReason?: string | null;
+  }>;
+  transactions: Array<{
+    id: string;
+    type: string;
+    category: string;
+    amount: number;
+    status: string;
+    description: string;
+    createdAt: string;
+  }>;
+}
+
 const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
 
 function isObjectId(id: string): boolean {
@@ -63,6 +103,9 @@ export interface RiderApi {
   getMyShifts(): Promise<ApiResult<unknown>>;
   goOnline(): Promise<ApiResult<{isOnline: boolean; mode: string}>>;
   goOffline(): Promise<ApiResult<{isOnline: boolean}>>;
+  startBreak(): Promise<ApiResult<{onBreak: boolean}>>;
+  endBreak(): Promise<ApiResult<{onBreak: boolean}>>;
+  getBreakStatus(): Promise<ApiResult<{onBreak: boolean}>>;
   getDashboardToday(): Promise<ApiResult<DashboardTodayDto>>;
   getIncentiveToday(): Promise<ApiResult<IncentiveTodayDto>>;
   getEarningsSummary(period?: 'today' | 'week' | 'month'): Promise<EarningsSummary>;
@@ -87,6 +130,7 @@ export interface RiderApi {
     page?: number,
     limit?: number,
   ): Promise<ApiResult<WalletTransactionDto[]>>;
+  getEarningsDashboard(): Promise<EarningsDashboard>;
 }
 
 export const riderApi: RiderApi = {
@@ -152,6 +196,18 @@ export const riderApi: RiderApi = {
 
   async goOffline() {
     return request<{isOnline: boolean}>('/picker/shifts/go-offline', {method: 'POST', body: JSON.stringify({})});
+  },
+
+  async startBreak() {
+    return request<{onBreak: boolean}>('/picker/shifts/break/start', {method: 'POST', body: JSON.stringify({})});
+  },
+
+  async endBreak() {
+    return request<{onBreak: boolean}>('/picker/shifts/break/end', {method: 'POST', body: JSON.stringify({})});
+  },
+
+  async getBreakStatus() {
+    return request<{onBreak: boolean}>('/picker/shifts/break');
   },
 
   async getDashboardToday() {
@@ -294,5 +350,13 @@ export const riderApi: RiderApi = {
     return request<WalletTransactionDto[]>(
       `/picker/wallet/transactions?page=${page}&limit=${limit}`,
     );
+  },
+
+  async getEarningsDashboard() {
+    const result = await request<EarningsDashboard>('/picker/wallet/earnings-dashboard');
+    if (!result.ok || !result.data) {
+      throw new Error(result.error || 'Could not load earnings');
+    }
+    return result.data;
   },
 };

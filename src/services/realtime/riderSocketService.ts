@@ -1,6 +1,7 @@
 import {io, type Socket} from 'socket.io-client';
 import {environment} from '../../config/environment';
-import {getToken} from '../api/client';
+import {isReviewDemoToken} from '../../demo/reviewDemo';
+import {getToken, setAccessTokenRefreshListener} from '../api/client';
 
 type Listener = (payload: unknown) => void;
 
@@ -37,14 +38,20 @@ class RiderSocketService {
 
   connect(token?: string | null, hubKey?: string | null): void {
     const authToken = token || getToken();
-    if (!authToken || environment.useMockData) {
+    if (
+      !authToken ||
+      environment.useMockData ||
+      isReviewDemoToken(authToken)
+    ) {
       return;
     }
-    this.hubKey = hubKey ?? this.hubKey;
+    const nextHub = hubKey ?? this.hubKey;
+    const hubMoved = Boolean(this.socket && nextHub && this.hubKey && nextHub !== this.hubKey);
+    this.hubKey = nextHub;
 
-    if (this.socket?.connected) {
-      if (hubKey) {
-        this.socket.emit('subscribe:hub', hubKey);
+    if (this.socket?.connected && !hubMoved) {
+      if (nextHub) {
+        this.socket.emit('subscribe:hub', nextHub);
       }
       return;
     }
@@ -150,6 +157,10 @@ class RiderSocketService {
       'rider:application_rejected',
       'chat:message',
       'support:chat',
+      'earnings:updated',
+      // Admin moved this rider to another hub / edited the hub itself.
+      'workforce:hub-changed',
+      'hub:updated',
     ].forEach(event => this.socket?.on(event, fan(event)));
   }
 
@@ -162,10 +173,15 @@ class RiderSocketService {
     return true;
   }
 
-  /** Push a fresh JWT without dropping the connection. */
+  /** Push a fresh JWT and reconnect so the handshake uses it. */
   updateToken(token: string): void {
-    if (this.socket) {
-      this.socket.auth = {token, hubKey: this.hubKey || undefined};
+    if (!this.socket) {
+      return;
+    }
+    this.socket.auth = {token, hubKey: this.hubKey || undefined};
+    if (this.socket.connected) {
+      this.socket.disconnect();
+      this.socket.connect();
     }
   }
 
@@ -221,3 +237,5 @@ class RiderSocketService {
 }
 
 export const riderSocketService = new RiderSocketService();
+
+setAccessTokenRefreshListener(token => riderSocketService.updateToken(token));

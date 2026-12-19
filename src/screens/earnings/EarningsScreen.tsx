@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {Screen} from '../../components/common/Screen';
@@ -6,8 +6,11 @@ import {AppText} from '../../components/common/AppText';
 import {GradientHeroCard} from '../../components/cards/GradientHeroCard';
 import {Card} from '../../components/cards/Card';
 import {riderApi, type EarningsSummary} from '../../services/api';
+import type {EarningsDashboard} from '../../services/api/riderApi';
+import {riderSocketService} from '../../services/realtime/riderSocketService';
 import type {EarningsDay} from '../../types';
 import {colors} from '../../theme';
+import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 
 type Period = 'today' | 'week' | 'month';
 const PERIODS: {id: Period; label: string}[] = [
@@ -17,8 +20,11 @@ const PERIODS: {id: Period; label: string}[] = [
 ];
 
 export function EarningsScreen() {
+  const layout = useResponsiveLayout();
+  const statWidth = layout.columns >= 3 ? '31%' : '48%';
   const [period, setPeriod] = useState<Period>('week');
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
+  const [dashboard, setDashboard] = useState<EarningsDashboard | null>(null);
   const [daily, setDaily] = useState<EarningsDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,9 +33,10 @@ export function EarningsScreen() {
     setLoading(true);
     setError('');
     try {
-      const [summaryResult, dailyResult] = await Promise.allSettled([
+      const [summaryResult, dailyResult, dashboardResult] = await Promise.allSettled([
         riderApi.getEarningsSummary(p),
         riderApi.getDailyBreakdown(p),
+        riderApi.getEarningsDashboard(),
       ]);
       if (summaryResult.status === 'rejected') {
         const message = summaryResult.reason instanceof Error
@@ -42,6 +49,7 @@ export function EarningsScreen() {
       }
       setSummary(summaryResult.value);
       setDaily(dailyResult.status === 'fulfilled' ? dailyResult.value : []);
+      setDashboard(dashboardResult.status === 'fulfilled' ? dashboardResult.value : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load earnings.');
       setSummary(null);
@@ -61,6 +69,13 @@ export function EarningsScreen() {
       void load(period);
     }, [load, period]),
   );
+
+  useEffect(() => {
+    return riderSocketService.on('earnings:updated', () => {
+      void load(period);
+    });
+  }, [load, period]);
+
 
   if (loading && !summary && !error) {
     return (
@@ -88,8 +103,64 @@ export function EarningsScreen() {
   ).toLowerCase();
 
   return (
-    <Screen contentContainerStyle={styles.body}>
+    <Screen contentContainerStyle={[styles.body, layout.isTablet && {paddingHorizontal: layout.horizontalPadding}]}>
       <AppText style={styles.title}>Earnings</AppText>
+
+      {dashboard ? (
+        <View>
+          <View style={styles.statGrid}>
+            <Stat width={statWidth} label="Today" value={inr(dashboard.todayEarnings)} />
+            <Stat width={statWidth} label="This week" value={inr(dashboard.weeklyEarnings)} />
+            <Stat width={statWidth} label="Delivery pay" value={inr(dashboard.totalDeliveryEarnings)} />
+            <Stat width={statWidth} label="Tips" value={inr(dashboard.totalTips)} />
+            <Stat width={statWidth} label="Available" value={inr(dashboard.availableBalance)} />
+            <Stat width={statWidth} label="Pending" value={inr(dashboard.pendingEarnings)} />
+          </View>
+          {dashboard.reservedBalance > 0 ? (
+            <AppText style={styles.note}>
+              {inr(dashboard.reservedBalance)} is reserved for a weekly payout and is not available in your spendable balance.
+            </AppText>
+          ) : null}
+
+          <AppText style={styles.section}>Weekly payouts</AppText>
+          {dashboard.payouts.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <AppText style={styles.emptyText}>No weekly payout yet. Available earnings stay in your balance until the weekly run.</AppText>
+            </Card>
+          ) : (
+            <Card padded={false}>
+              {dashboard.payouts.map((payout, i) => (
+                <View key={payout.id} style={[styles.row, i < dashboard.payouts.length - 1 && styles.rowBorder]}>
+                  <View>
+                    <AppText style={styles.rowLabel}>{payout.cycle || payout.weekKey}</AppText>
+                    <AppText style={styles.note}>Delivery {inr(payout.weekDelivery)} · Tips {inr(payout.weekTips)} · {payout.status}</AppText>
+                  </View>
+                  <AppText style={styles.rowValue}>{inr(payout.payableAmount)}</AppText>
+                </View>
+              ))}
+            </Card>
+          )}
+
+          <AppText style={styles.section}>Transactions</AppText>
+          {dashboard.transactions.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <AppText style={styles.emptyText}>No wallet transactions yet</AppText>
+            </Card>
+          ) : (
+            <Card padded={false}>
+              {dashboard.transactions.slice(0, 12).map((txn, i) => (
+                <View key={txn.id} style={[styles.row, i < Math.min(11, dashboard.transactions.length - 1) && styles.rowBorder]}>
+                  <View style={styles.txnCopy}>
+                    <AppText style={styles.rowLabel}>{txn.description}</AppText>
+                    <AppText style={styles.note}>{txn.category} · {txn.status}</AppText>
+                  </View>
+                  <AppText style={styles.rowValue}>{txn.type === 'debit' ? '−' : '+'}{inr(txn.amount)}</AppText>
+                </View>
+              ))}
+            </Card>
+          )}
+        </View>
+      ) : null}
 
       <View style={styles.periodRow}>
         {PERIODS.map(p => (
@@ -197,6 +268,19 @@ export function EarningsScreen() {
         </Card>
       )}
     </Screen>
+  );
+}
+
+function inr(amount: number): string {
+  return `₹${Math.round(amount || 0).toLocaleString('en-IN')}`;
+}
+
+function Stat({label, value, width}: {label: string; value: string; width?: `${number}%`}) {
+  return (
+    <View style={[styles.stat, width ? {width, maxWidth: width} : null]}>
+      <AppText style={styles.statLabel}>{label}</AppText>
+      <AppText style={styles.statValue}>{value}</AppText>
+    </View>
   );
 }
 
@@ -327,4 +411,17 @@ const styles = StyleSheet.create({
   dayDate: {fontWeight: '700', fontSize: 13, color: colors.ink},
   dayMeta: {fontWeight: '400', fontSize: 11, color: colors.textMuted},
   dayAmount: {fontWeight: '800', fontSize: 15, color: colors.ink},
+  statGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12},
+  stat: {
+    width: '48%',
+    backgroundColor: '#F8FAF8',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  statLabel: {fontSize: 11, fontWeight: '600', color: colors.textMuted},
+  statValue: {marginTop: 4, fontSize: 16, fontWeight: '800', color: colors.ink},
+  note: {marginTop: 8, fontSize: 12, color: colors.textMuted},
+  txnCopy: {flex: 1, paddingRight: 12},
 });

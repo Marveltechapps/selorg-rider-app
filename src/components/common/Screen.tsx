@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   Animated,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   ScrollViewProps,
   StatusBar,
@@ -27,6 +29,10 @@ interface ScreenProps {
   style?: StyleProp<ViewStyle>;
   edges?: Edge[];
   scrollProps?: ScrollViewProps;
+  /** Keep fields above the keyboard. On by default for form and list screens. */
+  keyboard?: boolean;
+  /** Center a readable column on tablets. Maps that are not wrapped in Screen stay full-bleed. */
+  constrain?: boolean;
 }
 
 /**
@@ -43,37 +49,56 @@ export function Screen({
   style,
   edges = ['top'],
   scrollProps,
+  keyboard = true,
+  constrain = true,
 }: ScreenProps) {
   const enter = useScreenEnter();
   const animStyle = noAnim ? undefined : enter;
+  const resolvedEdges = Array.from(new Set([...edges, 'left', 'right'])) as Edge[];
+  // `constrain` stays in the props so existing screens compile. It no longer
+  // centers a max-width column — that left an empty band on tablets.
+  const frame: StyleProp<ViewStyle> = constrain ? styles.stretch : styles.stretch;
 
   const body = scroll ? (
     <ScrollView
       style={styles.flex}
-      contentContainerStyle={contentContainerStyle}
+      contentContainerStyle={[styles.stretch, frame, contentContainerStyle]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       {...scrollProps}>
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.flex, contentContainerStyle]}>{children}</View>
+    <View style={[styles.flex, frame, contentContainerStyle]}>{children}</View>
+  );
+
+  const framed = keyboard ? (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+      keyboardVerticalOffset={0}>
+      {body}
+    </KeyboardAvoidingView>
+  ) : (
+    body
   );
 
   return (
     <SafeAreaView
       style={[styles.flex, {backgroundColor: background}, style]}
-      edges={edges}>
+      edges={resolvedEdges}>
       <StatusBar
         barStyle={statusBarStyle}
         backgroundColor={background}
         translucent={false}
       />
-      <Animated.View style={[styles.flex, animStyle]}>{body}</Animated.View>
+      <Animated.View style={[styles.flex, animStyle]}>{framed}</Animated.View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: {flex: 1},
+  stretch: {width: '100%', flexGrow: 1, alignSelf: 'stretch'},
 });

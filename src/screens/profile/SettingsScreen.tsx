@@ -22,6 +22,7 @@ import {useAppConfig} from '../../hooks/useAppConfig';
 import {normalizeLanguage} from '../../config/appConfig';
 import {colors, radius} from '../../theme';
 import {useT, type TranslationKey} from '../../i18n';
+import {openLegalPage} from '../../constants/legal';
 
 function SettingIcon({id, size = 15}: {id: string; size?: number}) {
   const p = {size, color: colors.textFaint};
@@ -70,11 +71,9 @@ export function SettingsScreen() {
     if (id === 'lang') {
       actions.openLang();
     } else if (id === 'privacy') {
-      actions.setPrev('profile');
-      nav.navigate('Privacy');
+      void openLegalPage('privacy');
     } else if (id === 'terms') {
-      actions.setPrev('profile');
-      nav.navigate('Terms');
+      void openLegalPage('terms');
     } else if (id === 'push' || id === 'location' || id === 'sound') {
       void actions.toggleSetting(id);
     }
