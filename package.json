@@ -1,6 +1,6 @@
 {
   "name": "SelorgRiderApp",
-  "version": "1.4",
+  "version": "1.5",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -13,7 +13,8 @@
     "test": "jest",
     "postinstall": "node scripts/apply-rn-16kb-patches.js",
     "prepare:rn-16kb": "node scripts/apply-rn-16kb-patches.js && node scripts/prepare-rn-16kb-source.js",
-    "android:bundle:release": "npm run prepare:rn-16kb && cd android && ./gradlew :app:bundleRelease"
+    "android:bundle:release": "npm run prepare:rn-16kb && cd android && gradlew.bat :app:bundleRelease",
+    "verify:16kb": "node scripts/verify-16kb-alignment.js"
   },
   "dependencies": {
     "@notifee/react-native": "^9.1.8",

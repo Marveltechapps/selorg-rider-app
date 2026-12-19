@@ -5,13 +5,15 @@ rootProject.name = 'SelorgRiderApp'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
 
-// Rebuild react-android + hermes-android from source with NDK r28 so ELF LOAD
-// segments are 16 KB-aligned. Prebuilt Maven artifacts for RN 0.75.4 are 4 KB.
-// Use a no-space path copy: Hermes CMake fails when the project path contains spaces
-// ("Selorg Final"). Sync via scripts/prepare-rn-16kb-source.sh before release builds.
-// Optional for local debug (4 KB page devices). For 16 KB page release builds,
-// run: node scripts/prepare-rn-16kb-source.js
-def rnFromSourceDir = file("/tmp/rn-075")
+// Rebuild react-android + hermes-android from source so ELF LOAD segments are
+// 16 KB-aligned. Prebuilt Maven artifacts for RN 0.75.4 are 4 KB.
+// Use a no-space path copy: Hermes CMake fails when the project path contains spaces.
+// For 16 KB page release builds, run: node scripts/prepare-rn-16kb-source.js
+// Windows Gradle resolves "/tmp/..." to "C:/tmp/..."; prepare script writes there.
+def rnFromSourceDir = file("C:/tmp/rn-075-rider")
+if (!rnFromSourceDir.exists()) {
+    rnFromSourceDir = file("/tmp/rn-075-rider")
+}
 if (rnFromSourceDir.exists()) {
     includeBuild(rnFromSourceDir) {
         dependencySubstitution {
@@ -26,7 +28,7 @@ if (rnFromSourceDir.exists()) {
         }
     }
 } else {
-    println("WARN: /tmp/rn-075 missing — using Maven RN artifacts (OK for 4 KB page devices).")
+    println("WARN: /tmp/rn-075-rider missing — using Maven RN artifacts (OK for 4 KB page devices).")
 }
 
 // Native outputs go to a short path. Long checkout paths (e.g. OneDrive /
@@ -50,6 +52,9 @@ gradle.beforeProject { project ->
                 def args = androidExt.defaultConfig.externalNativeBuild.cmake.arguments
                 if (!args.any { it.toString().startsWith("-DCMAKE_OBJECT_PATH_MAX=") }) {
                     args.add("-DCMAKE_OBJECT_PATH_MAX=240")
+                }
+                if (!args.any { it.toString().contains("ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES") }) {
+                    args.add("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
                 }
             }
         }
