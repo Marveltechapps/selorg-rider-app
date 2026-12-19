@@ -10,6 +10,8 @@ import {PrimaryButton} from '../../components/buttons/PrimaryButton';
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {orderApi} from '../../services/api/orderApi';
+import {getToken} from '../../services/api/client';
+import {reviewDemoCoords} from '../../demo/reviewDemo';
 import {activeOrder} from '../../store/selectors';
 import {captureCameraPhoto, ensureCameraPermission} from '../../services/media/pickDocumentImage';
 import {getCurrentPosition} from '../../services/location/locationTracker';
@@ -129,7 +131,9 @@ export function PhotoScreen() {
         setError('Take a photo of the package before confirming.');
         return;
       }
-      const point = await getCurrentPosition().catch(() => null);
+      const point = await getCurrentPosition().catch(() =>
+        reviewDemoCoords(getToken()),
+      );
       if (!point) {
         setError('Turn on location to confirm this delivery.');
         return;

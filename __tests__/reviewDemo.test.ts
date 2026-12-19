@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, jest} from '@jest/globals';
-import {REVIEW_DEMO_OTP, REVIEW_DEMO_PHONE} from '../src/demo/reviewDemo';
+import {REVIEW_DEMO_OTP, REVIEW_DEMO_PHONE, reviewDemoCoords} from '../src/demo/reviewDemo';
 import {authApi} from '../src/services/api/authApi';
 import {clearToken, getToken, request, saveToken} from '../src/services/api/client';
 import {orderApi} from '../src/services/api/orderApi';
@@ -104,6 +104,28 @@ describe('app review demo account', () => {
     expect((await riderApi.startFloatDeposit(100, 'upi')).ok).toBe(false);
     expect((await profileApi.listDocuments()).data).toHaveLength(5);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('accepts bank, document and selfie submissions on the device', async () => {
+    await login();
+    const saved = await profileApi.addBankAccount({
+      accountHolderName: 'Demo',
+      accountNumber: '123456789012',
+      ifscCode: 'DEMO0000002',
+    });
+    expect(saved.ok).toBe(true);
+    const [bank] = (await profileApi.listBankAccounts()).data;
+    expect(bank.accountNumberMasked).toBe('•••• 9012');
+    expect((await profileApi.uploadDocument('dl', 'file:///dl.jpg')).ok).toBe(true);
+    expect((await profileApi.submitFacePhoto('file:///me.jpg')).ok).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('only gives a fallback position to the demo account', async () => {
+    expect(reviewDemoCoords(null)).toBeNull();
+    expect(reviewDemoCoords('a-real-rider-token')).toBeNull();
+    await login();
+    expect(reviewDemoCoords(getToken())).not.toBeNull();
   });
 
   it('starts fresh after logout and a new sign-in', async () => {

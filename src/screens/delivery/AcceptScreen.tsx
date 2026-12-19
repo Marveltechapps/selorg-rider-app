@@ -42,10 +42,10 @@ export function AcceptScreen() {
         <GradientView
           colors={[colors.primary, colors.primaryDark]}
           angle={135}
-          style={[styles.header, {paddingTop: insets.top + 26}]}>
+          style={[styles.header, {paddingTop: insets.top + 62}]}>
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
-            style={styles.backChip}>
+            style={[styles.backChip, {top: insets.top + 8}]}>
             <BackArrowIcon size={18} color={colors.white} />
           </Pressable>
           <PopIn style={styles.checkTile}>
@@ -117,12 +117,11 @@ const styles = StyleSheet.create({
   flex: {flex: 1},
   empty: {alignItems: 'center', justifyContent: 'center'},
   emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
-  // paddingTop applied inline (safe-area inset + 26) so the gradient runs
-  // behind the status bar rather than leaving a plain band above it.
+  // paddingTop applied inline (safe-area inset + room for the back chip) so
+  // the gradient runs behind the status bar rather than leaving a plain band.
   header: {paddingHorizontal: 20, paddingBottom: 30},
   backChip: {
     position: 'absolute',
-    top: 16,
     left: 14,
     width: 38,
     height: 38,

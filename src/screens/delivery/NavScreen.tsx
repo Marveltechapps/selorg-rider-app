@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Alert, Pressable, StyleSheet, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {BackArrowIcon, ChatIcon, PhoneIcon, NoteIcon, MapPinIcon, MapIcon} from '../../components/common/Icons';
 import {LiveMap} from '../../components/feedback/LiveMap';
@@ -34,6 +34,7 @@ function toLatLng(
 
 export function NavScreen() {
   const nav = useAppNavigation();
+  const insets = useSafeAreaInsets();
   const {state, actions} = useRider();
   const a = activeOrder(state);
   const {callState, requestCall} = useMaskedCall();
@@ -137,13 +138,13 @@ export function NavScreen() {
           }}>
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
-            style={styles.backBtn}>
+            style={[styles.backBtn, {top: insets.top + 8}]}>
             <BackArrowIcon size={20} color={colors.textSecondary} />
           </Pressable>
-          <Pressable onPress={handleSOS} style={styles.sosBtn}>
+          <Pressable onPress={handleSOS} style={[styles.sosBtn, {top: insets.top + 8}]}>
             <AppText style={styles.sosBtnText}>SOS</AppText>
           </Pressable>
-          <View style={styles.statusPill}>
+          <View style={[styles.statusPill, {top: insets.top + 8}]}>
             <AppText style={styles.statusPillText}>Out for delivery</AppText>
           </View>
           <View style={styles.floatCard}>
@@ -240,7 +241,6 @@ const styles = StyleSheet.create({
   emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
   backBtn: {
     position: 'absolute',
-    top: 14,
     left: 14,
     width: 40,
     height: 40,
@@ -253,7 +253,6 @@ const styles = StyleSheet.create({
   },
   statusPill: {
     position: 'absolute',
-    top: 14,
     right: 14,
     backgroundColor: colors.primary,
     borderRadius: 999,
@@ -291,7 +290,6 @@ const styles = StyleSheet.create({
   maskedPhone: {fontWeight: '600', fontSize: 11, color: colors.textSecondary, marginTop: 3},
   sosBtn: {
     position: 'absolute',
-    top: 14,
     left: 62,
     height: 40,
     paddingHorizontal: 14,

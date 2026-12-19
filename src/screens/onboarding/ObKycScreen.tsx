@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ObStepLayout} from './ObStepLayout';
 import {AppText} from '../../components/common/AppText';
 import {
@@ -113,6 +113,7 @@ function StatusChip({status}: {status: DocUiStatus}) {
 }
 
 export function ObKycScreen() {
+  const insets = useSafeAreaInsets();
   const nav = useAppNavigation();
   const {state, actions} = useRider();
   const [syncing, setSyncing] = useState(true);
@@ -381,7 +382,7 @@ export function ObKycScreen() {
         animationType="fade"
         onRequestClose={() => setPreview(null)}>
         <SafeAreaView style={styles.previewRoot} edges={['top', 'bottom']}>
-          <Pressable style={styles.previewClose} onPress={() => setPreview(null)} hitSlop={8}>
+          <Pressable style={[styles.previewClose, {top: insets.top + 12}]} onPress={() => setPreview(null)} hitSlop={8}>
             <AppText style={styles.previewCloseText}>Close</AppText>
           </Pressable>
           {preview ? (
@@ -503,7 +504,6 @@ const styles = StyleSheet.create({
   },
   previewClose: {
     position: 'absolute',
-    top: 12,
     right: 20,
     zIndex: 2,
     backgroundColor: 'rgba(255,255,255,0.14)',

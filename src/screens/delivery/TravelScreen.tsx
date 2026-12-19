@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AppText} from '../../components/common/AppText';
 import {BackArrowIcon, BuildingIcon} from '../../components/common/Icons';
 import {LiveMap} from '../../components/feedback/LiveMap';
@@ -24,6 +24,7 @@ import {colors} from '../../theme';
 
 export function TravelScreen() {
   const nav = useAppNavigation();
+  const insets = useSafeAreaInsets();
   const {state, actions} = useRider();
   const a = activeOrder(state);
   const ordersRef = useRef(state.orders);
@@ -135,7 +136,7 @@ export function TravelScreen() {
           }}>
           <Pressable
             onPress={() => nav.navigate('Main', {screen: 'Orders'})}
-            style={styles.backBtn}>
+            style={[styles.backBtn, {top: insets.top + 8}]}>
             <BackArrowIcon size={20} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.floatCard}>
@@ -207,7 +208,6 @@ const styles = StyleSheet.create({
   emptyText: {fontWeight: '600', fontSize: 14, color: colors.textMuted},
   backBtn: {
     position: 'absolute',
-    top: 14,
     left: 14,
     width: 40,
     height: 40,

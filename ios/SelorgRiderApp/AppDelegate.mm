@@ -63,3 +63,50 @@ continueUserActivity:(NSUserActivity *)userActivity
 }
 
 @end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+                 options:(UISceneConnectionOptions *)connectionOptions
+{
+  if (![scene isKindOfClass:[UIWindowScene class]]) {
+    return;
+  }
+  AppDelegate *app = (AppDelegate *)UIApplication.sharedApplication.delegate;
+  UIViewController *root = app.window.rootViewController;
+  if (root != nil) {
+    // RCTAppDelegate made a window with no scene; move its content into this scene.
+    app.window.rootViewController = nil;
+    app.window.hidden = YES;
+
+    UIWindow *window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    window.rootViewController = root;
+    self.window = window;
+    app.window = window;
+    [window makeKeyAndVisible];
+  }
+
+  // A link or universal link that launched the app arrives here, not in launchOptions.
+  [self scene:scene openURLContexts:connectionOptions.URLContexts];
+  for (NSUserActivity *activity in connectionOptions.userActivities) {
+    [self scene:scene continueUserActivity:activity];
+  }
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts
+{
+  for (UIOpenURLContext *context in URLContexts) {
+    [RCTLinkingManager application:UIApplication.sharedApplication openURL:context.URL options:@{}];
+  }
+}
+
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity
+{
+  [RCTLinkingManager application:UIApplication.sharedApplication
+            continueUserActivity:userActivity
+              restorationHandler:^(NSArray<id<UIUserActivityRestoring>> *_Nullable objects){
+              }];
+}
+
+@end

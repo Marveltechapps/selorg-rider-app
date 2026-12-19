@@ -161,7 +161,9 @@ export function IncomingOrderScreen() {
         navigatingAwayRef.current = true;
         actions.acceptOrder(offer.orderId);
         actions.dismissIncomingOrderById(offer.orderId);
-        nav.navigate('Accept');
+        // This screen is a fullScreenModal: on iOS a pushed screen opens behind
+        // it, leaving the rider on an empty modal. Replace the modal instead.
+        nav.replace('Accept');
       } catch {
         setError(offer.orderId, 'Network error. Please try again.');
         setBusyId(null);

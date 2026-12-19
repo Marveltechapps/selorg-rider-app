@@ -167,6 +167,15 @@ function freshState() {
     supportChat: [] as ChatMessageDto[],
     tickets: [] as SupportTicketDto[],
     notificationRead: false,
+    bank: {
+      id: 'review-bank-1',
+      accountHolderName: 'App Review Rider',
+      bankName: 'Demo Bank',
+      accountNumberMasked: '•••• 0000',
+      ifscCode: 'DEMO0000001',
+      isPrimary: true,
+      verificationStatus: 'verified',
+    },
     seq: 0,
     hubRequest: null as null | {
       status: 'pending' | 'rejected';
@@ -592,7 +601,24 @@ function handleSession(
         training: {completed: true, progressPercent: 100},
       });
     case 'GET /picker/bank/accounts':
-      return ok([]);
+      return ok([demo.bank]);
+    case 'POST /picker/bank/accounts':
+      demo.bank = {
+        ...demo.bank,
+        accountHolderName: String(body.accountHolderName || ''),
+        bankName: String(body.bankName || 'Bank'),
+        accountNumberMasked: `•••• ${String(body.accountNumber || '').slice(-4)}`,
+        ifscCode: String(body.ifscCode || ''),
+        verificationStatus: 'pending',
+      };
+      return ok(demo.bank);
+    // Uploads are acknowledged and dropped: the file never leaves the device.
+    case 'POST /picker/documents':
+      return ok({id: `review-upload-${++demo.seq}`, type: '', side: null, status: 'pending'});
+    case 'POST /picker/uploads':
+      return ok({url: `review-upload-${++demo.seq}`});
+    case 'POST /picker/verify/face':
+      return ok({submitted: true});
 
     case 'GET /picker/settings/preferences':
       return ok({...demo.prefs});
@@ -728,6 +754,15 @@ function handleLogin(
     default:
       return null;
   }
+}
+
+/** Position used when the demo account has no GPS fix, so a reviewer can finish a delivery. */
+export function reviewDemoCoords(
+  token?: string | null,
+): {latitude: number; longitude: number} | null {
+  return isReviewDemoToken(token)
+    ? {latitude: HUB.latitude, longitude: HUB.longitude}
+    : null;
 }
 
 export function isReviewDemoToken(token?: string | null): boolean {

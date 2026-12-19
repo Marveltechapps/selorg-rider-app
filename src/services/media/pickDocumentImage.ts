@@ -7,6 +7,8 @@ import {
   type ImageLibraryOptions,
   type PhotoQuality,
 } from 'react-native-image-picker';
+import {getToken} from '../api/client';
+import {isReviewDemoToken} from '../../demo/reviewDemo';
 
 const PICKER_OPTS: ImageLibraryOptions = {
   mediaType: 'photo',
@@ -15,7 +17,9 @@ const PICKER_OPTS: ImageLibraryOptions = {
   maxWidth: 2000,
   maxHeight: 2000,
   includeBase64: false,
-  includeExtra: true,
+  // Must be undefined, not false: the iOS library only checks that the key is
+  // present, and then asks for full photo library access we do not need.
+  includeExtra: undefined,
 };
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -250,7 +254,15 @@ async function fromCamera(cameraType: CameraType = 'back'): Promise<PickedDocume
         code: result.errorCode,
         message: result.errorMessage,
       });
-      if (isCameraPermissionError(result.errorCode, result.errorMessage)) {
+      if (result.errorCode === 'camera_unavailable') {
+        // No camera hardware (the iOS simulator). Debug builds and the review
+        // demo may use the library instead; real riders may not, because proof
+        // of delivery has to be photographed at the door.
+        if (__DEV__ || isReviewDemoToken(getToken())) {
+          return await fromGallery();
+        }
+        Alert.alert('Camera not available', 'This device has no camera available.');
+      } else if (isCameraPermissionError(result.errorCode, result.errorMessage)) {
         Alert.alert(
           'Camera access is off',
           'Allow camera access for Selorg, then take the photo.',
