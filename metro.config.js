@@ -2,6 +2,20 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
+const {assertBrandEnvFile, profilePathFor, resolveBuildBrand} = require('./brand.config');
+
+// Build-time brand (APP_BRAND, unset = selorg). Only this brand's profile and
+// assets are bundled: `@active-brand-profile` resolves to one file.
+const APP_BRAND = resolveBuildBrand();
+// `bundle ... --dev false` (Android release task, iOS Release configurations)
+// is a release bundle: placeholder or Selorg API URLs are refused for Sodakku.
+const devFlag = process.argv.indexOf('--dev');
+const RELEASE_BUNDLE =
+  process.argv.includes('bundle') &&
+  devFlag !== -1 &&
+  String(process.argv[devFlag + 1]).toLowerCase() === 'false';
+assertBrandEnvFile(APP_BRAND, {release: RELEASE_BUNDLE});
+const ACTIVE_BRAND_PROFILE = profilePathFor(APP_BRAND);
 
 /**
  * Records this machine's LAN IPs so a physical device can reach selorg-service
@@ -38,8 +52,14 @@ writeDevHosts();
  * @type {import('metro-config').MetroConfig}
  */
 const config = {
+  // Transform results inline @env values, which differ per brand. Keying the
+  // cache on the brand stops a Sodakku bundle reusing Selorg output (and back).
+  cacheVersion: `brand:${APP_BRAND}`,
   resolver: {
     resolveRequest: (context, moduleName, platform) => {
+      if (moduleName === '@active-brand-profile') {
+        return {type: 'sourceFile', filePath: ACTIVE_BRAND_PROFILE};
+      }
       // Prefer the published JS entry. Metro can fail to resolve the package's
       // `react-native` field (`src/index.ts`) when the file-map is stale/locked.
       if (moduleName === 'react-native-webview') {

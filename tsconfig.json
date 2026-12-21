@@ -1,5 +1,12 @@
 {
   "extends": "@react-native/typescript-config/tsconfig.json",
+  "compilerOptions": {
+    // Type-checks against the Selorg profile; Metro and Jest swap in the
+    // build's brand (see brand.config.js). Both profiles share BrandProfile.
+    "paths": {
+      "@active-brand-profile": ["./src/brand/profiles/selorg.ts"]
+    }
+  },
   "exclude": [
     "node_modules",
     "babel.config.js",
