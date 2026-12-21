@@ -37,6 +37,7 @@ import {colors, radius, shadow} from '../../theme';
 import {useT} from '../../i18n';
 import {HubChangeBanner} from '../../components/hub/HubChangeBanner';
 import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
+import {brand} from '../../brand';
 
 function firstName(full: string): string {
   const n = full.trim().split(/\s+/)[0];
@@ -274,7 +275,7 @@ export function HomeScreen() {
     if (optimised) {
       Alert.alert(
         'Allow background running',
-        'Your phone is set to stop Selorg Rider in the background. While the screen is off you will NOT receive new orders. Turn battery optimisation off for this app to keep getting orders.',
+        `Your phone is set to stop ${brand.appName} in the background. While the screen is off you will NOT receive new orders. Turn battery optimisation off for this app to keep getting orders.`,
         [
           {text: 'Not now', style: 'cancel'},
           {

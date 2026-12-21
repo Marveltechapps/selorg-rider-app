@@ -20,6 +20,7 @@ import notifee, {
   AndroidImportance,
   AndroidVisibility,
 } from '@notifee/react-native';
+import {brand} from '../../brand';
 
 export const DUTY_CHANNEL_ID = 'selorg_rider_duty';
 export const DUTY_NOTIFICATION_ID = 'selorg_rider_duty_status';
@@ -96,7 +97,7 @@ export async function startDutyService(subtitle?: string): Promise<void> {
     await notifee.displayNotification({
       id: DUTY_NOTIFICATION_ID,
       title: "You're online",
-      body: subtitle ?? 'Receiving order requests. Tap to open Selorg Rider.',
+      body: subtitle ?? `Receiving order requests. Tap to open ${brand.appName}.`,
       android: {
         channelId: DUTY_CHANNEL_ID,
         asForegroundService: true,

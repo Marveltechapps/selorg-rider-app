@@ -1,19 +1,30 @@
+import {brand} from '../brand';
 /**
  * Colour tokens extracted verbatim from `Selorg Rider.dc.html`.
  * Keep these in sync with the design; never hardcode hex in components.
  */
 export const colors = {
   // brand green
-  primary: '#237227',
-  primaryDark: '#1B5A1F',
-  primaryTint: 'rgba(35,114,39,0.10)',
-  primaryTint06: 'rgba(35,114,39,0.06)',
-  primaryTint08: 'rgba(35,114,39,0.08)',
-  primaryTint12: 'rgba(35,114,39,0.12)',
-  primaryBorder: 'rgba(35,114,39,0.18)',
-  primaryDisabled: '#C7D6C8',
-  onPrimarySoft: '#CFE7D0',
-  greenText: '#3f5b41',
+  // Brand colours come from the build's brand profile (src/brand/profiles).
+  // Selorg values are unchanged: #237227 / #1B5A1F and the same tints.
+  primary: brand.colors.primary,
+  primaryDark: brand.colors.primaryDark,
+  /** "r,g,b" of primary, for rgba() borders and halos. */
+  primaryRgb: brand.colors.primaryRgb,
+  primaryTint: brand.colors.primaryTint,
+  primaryTint06: brand.colors.primaryTint06,
+  primaryTint08: brand.colors.primaryTint08,
+  primaryTint12: brand.colors.primaryTint12,
+  primaryBorder: brand.colors.primaryBorder,
+  primaryDisabled: brand.colors.primaryDisabled,
+  onPrimarySoft: brand.colors.onPrimarySoft,
+  greenText: brand.colors.greenText,
+  /** Main call-to-action fill (Selorg: = primary). */
+  primaryFill: brand.colors.primaryFill,
+  /** Text / icons on primaryFill (Selorg: white). */
+  onPrimaryFill: brand.colors.onPrimaryFill,
+  splashBackground: brand.colors.splashBackground,
+  splashSpinner: brand.colors.splashSpinner,
 
   // bulk / purple
   bulk: '#4F39F6',

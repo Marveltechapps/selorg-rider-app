@@ -29,8 +29,9 @@ import {useAppConfig} from '../../hooks/useAppConfig';
 import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 import {authTargetError} from '../../utils/validation';
 import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
+import {brand} from '../../brand';
 
-const logo = require('../../assets/images/selorg-logo.png');
+const logo = brand.assets.logo;
 
 const METHODS = [
   {id: 'mobile', label: 'Mobile'},

@@ -188,7 +188,7 @@ function buildOsmHtml(
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
   var pts = [];
   if (rider) {
-    L.circleMarker(rider, {radius: 8, color: '#fff', weight: 2, fillColor: '#237227', fillOpacity: 1}).addTo(map);
+    L.circleMarker(rider, {radius: 8, color: '#fff', weight: 2, fillColor: '${colors.primary}', fillOpacity: 1}).addTo(map);
     pts.push(rider);
   }
   if (dest) {
@@ -196,7 +196,7 @@ function buildOsmHtml(
     pts.push(dest);
   }
   if (pts.length >= 2) {
-    L.polyline(pts, {color: '#237227', weight: 4}).addTo(map);
+    L.polyline(pts, {color: '${colors.primary}', weight: 4}).addTo(map);
     map.fitBounds(pts, {padding: [48, 48]});
   } else if (pts.length === 1) {
     map.setView(pts[0], 15);

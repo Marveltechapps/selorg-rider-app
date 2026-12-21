@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-  unread: {backgroundColor: colors.primaryTint06, borderColor: 'rgba(35,114,39,.25)'},
+  unread: {backgroundColor: colors.primaryTint06, borderColor: `rgba(${colors.primaryRgb},.25)`},
   dotWrap: {paddingTop: 6},
   dot: {width: 8, height: 8, borderRadius: 4},
   text: {flex: 1},

@@ -12,7 +12,7 @@ globalThis.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS = true;
 import {AppRegistry} from 'react-native';
 import notifee, {EventType} from '@notifee/react-native';
 import App from './App';
-import {name as appName} from './app.json';
+import {brand} from './src/brand';
 import {
   displayIncomingOrderAlert,
   dismissIncomingOrderAlert,
@@ -133,4 +133,6 @@ notifee.onBackgroundEvent(async ({type, detail}) => {
   }
 });
 
-AppRegistry.registerComponent(appName, () => App);
+// Selorg: 'SelorgRiderApp' (app.json name, unchanged). Native code starts the
+// component of its own brand, so a bundle of the other brand cannot start.
+AppRegistry.registerComponent(brand.rnComponentName, () => App);

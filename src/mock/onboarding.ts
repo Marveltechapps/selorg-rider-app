@@ -1,4 +1,5 @@
 import type {DocDef, Hub, KitItem, VehicleOption} from '../types';
+import {brand} from '../brand';
 
 /** Dummy darkstores — IDs/coords match backend hubs (Adyar is the live order spine). */
 export const HUBS: Hub[] = [
@@ -60,7 +61,7 @@ export const TRAINING_REQUIRED_SECONDS = 30;
 /** `KIT_LIST` */
 export const KIT_LIST: KitItem[] = [
   {id: 'bag', label: 'Insulated delivery bag', icon: 'bag'},
-  {id: 'tshirt', label: 'Selorg uniform t-shirt', icon: 'tshirt'},
+  {id: 'tshirt', label: `${brand.displayName} uniform t-shirt`, icon: 'tshirt'},
   {id: 'id', label: 'Rider ID card', icon: 'id'},
   {id: 'helmet', label: 'Safety helmet', icon: 'helmet'},
 ];

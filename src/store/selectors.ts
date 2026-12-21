@@ -5,6 +5,7 @@ import {
 } from '../constants/vehicles';
 import {isExpiredHold} from '../utils/orderTime';
 import type {RiderState} from './state';
+import {colors} from '../theme';
 
 function isHeldLive(order: Order, now = Date.now()): boolean {
   const held =
@@ -92,7 +93,7 @@ export interface BulkStatusMeta {
 
 export const BULK_STATUS_META: Record<BulkStopStatus, BulkStatusMeta> = {
   pending: {label: 'Upcoming', color: '#9CA3AF', bg: '#F3F4F6'},
-  delivered: {label: 'Delivered', color: '#237227', bg: 'rgba(35,114,39,.1)'},
+  delivered: {label: 'Delivered', color: colors.primary, bg: `rgba(${colors.primaryRgb},.1)`},
   failed: {label: 'Failed', color: '#E7000B', bg: '#FEF2F2'},
 };
 

@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.fieldBg,
   },
   codRowConfirmed: {
-    borderColor: 'rgba(35,114,39,.3)',
+    borderColor: `rgba(${colors.primaryRgb},.3)`,
     backgroundColor: colors.primaryTint06,
   },
   codText: {flex: 1},

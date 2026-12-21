@@ -24,6 +24,7 @@ import type {Faq} from '../../types';
 import type {SupportTicketDto} from '../../types/api';
 import {colors, radius, shadow, FONT_FAMILY} from '../../theme';
 import {useT} from '../../i18n';
+import {brand} from '../../brand';
 
 const TICKET_CATEGORIES: Array<{
   id: 'payment' | 'order' | 'account' | 'app' | 'other';
@@ -143,7 +144,7 @@ export function SupportScreen() {
     actions.setContactVia('email');
     const subject = encodeURIComponent('Rider App Support');
     const body = encodeURIComponent(
-      'Hi Selorg Support,\n\nI need help with:\n\n',
+      `Hi ${brand.displayName} Support,\n\nI need help with:\n\n`,
     );
     try {
       await Linking.openURL(

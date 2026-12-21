@@ -7,6 +7,7 @@ import {
   type ImageLibraryOptions,
   type PhotoQuality,
 } from 'react-native-image-picker';
+import {brand} from '../../brand';
 
 const PICKER_OPTS: ImageLibraryOptions = {
   mediaType: 'photo',
@@ -174,7 +175,7 @@ export async function ensureCameraPermission(): Promise<boolean> {
     if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
       Alert.alert(
         'Camera access is off',
-        'Turn on camera access for Selorg in Settings, then take the photo.',
+        `Turn on camera access for ${brand.displayName} in Settings, then take the photo.`,
         [
           {text: 'Not now', style: 'cancel'},
           {text: 'Open Settings', onPress: openAppSettings},
@@ -253,7 +254,7 @@ async function fromCamera(cameraType: CameraType = 'back'): Promise<PickedDocume
       if (isCameraPermissionError(result.errorCode, result.errorMessage)) {
         Alert.alert(
           'Camera access is off',
-          'Allow camera access for Selorg, then take the photo.',
+          `Allow camera access for ${brand.displayName}, then take the photo.`,
           [
             {text: 'Not now', style: 'cancel'},
             {text: 'Open Settings', onPress: openAppSettings},

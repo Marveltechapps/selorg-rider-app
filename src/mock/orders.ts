@@ -1,5 +1,6 @@
 import type {LatLngPoint, Order, OrderItem} from '../types';
 import {HUBS} from './onboarding';
+import {brand} from '../brand';
 
 const SHARED_ITEMS: OrderItem[] = [
   {name: 'Organic Spinach 200g', qty: '1'},
@@ -93,7 +94,7 @@ function orderForHub(hubId: string): Order {
   return {
     id: `dummy-order-${hubId}`,
     hubId,
-    pickup: `Selorg Darkstore — ${hubLabel(hubId)}`,
+    pickup: `${brand.displayName} Darkstore — ${hubLabel(hubId)}`,
     pickupDistance: '',
     pickupCoords: hubCoords(hubId) ?? {
       latitude: 12.9352,

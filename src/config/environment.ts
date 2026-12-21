@@ -7,6 +7,7 @@ import {
   PROD_API_BASE_URL as ENV_PROD_API_BASE_URL_DOT,
 } from '@env';
 import {DEV_LAN_HOSTS} from './devHosts.generated';
+import {brand} from '../brand';
 
 /**
  * Dev API host:
@@ -23,8 +24,31 @@ import {DEV_LAN_HOSTS} from './devHosts.generated';
  */
 const DEV_API_PORT = 3333;
 const DEV_API_PATH = '/api/v1';
-const HOSTED_DEV_API_BASE_URL = 'https://dev-api.selorg.com/api/v1';
-const PROD_FALLBACK_API_BASE_URL = 'https://api.selorg.com/api/v1';
+// Selorg: https://dev-api.selorg.com/api/v1 and https://api.selorg.com/api/v1
+// (unchanged). Other brands use their own hosts and never a Selorg one.
+const HOSTED_DEV_API_BASE_URL = brand.api.hostedDevBaseUrl;
+const PROD_FALLBACK_API_BASE_URL = brand.api.prodFallbackBaseUrl;
+
+const SELORG_HOST = /(^|[/.@])selorg\.com\b/i;
+
+/**
+ * A non-Selorg build must never call Selorg infrastructure, whatever its env
+ * file says. Throws at startup instead of sending a request.
+ */
+export function assertBrandApiIsolation(
+  urls: string[],
+  brandId: string = brand.id,
+): string[] {
+  if (brandId !== 'selorg') {
+    const bad = urls.filter(u => SELORG_HOST.test(u));
+    if (bad.length) {
+      throw new Error(
+        `${brandId} build is configured to call Selorg hosts: ${bad.join(', ')}`,
+      );
+    }
+  }
+  return urls;
+}
 
 const ENV_API_BASE_URL = (ENV_API_BASE_URL_DOT as string | undefined)?.trim();
 const ENV_APP_MODE = (ENV_APP_MODE_DOT as string | undefined)
@@ -162,7 +186,7 @@ function getApiBaseUrls(): string[] {
   return getDevApiCandidates();
 }
 
-const apiBaseUrls = getApiBaseUrls();
+const apiBaseUrls = assertBrandApiIsolation(getApiBaseUrls());
 
 let activeApiBaseUrl: string | null = null;
 
@@ -196,13 +220,13 @@ export const environment = {
   otpLength: 4,
   requestTimeoutMs: 8000,
   codDepositLimit: 2000,
-  supportPhone: '+91 9444183378',
-  supportEmail: 'selorginfo@gmail.com',
+  supportPhone: brand.support.phone,
+  supportEmail: brand.support.email,
   appVersion: 'v1.4',
 };
 
 if (__DEV__) {
-  console.log('[SelorgRider] API base URL:', environment.apiBaseUrl);
-  console.log('[SelorgRider] API candidates:', environment.apiBaseUrls);
-  console.log('[SelorgRider] APP_MODE:', ENV_APP_MODE || '(unset)');
+  console.log(`[${brand.logTag}] API base URL:`, environment.apiBaseUrl);
+  console.log(`[${brand.logTag}] API candidates:`, environment.apiBaseUrls);
+  console.log(`[${brand.logTag}] APP_MODE:`, ENV_APP_MODE || '(unset)');
 }

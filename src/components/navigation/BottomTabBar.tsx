@@ -69,7 +69,7 @@ function TabItem({
   const Icon = ICONS[route.name] || HomeIcon;
   const animatedBg = bgAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['rgba(0,0,0,0)', colors.primary],
+    outputRange: ['rgba(0,0,0,0)', colors.primaryFill],
   });
 
   return (
@@ -82,7 +82,7 @@ function TabItem({
             backgroundColor: animatedBg,
             ...(focused
               ? {
-                  shadowColor: colors.primary,
+                  shadowColor: colors.primaryFill,
                   shadowOpacity: 0.3,
                   shadowRadius: 10,
                   shadowOffset: {width: 0, height: 4},
@@ -94,7 +94,7 @@ function TabItem({
         {/* inner: native-driver scale transform */}
         <Animated.View
           style={[styles.iconInner, {transform: [{scale}]}]}>
-          <Icon size={22} color={focused ? colors.white : colors.textFaint} />
+          <Icon size={22} color={focused ? colors.onPrimaryFill : colors.textFaint} />
         </Animated.View>
       </Animated.View>
       <AppText

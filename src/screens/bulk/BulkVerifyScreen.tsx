@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     borderColor: colors.neutralTile,
     backgroundColor: colors.fieldBg,
   },
-  codRowConfirmed: {borderColor: 'rgba(35,114,39,.3)', backgroundColor: colors.primaryTint06},
+  codRowConfirmed: {borderColor: `rgba(${colors.primaryRgb},.3)`, backgroundColor: colors.primaryTint06},
   codText: {flex: 1},
   codTitle: {fontWeight: '700', fontSize: 14, color: colors.ink},
   err: {

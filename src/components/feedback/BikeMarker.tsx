@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   halo: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
-    backgroundColor: 'rgba(35,114,39,0.22)',
+    backgroundColor: `rgba(${colors.primaryRgb},0.22)`,
   },
   badge: {
     borderRadius: 999,

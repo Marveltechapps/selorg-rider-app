@@ -25,12 +25,12 @@ interface PrimaryButtonProps {
 }
 
 const bg: Record<Variant, string> = {
-  green: colors.primary,
+  green: colors.primaryFill,
   purple: colors.bulk,
   white: colors.white,
 };
 const fg: Record<Variant, string> = {
-  green: colors.white,
+  green: colors.onPrimaryFill,
   purple: colors.white,
   white: colors.primary,
 };
@@ -67,13 +67,13 @@ export function PrimaryButton({
           opacity: pressed && !blocked ? 0.9 : 1,
         },
         !showAsDisabled && !loading && variant !== 'white'
-          ? glow(variant === 'purple' ? colors.bulk : colors.primary)
+          ? glow(variant === 'purple' ? colors.bulk : colors.primaryFill)
           : null,
         style,
       ]}>
       {loading ? (
         <ActivityIndicator
-          color={variant === 'white' ? colors.primary : colors.white}
+          color={variant === 'white' ? colors.primary : fg[variant]}
         />
       ) : (
         <AppText

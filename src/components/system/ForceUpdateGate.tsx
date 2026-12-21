@@ -4,8 +4,9 @@ import {AppText} from '../common/AppText';
 import {PrimaryButton} from '../buttons/PrimaryButton';
 import {useAppConfig} from '../../hooks/useAppConfig';
 import {colors, radius} from '../../theme';
+import {brand} from '../../brand';
 
-const PLAY_STORE_URL = 'market://details?id=com.selorgriderapp';
+const PLAY_STORE_URL = brand.store.playStoreUrl;
 
 /** -1 / 0 / 1 for dotted numeric versions ("1.2.10" > "1.2.9"). */
 export function compareVersions(a: string, b: string): number {
@@ -41,7 +42,7 @@ export function ForceUpdateGate() {
       <View style={styles.wrap}>
         <AppText style={styles.title}>Update required</AppText>
         <AppText style={styles.body}>
-          A newer version of Selorg Rider ({cfg.latestVersion}) is required to keep
+          A newer version of {brand.appName} ({cfg.latestVersion}) is required to keep
           taking orders. Please update to continue.
         </AppText>
         <View style={styles.versionCard}>

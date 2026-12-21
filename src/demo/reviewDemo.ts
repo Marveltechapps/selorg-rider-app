@@ -18,6 +18,7 @@ import type {
   RiderProfileDto,
   SupportTicketDto,
 } from '../types/api';
+import {brand} from '../brand';
 
 export const REVIEW_DEMO_PHONE = '8667769602';
 export const REVIEW_DEMO_OTP = '8667';
@@ -619,7 +620,7 @@ function handleSession(
         {
           id: 'review-notification-1',
           type: 'info',
-          title: 'Welcome to Selorg Rider',
+          title: `Welcome to ${brand.appName}`,
           body: 'This is a demo account. Go online to see sample orders.',
           time: 'Today',
           read: demo.notificationRead,

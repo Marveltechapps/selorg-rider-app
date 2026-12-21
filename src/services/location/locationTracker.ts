@@ -5,6 +5,7 @@ import Geolocation, {
 } from '@react-native-community/geolocation';
 import {locationApi, type LocationPing} from '../api/locationApi';
 import {getAppConfig} from '../../config/appConfig';
+import {brand} from '../../brand';
 
 export type GpsPoint = {
   latitude: number;
@@ -96,7 +97,7 @@ export async function requestLocationPermission(): Promise<boolean> {
     PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
     {
       title: 'Location permission',
-      message: 'Selorg uses your location to assign nearby hubs and track active deliveries.',
+      message: `${brand.displayName} uses your location to assign nearby hubs and track active deliveries.`,
       buttonPositive: 'Allow',
       buttonNegative: 'Deny',
     },

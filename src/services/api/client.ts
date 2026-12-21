@@ -2,6 +2,7 @@ import {environment, getApiBaseUrl, pinApiBaseUrl} from '../../config/environmen
 import {reviewDemoResponse} from '../../demo/reviewDemo';
 import type {ServiceEnvelope} from '../../types/api';
 import {storageService, STORAGE_KEYS} from '../storage/storageService';
+import {brand} from '../../brand';
 
 export const API_BASE_URL = environment.apiBaseUrl;
 
@@ -79,13 +80,13 @@ async function discoverReachableBase(): Promise<boolean> {
 
   if (!winner) {
     if (__DEV__) {
-      console.warn('[SelorgRider] No API host reachable. Tried:', bases.join(', '));
+      console.warn(`[${brand.logTag}] No API host reachable. Tried:`, bases.join(', '));
     }
     return false;
   }
   pinApiBaseUrl(winner);
   if (__DEV__) {
-    console.log('[SelorgRider] API host pinned:', winner);
+    console.log(`[${brand.logTag}] API host pinned:`, winner);
   }
   return true;
 }

@@ -26,6 +26,7 @@ import {colors, radius, shadow} from '../../theme';
 import {useT} from '../../i18n';
 import {useResponsiveLayout} from '../../hooks/useResponsiveLayout';
 import type {RootStackParamList} from '../../types/navigation';
+import {brand} from '../../brand';
 
 interface MenuItem {
   icon: React.ReactNode;
@@ -288,7 +289,7 @@ export function ProfileScreen() {
             }}
             style={styles.logout}
           />
-          <AppText style={styles.version}>Selorg Rider · {environment.appVersion}</AppText>
+          <AppText style={styles.version}>{brand.appName} · {environment.appVersion}</AppText>
         </View>
       </ScrollView>
     </View>

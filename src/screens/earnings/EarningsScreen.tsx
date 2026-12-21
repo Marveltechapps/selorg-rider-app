@@ -312,11 +312,11 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   periodChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryFill,
+    borderColor: colors.primaryFill,
   },
   periodChipText: {fontWeight: '700', fontSize: 12, color: colors.textSecondary},
-  periodChipTextActive: {color: colors.white},
+  periodChipTextActive: {color: colors.onPrimaryFill},
   center: {
     flex: 1,
     alignItems: 'center',

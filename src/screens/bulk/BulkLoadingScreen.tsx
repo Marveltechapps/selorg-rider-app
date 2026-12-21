@@ -11,6 +11,7 @@ import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useRider} from '../../store/RiderContext';
 import {selectBulk} from '../../store/selectors';
 import {colors} from '../../theme';
+import {brand} from '../../brand';
 
 export function BulkLoadingScreen() {
   const nav = useAppNavigation();
@@ -27,7 +28,7 @@ export function BulkLoadingScreen() {
         <View style={styles.headerText}>
           <AppText style={styles.title}>Load Bulk Orders</AppText>
           <AppText style={styles.sub}>
-            {state.bulkHubName ? `Selorg Darkstore — ${state.bulkHubName}` : 'Selorg Darkstore'}
+            {state.bulkHubName ? `${brand.displayName} Darkstore — ${state.bulkHubName}` : `${brand.displayName} Darkstore`}
           </AppText>
         </View>
         <AppText style={styles.counter}>
@@ -61,7 +62,7 @@ export function BulkLoadingScreen() {
                     style={[
                       styles.row,
                       {
-                        borderColor: loaded ? 'rgba(35,114,39,.3)' : colors.border,
+                        borderColor: loaded ? `rgba(${colors.primaryRgb},.3)` : colors.border,
                         backgroundColor: loaded
                           ? colors.primaryTint06
                           : colors.white,

@@ -64,13 +64,15 @@ import {SettingsScreen} from '../screens/profile/SettingsScreen';
 import {HubChangeScreen} from '../screens/profile/HubChangeScreen';
 import {PrivacyScreen} from '../screens/profile/PrivacyScreen';
 import {TermsScreen} from '../screens/profile/TermsScreen';
+import {brand} from '../brand';
 
-const logo = require('../assets/images/selorg-logo.png');
+const logo = brand.assets.logo;
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const linking: LinkingOptions<RootStackParamList> = {
-  prefixes: ['riderapp://'],
+  // Selorg: riderapp:// (unchanged). Each brand has its own scheme.
+  prefixes: [`${brand.deepLinkScheme}://`],
   config: {
     screens: {
       IncomingOrder: 'order/incoming',
@@ -329,7 +331,7 @@ export function RootNavigator() {
           <View style={styles.splashLogoTile}>
             <Image source={logo} style={styles.splashLogo} resizeMode="cover" />
           </View>
-          <ActivityIndicator color={colors.primary} size="large" />
+          <ActivityIndicator color={colors.splashSpinner} size="large" />
         </View>
       )}
     </>
@@ -341,7 +343,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.screen,
+    backgroundColor: colors.splashBackground,
     zIndex: 100,
   },
   splashLogoTile: {

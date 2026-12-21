@@ -211,7 +211,7 @@ export function BagScreen() {
                     styles.row,
                     {
                       borderColor: checked
-                        ? 'rgba(35,114,39,.3)'
+                        ? `rgba(${colors.primaryRgb},.3)`
                         : colors.neutralTile,
                       backgroundColor: checked
                         ? colors.primaryTint06
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: colors.primaryTint06,
     borderWidth: 1,
-    borderColor: 'rgba(35,114,39,.16)',
+    borderColor: `rgba(${colors.primaryRgb},.16)`,
     borderRadius: 12,
     padding: 14,
   },

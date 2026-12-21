@@ -23,7 +23,8 @@ export function FilterTabs({
   onChange,
   activeTone = 'dark',
 }: FilterTabsProps) {
-  const activeBg = activeTone === 'green' ? colors.primary : colors.ink;
+  const activeBg = activeTone === 'green' ? colors.primaryFill : colors.ink;
+  const activeFg = activeTone === 'green' ? colors.onPrimaryFill : colors.white;
   return (
     <ScrollView
       horizontal
@@ -41,7 +42,7 @@ export function FilterTabs({
               {backgroundColor: on ? activeBg : colors.fieldBg2},
             ]}>
             <AppText
-              style={[styles.label, {color: on ? colors.white : colors.slate}]}>
+              style={[styles.label, {color: on ? activeFg : colors.slate}]}>
               {t.label}
             </AppText>
           </Pressable>

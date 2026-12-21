@@ -25,6 +25,7 @@ import {
 import {useAppNavigation} from '../../hooks/useAppNavigation';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
 import {colors, radius, shadow} from '../../theme';
+import {brand} from '../../brand';
 
 /** Onboarding stops, in the order `ObPersonal` walks the rider through. */
 const OB_STEPS = [
@@ -47,7 +48,7 @@ const HIGHLIGHTS = [
   {Icon: HeadphonesIcon, label: 'Support in\nthe app'},
 ];
 
-const logo = require('../../assets/images/selorg-logo.png');
+const logo = brand.assets.logo;
 
 export function ObWelcomeScreen() {
   const nav = useAppNavigation();
@@ -77,7 +78,7 @@ export function ObWelcomeScreen() {
             <View style={styles.logoTile}>
               <Image source={logo} style={styles.logo} resizeMode="cover" />
             </View>
-            <AppText style={styles.eyebrow}>SELORG DELIVERY PARTNER</AppText>
+            <AppText style={styles.eyebrow}>{`${brand.displayName.toUpperCase()} DELIVERY PARTNER`}</AppText>
             <AppText style={styles.title}>
               Welcome aboard.{'\n'}Let's set you up.
             </AppText>

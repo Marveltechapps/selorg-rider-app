@@ -18,6 +18,7 @@ import {useMaskedCall} from '../../hooks/useMaskedCall';
 import {getAppConfig} from '../../config/appConfig';
 import {colors} from '../../theme';
 import type {LatLng} from 'react-native-maps';
+import {brand} from '../../brand';
 
 function toLatLng(
   point?: {latitude: number; longitude: number} | null,
@@ -109,11 +110,11 @@ export function NavScreen() {
   const handleSOS = () => {
     Alert.alert(
       'Emergency SOS',
-      'Call emergency services or Selorg support?',
+      `Call emergency services or ${brand.displayName} support?`,
       [
         {text: 'Emergency (112)', style: 'destructive', onPress: () => { void openDialer('112'); }},
         {
-          text: 'Selorg Support',
+          text: `${brand.displayName} Support`,
           onPress: () => { void openDialer(getAppConfig().supportPhone); },
         },
         {text: 'Cancel', style: 'cancel'},

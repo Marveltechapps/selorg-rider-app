@@ -13,6 +13,7 @@ import {useAppConfig} from '../../hooks/useAppConfig';
 import {mapCashTxnToFloat} from '../../services/api/mappers';
 import type {FloatTxn} from '../../types';
 import {colors, radius} from '../../theme';
+import {brand} from '../../brand';
 
 export function FloatCashScreen() {
   const nav = useAppNavigation();
@@ -81,7 +82,7 @@ export function FloatCashScreen() {
       </GradientHeroCard>
 
       <OutlineButton
-        label="Deposit cash to Selorg"
+        label={`Deposit cash to ${brand.displayName}`}
         onPress={actions.openDeposit}
         height={50}
         borderRadius={radius.md}

@@ -14,6 +14,7 @@ import {riderApi} from '../../services/api/riderApi';
 import {PaynimoCheckout} from '../payments/PaynimoCheckout';
 import type {FloatDepositSessionDto} from '../../types/api';
 import {colors, radius, FONT_FAMILY} from '../../theme';
+import {brand} from '../../brand';
 
 /** FloatCash → "Deposit cash" sheet (form + recorded state). */
 export function DepositSheet() {
@@ -131,7 +132,7 @@ export function DepositSheet() {
         <>
           <SheetHeading
             title="Deposit cash"
-            subtitle="Pay Selorg through Worldline. Cash in hand drops only after payment succeeds."
+            subtitle={`Pay ${brand.displayName} through Worldline. Cash in hand drops only after payment succeeds.`}
           />
           <View style={styles.amountBox}>
             <AppText style={styles.rupee}>₹</AppText>

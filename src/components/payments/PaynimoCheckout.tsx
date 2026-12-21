@@ -193,11 +193,11 @@ const styles = StyleSheet.create({
   errorTitle: {fontWeight: '800', fontSize: 16, color: colors.inkStrong},
   errorText: {fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19},
   retryBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryFill,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 32,
     marginTop: 4,
   },
-  retryText: {fontWeight: '700', fontSize: 14, color: colors.white},
+  retryText: {fontWeight: '700', fontSize: 14, color: colors.onPrimaryFill},
 });

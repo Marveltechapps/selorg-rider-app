@@ -141,11 +141,11 @@ const styles = StyleSheet.create({
     marginTop: 13,
     height: 44,
     borderRadius: radius.pill,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  barText: {fontWeight: '700', fontSize: 14, color: colors.white},
+  barText: {fontWeight: '700', fontSize: 14, color: colors.onPrimaryFill},
   cancel: {
     marginTop: 10,
     height: 40,

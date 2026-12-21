@@ -9,8 +9,9 @@ import {useRider} from '../../store/RiderContext';
 import {colors, radius} from '../../theme';
 import {useScreenEnter} from '../../hooks/useScreenEnter';
 import {openLegalPage} from '../../constants/legal';
+import {brand} from '../../brand';
 
-const logo = require('../../assets/images/selorg-logo.png');
+const logo = brand.assets.logo;
 
 export function AuthLandingScreen() {
   const nav = useAppNavigation();
@@ -29,7 +30,7 @@ export function AuthLandingScreen() {
               <Image source={logo} style={styles.logo} resizeMode="cover" />
             </View>
             <View style={styles.titleWrap}>
-              <AppText style={styles.title}>Selorg Rider</AppText>
+              <AppText style={styles.title}>{brand.appName}</AppText>
               <AppText style={styles.kicker}>DELIVERY PARTNER</AppText>
             </View>
           </View>
@@ -56,7 +57,7 @@ export function AuthLandingScreen() {
           </View>
 
           <AppText style={styles.legal}>
-            By continuing you agree to Selorg's{'\n'}
+            By continuing you agree to {brand.displayName}'s{'\n'}
             <AppText style={styles.legalLink} onPress={() => { void openLegalPage('terms'); }}>
               Terms of Service
             </AppText>
