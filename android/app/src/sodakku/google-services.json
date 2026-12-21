@@ -1,0 +1,30 @@
+{
+  "_comment": "SODAKKU_PLACEHOLDER: replace with google-services.json from the Sodakku Firebase project. Release builds are refused while this placeholder is here.",
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "sodakku-placeholder",
+    "storage_bucket": "sodakku-placeholder.invalid"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.sodakku.rider"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "SODAKKU_PLACEHOLDER"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

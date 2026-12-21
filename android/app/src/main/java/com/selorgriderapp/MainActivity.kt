@@ -10,9 +10,11 @@ class MainActivity : ReactActivity() {
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule
-   * rendering of the component.
+   * rendering of the component. Set per brand flavor in build.gradle (Selorg:
+   * "SelorgRiderApp", unchanged); the JS bundle registers its own brand's name,
+   * so a bundle of the other brand cannot start.
    */
-  override fun getMainComponentName(): String = "SelorgRiderApp"
+  override fun getMainComponentName(): String = BuildConfig.RN_MAIN_COMPONENT
 
   override fun onCreate(savedInstanceState: Bundle?) {
     // Avoid react-native-screens fragment restore crashes after process death / reload.

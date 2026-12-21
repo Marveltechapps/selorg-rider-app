@@ -53,6 +53,10 @@ react {
 
     /* Autolinking */
     autolinkLibrariesWithApp()
+
+    /* Flavors: each brand's debug variant loads JS from Metro, like the old
+       "debug" variant did. Release variants bundle JS (see androidComponents). */
+    debuggableVariants = ["selorgDebug", "sodakkuDebug"]
 }
 
 /**
@@ -98,6 +102,36 @@ def hasReleaseKeystore = keystorePropertiesFile.exists() &&
 // Local 16 KB verification only — never for Play upload.
 def allowDebugReleaseSigning = project.hasProperty('allowDebugReleaseSigning')
 
+// ── Sodakku (com.sodakku.rider) ──────────────────────────────────────────────
+// Own upload key and own Maps key. Neither is ever taken from the Selorg
+// keystore.properties / .env above.
+//   android/keystore-sodakku.properties (gitignored; see the .example file)
+//   SODAKKU_GOOGLE_MAPS_API_KEY env var, or GOOGLE_MAPS_API_KEY in ../.env.sodakku
+def sodakkuKeystorePropertiesFile = rootProject.file("keystore-sodakku.properties")
+def sodakkuKeystoreProperties = new Properties()
+if (sodakkuKeystorePropertiesFile.exists()) {
+    sodakkuKeystorePropertiesFile.withInputStream { sodakkuKeystoreProperties.load(it) }
+}
+def hasSodakkuReleaseKeystore = sodakkuKeystorePropertiesFile.exists() &&
+        sodakkuKeystoreProperties.getProperty('storeFile') &&
+        sodakkuKeystoreProperties.getProperty('storePassword') &&
+        sodakkuKeystoreProperties.getProperty('keyAlias') &&
+        sodakkuKeystoreProperties.getProperty('keyPassword')
+
+def sodakkuMapsKey = System.getenv("SODAKKU_GOOGLE_MAPS_API_KEY") ?: ""
+def sodakkuEnvFile = rootProject.file("../.env.sodakku")
+if (!sodakkuMapsKey && sodakkuEnvFile.exists()) {
+    sodakkuEnvFile.eachLine { line ->
+        def trimmed = line.trim()
+        if (trimmed.startsWith("GOOGLE_MAPS_API_KEY=")) {
+            sodakkuMapsKey = trimmed.substring("GOOGLE_MAPS_API_KEY=".length()).replace("\"", "").replace("'", "").trim()
+        }
+    }
+}
+if (sodakkuMapsKey == "your-google-maps-api-key") {
+    sodakkuMapsKey = ""
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -110,7 +144,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 15
         versionName "1.4"
-        manifestPlaceholders = [googleMapsApiKey: googleMapsApiKey]
+        manifestPlaceholders = [googleMapsApiKey: googleMapsApiKey, deepLinkScheme: "riderapp"]
     }
     signingConfigs {
         debug {
@@ -129,6 +163,44 @@ android {
                 keyPassword keystoreProperties.getProperty('keyPassword')
             }
         }
+        sodakkuRelease {
+            if (sodakkuKeystoreProperties.getProperty('storeFile')) {
+                storeFile file(sodakkuKeystoreProperties.getProperty('storeFile'))
+                storePassword sodakkuKeystoreProperties.getProperty('storePassword')
+                keyAlias sodakkuKeystoreProperties.getProperty('keyAlias')
+                keyPassword sodakkuKeystoreProperties.getProperty('keyPassword')
+            }
+        }
+    }
+
+    // Brand is a build-time choice: one flavor per brand, separate application IDs.
+    // Release signing is set per flavor; the release build type sets none,
+    // because a build type's signingConfig would override the flavor's.
+    flavorDimensions "brand"
+    productFlavors {
+        selorg {
+            dimension "brand"
+            // applicationId, version, Maps key and riderapp:// come from defaultConfig (unchanged).
+            buildConfigField "String", "APP_BRAND", '"selorg"'
+            buildConfigField "String", "RN_MAIN_COMPONENT", '"SelorgRiderApp"'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            } else if (allowDebugReleaseSigning) {
+                signingConfig signingConfigs.debug
+            }
+        }
+        sodakku {
+            dimension "brand"
+            applicationId "com.sodakku.rider"
+            buildConfigField "String", "APP_BRAND", '"sodakku"'
+            buildConfigField "String", "RN_MAIN_COMPONENT", '"SodakkuRider"'
+            manifestPlaceholders = [googleMapsApiKey: sodakkuMapsKey, deepLinkScheme: "sodakkurider"]
+            if (hasSodakkuReleaseKeystore) {
+                signingConfig signingConfigs.sodakkuRelease
+            } else if (allowDebugReleaseSigning) {
+                signingConfig signingConfigs.debug
+            }
+        }
     }
 
     buildTypes {
@@ -136,11 +208,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (hasReleaseKeystore) {
-                signingConfig signingConfigs.release
-            } else if (allowDebugReleaseSigning) {
-                signingConfig signingConfigs.debug
-            }
+            // Signing is set per flavor above (Selorg: same choice as before).
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
@@ -181,12 +249,84 @@ dependencies {
 
 // Release builds must be signed with the real upload key, never silently unsigned
 // (unless -PallowDebugReleaseSigning is set for local 16 KB verification).
+// Each brand is checked only for its own release variant.
 gradle.taskGraph.whenReady { graph ->
-    def isRelease = graph.allTasks.any { it.name.toLowerCase().contains("release") }
-    if (isRelease && !hasReleaseKeystore && !allowDebugReleaseSigning) {
+    def names = graph.allTasks.findAll { it.project == project }.collect { it.name.toLowerCase() }
+    def isSelorgRelease = names.any { it.contains("selorgrelease") }
+    def isSodakkuRelease = names.any { it.contains("sodakkurelease") }
+
+    if (isSelorgRelease && !hasReleaseKeystore && !allowDebugReleaseSigning) {
         throw new GradleException(
             "Missing android/keystore.properties - copy keystore.properties.example " +
             "and fill in the release signing credentials before building a release. " +
             "For local 16 KB page-size verification only, pass -PallowDebugReleaseSigning.")
+    }
+    if (names.any { it.contains("sodakku") }) {
+        checkSodakkuGoogleServices(isSodakkuRelease)
+    }
+    if (isSodakkuRelease) {
+        if (!hasSodakkuReleaseKeystore && !allowDebugReleaseSigning) {
+            throw new GradleException(
+                "Missing android/keystore-sodakku.properties - copy keystore-sodakku.properties.example " +
+                "and fill in the Sodakku upload key. The Selorg keystore is never used for Sodakku. " +
+                "For local verification only, pass -PallowDebugReleaseSigning.")
+        }
+        if (hasSodakkuReleaseKeystore && hasReleaseKeystore &&
+                file(sodakkuKeystoreProperties.getProperty('storeFile')).canonicalPath ==
+                file(keystoreProperties.getProperty('storeFile')).canonicalPath) {
+            throw new GradleException("keystore-sodakku.properties points at the Selorg upload keystore. Sodakku needs its own key.")
+        }
+        if (!sodakkuMapsKey) {
+            throw new GradleException(
+                "Sodakku release needs its own Maps key: SODAKKU_GOOGLE_MAPS_API_KEY, or GOOGLE_MAPS_API_KEY in .env.sodakku. " +
+                "The Selorg key is never used for Sodakku.")
+        }
+        if (googleMapsApiKey && sodakkuMapsKey == googleMapsApiKey) {
+            throw new GradleException("The Sodakku Maps key is the Selorg Maps key. Sodakku needs its own key.")
+        }
+    }
+}
+
+// Each flavor's JS bundle task runs with APP_BRAND pinned to that flavor, so a
+// stray APP_BRAND in the shell can never put one brand's JS in the other's app.
+// The React Native plugin registers createBundle<Variant>JsAndAssets in its own
+// onVariants callback (applied earlier), so this callback runs after it and
+// its configure action runs after the plugin's, overriding the node command.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def bundleTaskName = "createBundle${variant.name.capitalize()}JsAndAssets"
+        if (!tasks.names.contains(bundleTaskName)) return // debuggable variants load JS from Metro
+        def bundleBrand = variant.flavorName == 'sodakku' ? 'sodakku' : 'selorg'
+        tasks.named(bundleTaskName).configure { task ->
+            task.nodeExecutableAndArgs.set(['node', 'scripts/brand-exec.js', bundleBrand])
+        }
+    }
+}
+
+def readJson(File f) {
+    new groovy.json.JsonSlurper().parse(f)
+}
+
+// Sodakku must have its own google-services.json. Without it the plugin would
+// fall back to the Selorg file in app/.
+def checkSodakkuGoogleServices(boolean release) {
+    def f = file('src/sodakku/google-services.json')
+    if (!f.isFile()) {
+        throw new GradleException('Sodakku needs android/app/src/sodakku/google-services.json from the Sodakku Firebase project.')
+    }
+    def json = readJson(f)
+    def packages = json.client*.client_info*.android_client_info*.package_name
+    if (!packages.contains('com.sodakku.rider')) {
+        throw new GradleException('src/sodakku/google-services.json has no client for com.sodakku.rider.')
+    }
+    def selorgFile = file('google-services.json')
+    if (selorgFile.isFile() && readJson(selorgFile).project_info?.project_id == json.project_info?.project_id) {
+        throw new GradleException('src/sodakku/google-services.json belongs to the Selorg Firebase project. Sodakku needs its own project.')
+    }
+    if (release && f.text.contains('SODAKKU_PLACEHOLDER')) {
+        throw new GradleException(
+            'src/sodakku/google-services.json is still the placeholder. ' +
+            'Replace it with the real Sodakku Firebase file before a Sodakku release build.'
+        )
     }
 }

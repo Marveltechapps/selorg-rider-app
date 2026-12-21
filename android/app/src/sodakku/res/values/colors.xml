@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sodakku yellow, from the approved rider logo. -->
+    <color name="splash_background">#F5C405</color>
+    <color name="ic_launcher_background">#F5C405</color>
+</resources>
