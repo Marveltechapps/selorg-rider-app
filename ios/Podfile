@@ -25,6 +25,9 @@ pod 'FirebaseCoreExtension', :modular_headers => true
 pod 'FirebaseInstallations', :modular_headers => true
 pod 'FirebaseMessaging', :modular_headers => true
 
+# Sodakku configurations map to the same pod build types as Selorg.
+project 'SelorgRiderApp', 'Debug' => :debug, 'Release' => :release, 'Debug-Sodakku' => :debug, 'Release-Sodakku' => :release
+
 target 'SelorgRiderApp' do
   config = use_native_modules!
 

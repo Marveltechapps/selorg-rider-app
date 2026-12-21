@@ -7,7 +7,10 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-  self.moduleName = @"SelorgRiderApp";
+  // Sodakku configurations set RNMainComponent in Sodakku/Info-Sodakku.plist.
+  // Selorg's Info.plist has none, so Selorg keeps "SelorgRiderApp".
+  NSString *brandComponent = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"RNMainComponent"];
+  self.moduleName = brandComponent.length > 0 ? brandComponent : @"SelorgRiderApp";
   self.initialProps = @{};
   return [super application:application didFinishLaunchingWithOptions:launchOptions];
 }
