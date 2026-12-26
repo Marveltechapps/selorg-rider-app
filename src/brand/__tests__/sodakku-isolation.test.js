@@ -22,13 +22,13 @@ describe('Sodakku Rider profile', () => {
     expect(sodakkuProfile.rnComponentName).toBe('SodakkuRider');
     expect(sodakkuProfile.deepLinkScheme).toBe('sodakkurider');
     expect(sodakkuProfile.deepLinkScheme).not.toBe(selorgProfile.deepLinkScheme);
-    expect(sodakkuProfile.store.playStoreUrl).toBe('market://details?id=com.sodakku.rider');
+    expect(sodakkuProfile.store.playStoreUrl).toBe('market://details?id=com.sodakku.riderapp');
   });
 
-  it('uses placeholders (reserved .invalid) for unapproved hosts', () => {
-    expect(sodakkuProfile.api.prodFallbackBaseUrl).toMatch(/\.invalid\//);
-    expect(sodakkuProfile.api.hostedDevBaseUrl).toMatch(/\.invalid\//);
-    expect(sodakkuProfile.web.appUrl).toMatch(/\.invalid$/);
+  it('uses the documented Sodakku hosts', () => {
+    expect(sodakkuProfile.api.prodFallbackBaseUrl).toBe('https://api.sodakku.com/api/v1');
+    expect(sodakkuProfile.api.hostedDevBaseUrl).toBe('http://127.0.0.1:3334/api/v1');
+    expect(sodakkuProfile.web.appUrl).toBe('https://www.sodakku.com');
     expect(sodakkuProfile.support.phone).toBe('');
     expect(sodakkuProfile.pendingApprovals.length).toBeGreaterThan(0);
   });
@@ -37,8 +37,8 @@ describe('Sodakku Rider profile', () => {
     expect(read('src/brand/profiles/sodakku.ts')).toContain('assets/brand/sodakku/rider-logo.png');
     expect(exists('assets/brand/sodakku/rider-logo.png')).toBe(true);
     expect(sodakkuProfile.colors.primaryFill).toBe('#F5C405');
-    expect(sodakkuProfile.colors.onPrimaryFill).toBe('#13345E');
-    expect(sodakkuProfile.colors.primary).toBe('#205998');
+    expect(sodakkuProfile.colors.onPrimaryFill).toBe('#A12702');
+    expect(sodakkuProfile.colors.primary).toBe('#A12702');
     expect(sodakkuProfile.colors.splashBackground).toBe('#F5C405');
   });
 });
@@ -62,7 +62,7 @@ describe('Sodakku Rider Android', () => {
   const flavor = gradle.match(/sodakku \{[\s\S]*?\n {8}\}/)[0];
 
   it('has its own application id, component, scheme, Maps key and signing', () => {
-    expect(flavor).toContain('applicationId "com.sodakku.rider"');
+    expect(flavor).toContain('applicationId "com.sodakku.riderapp"');
     expect(flavor).toContain('RN_MAIN_COMPONENT", \'"SodakkuRider"\'');
     expect(flavor).toContain('deepLinkScheme: "sodakkurider"');
     expect(flavor).toContain('googleMapsApiKey: sodakkuMapsKey');
@@ -81,10 +81,11 @@ describe('Sodakku Rider Android', () => {
     expect(gradle).toContain('debuggableVariants = ["selorgDebug", "sodakkuDebug"]');
   });
 
-  it('has its own Firebase file for com.sodakku.rider (placeholder blocks release)', () => {
+  it('has its own Firebase file for com.sodakku.riderapp (placeholder blocks release)', () => {
     const gs = JSON.parse(read('android/app/src/sodakku/google-services.json'));
     expect(gs.project_info.project_id).not.toBe('selorg-15948');
-    expect(gs.client.map(c => c.client_info.android_client_info.package_name)).toEqual(['com.sodakku.rider']);
+    expect(gs.project_info.project_id).toBe('sodakku-customer-app');
+    expect(gs.client.map(c => c.client_info.android_client_info.package_name)).toContain('com.sodakku.riderapp');
     expect(gradle).toContain("f.text.contains('SODAKKU_PLACEHOLDER')");
   });
 
@@ -110,11 +111,22 @@ describe('Sodakku Rider iOS', () => {
   const plist = read('ios/Sodakku/Info-Sodakku.plist');
 
   it('has Debug-Sodakku / Release-Sodakku with its own bundle id and no Selorg team', () => {
-    expect(pbx.match(/PRODUCT_BUNDLE_IDENTIFIER = com\.sodakku\.rider;/g)).toHaveLength(2);
+    expect(pbx.match(/PRODUCT_BUNDLE_IDENTIFIER = com\.sodakku\.riderapp;/g)).toHaveLength(2);
     expect(pbx.match(/INFOPLIST_FILE = "Sodakku\/Info-Sodakku\.plist";/g)).toHaveLength(2);
     expect(pbx.match(/ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Sodakku";/g)).toHaveLength(2);
     expect(pbx.match(/name = "Debug-Sodakku";/g)).toHaveLength(2);
     expect(pbx.match(/name = "Release-Sodakku";/g)).toHaveLength(2);
+  });
+
+  it('copies the Sodakku Firebase plist only for Sodakku configurations', () => {
+    expect(pbx).toContain('5D0A11E0F1B2C3D4E5F60718 /* Sodakku Firebase configuration */');
+    expect(pbx).toContain('/bin/sh \\"${SRCROOT}/Sodakku/copy-sodakku-google-service.sh\\"');
+    const script = read('ios/Sodakku/copy-sodakku-google-service.sh');
+    expect(script).not.toContain('\r');
+    expect(script).toContain('*Sodakku*) ;;');
+    expect(script).toContain('*) exit 0 ;;');
+    expect(script).toContain('SRC="${SRCROOT}/Sodakku/GoogleService-Info.plist"');
+    expect(read('ios/Sodakku/GoogleService-Info.plist')).toContain('<string>com.sodakku.riderapp</string>');
   });
 
   it('has its own name, scheme, component and launch screen', () => {

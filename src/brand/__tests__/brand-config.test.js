@@ -46,6 +46,18 @@ describe('env files', () => {
     expect(envFileIssues('sodakku', 'APP_BRAND=selorg').join('\n')).toMatch(/APP_BRAND=sodakku/);
   });
 
+  it('refuses a Sodakku Maps key that equals the Selorg Maps key', () => {
+    const issues = envFileIssues(
+      'sodakku',
+      'APP_BRAND=sodakku\nGOOGLE_MAPS_API_KEY=shared-maps-key-value-xx',
+      { selorgMapsKey: 'shared-maps-key-value-xx' },
+    );
+    expect(issues.join('\n')).toMatch(/Selorg Maps key/);
+    expect(
+      envFileIssues('sodakku', 'APP_BRAND=sodakku\nGOOGLE_MAPS_API_KEY=', { selorgMapsKey: 'shared-maps-key-value-xx' }),
+    ).toEqual([]);
+  });
+
   it('refuses any Selorg host in the Sodakku env file', () => {
     const issues = envFileIssues(
       'sodakku',
@@ -66,7 +78,9 @@ describe('env files', () => {
     const fs = require('fs');
     const path = require('path');
     const example = fs.readFileSync(path.join(__dirname, '../../../.env.sodakku.example'), 'utf8');
-    expect(envFileIssues('sodakku', example, { release: true }).join('\n')).toMatch(/placeholder/);
+    expect(envFileIssues('sodakku', example, { release: true })).toEqual([]);
+    const placeholder = example.replace(/^PROD_API_BASE_URL=.*$/m, 'PROD_API_BASE_URL=https://api.sodakku-placeholder.invalid/api/v1');
+    expect(envFileIssues('sodakku', placeholder, { release: true }).join('\n')).toMatch(/placeholder/);
     expect(envFileIssues('sodakku', 'APP_BRAND=sodakku', { release: true }).join('\n')).toMatch(/required/);
     expect(
       envFileIssues('sodakku', 'APP_BRAND=sodakku\nPROD_API_BASE_URL=http://api.example.org/api/v1', {

@@ -102,7 +102,7 @@ def hasReleaseKeystore = keystorePropertiesFile.exists() &&
 // Local 16 KB verification only — never for Play upload.
 def allowDebugReleaseSigning = project.hasProperty('allowDebugReleaseSigning')
 
-// ── Sodakku (com.sodakku.rider) ──────────────────────────────────────────────
+// ── Sodakku (com.sodakku.riderapp) ──────────────────────────────────────────────
 // Own upload key and own Maps key. Neither is ever taken from the Selorg
 // keystore.properties / .env above.
 //   android/keystore-sodakku.properties (gitignored; see the .example file)
@@ -191,7 +191,7 @@ android {
         }
         sodakku {
             dimension "brand"
-            applicationId "com.sodakku.rider"
+            applicationId "com.sodakku.riderapp"
             buildConfigField "String", "APP_BRAND", '"sodakku"'
             buildConfigField "String", "RN_MAIN_COMPONENT", '"SodakkuRider"'
             manifestPlaceholders = [googleMapsApiKey: sodakkuMapsKey, deepLinkScheme: "sodakkurider"]
@@ -263,6 +263,9 @@ gradle.taskGraph.whenReady { graph ->
     }
     if (names.any { it.contains("sodakku") }) {
         checkSodakkuGoogleServices(isSodakkuRelease)
+        if (sodakkuMapsKey && googleMapsApiKey && sodakkuMapsKey == googleMapsApiKey) {
+            throw new GradleException("The Sodakku Maps key is the Selorg Maps key. Sodakku needs its own key.")
+        }
     }
     if (isSodakkuRelease) {
         if (!hasSodakkuReleaseKeystore && !allowDebugReleaseSigning) {
@@ -316,8 +319,8 @@ def checkSodakkuGoogleServices(boolean release) {
     }
     def json = readJson(f)
     def packages = json.client*.client_info*.android_client_info*.package_name
-    if (!packages.contains('com.sodakku.rider')) {
-        throw new GradleException('src/sodakku/google-services.json has no client for com.sodakku.rider.')
+    if (!packages.contains('com.sodakku.riderapp')) {
+        throw new GradleException('src/sodakku/google-services.json has no client for com.sodakku.riderapp.')
     }
     def selorgFile = file('google-services.json')
     if (selorgFile.isFile() && readJson(selorgFile).project_info?.project_id == json.project_info?.project_id) {

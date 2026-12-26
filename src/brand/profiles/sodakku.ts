@@ -10,9 +10,9 @@ const PD = SODAKKU_PLACEHOLDER_DOMAIN;
 /**
  * Sodakku Rider.
  *
- * Approved (2026-12-21): the rider logo (assets/brand/sodakku/rider-logo.png)
- * and the yellow theme. Colours are sampled from that logo: yellow #F5C405,
- * blue #205998, navy #13345E.
+ * Approved: the rider logo (assets/brand/sodakku/rider-logo.png)
+ * and the yellow theme. Primary fill is yellow #F5C405. Secondary / ink is
+ * red #A12702.
  *
  * TODO(sodakku-asset): support contacts, domains and the Play Store listing
  * are placeholders (see pendingApprovals).
@@ -31,41 +31,40 @@ export const sodakkuProfile: BrandProfile = {
     email: `support@${PD}`,
   },
   store: {
-    playStoreUrl: 'market://details?id=com.sodakku.rider',
+    playStoreUrl: 'market://details?id=com.sodakku.riderapp',
   },
   web: {
-    appUrl: `https://www.${PD}`,
+    appUrl: 'https://www.sodakku.com',
   },
   api: {
-    prodFallbackBaseUrl: `https://api.${PD}/api/v1`,
-    hostedDevBaseUrl: `https://dev-api.${PD}/api/v1`,
+    prodFallbackBaseUrl: 'https://api.sodakku.com/api/v1',
+    hostedDevBaseUrl: 'http://127.0.0.1:3334/api/v1',
   },
-  // Yellow call-to-action fills with navy text; blue replaces Selorg green as
+  // Yellow call-to-action fills with red text; red replaces Selorg green as
   // ink and header colour. White text is never drawn on yellow.
   colors: {
-    primary: '#205998',
-    primaryDark: '#13345E',
-    primaryRgb: '32,89,152',
+    primary: '#A12702',
+    primaryDark: '#7A1D01',
+    primaryRgb: '161,39,2',
     primaryTint: 'rgba(245,196,5,0.16)',
     primaryTint06: 'rgba(245,196,5,0.10)',
     primaryTint08: 'rgba(245,196,5,0.13)',
     primaryTint12: 'rgba(245,196,5,0.20)',
-    primaryBorder: 'rgba(32,89,152,0.22)',
+    primaryBorder: 'rgba(161,39,2,0.22)',
     primaryDisabled: '#F3E3A6',
-    onPrimarySoft: '#D6E3F3',
-    greenText: '#2B4466',
+    onPrimarySoft: '#F6D4CC',
+    greenText: '#6B2A1C',
     primaryFill: '#F5C405',
-    onPrimaryFill: '#13345E',
+    onPrimaryFill: '#A12702',
     splashBackground: '#F5C405',
-    splashSpinner: '#13345E',
+    splashSpinner: '#A12702',
   },
   assets: {
     logo: require('../../../assets/brand/sodakku/rider-logo.png'),
   },
   pendingApprovals: [
     'support.phone / support.email (rider helpline)',
-    'web.appUrl (legal pages domain)',
-    'api.prodFallbackBaseUrl / api.hostedDevBaseUrl',
+    'api.sodakku.com DNS record and sodakku.com ownership confirmation',
     'store.playStoreUrl (confirm the published package)',
   ],
 };

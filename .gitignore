@@ -82,3 +82,4 @@ yarn-error.log
 .env.bak
 !.env.example
 !.env.sodakku.example
+ios/Sodakku/Team-Sodakku.xcconfig

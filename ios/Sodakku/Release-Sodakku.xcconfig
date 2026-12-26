@@ -1,3 +1,5 @@
 // Sodakku Rider Release configuration (own version train).
+#include? "Team-Sodakku.xcconfig"
+SODAKKU_DEVELOPMENT_TEAM =
 #include "../Pods/Target Support Files/Pods-SelorgRiderApp/Pods-SelorgRiderApp.release-sodakku.xcconfig"
 #include "Version-Sodakku.xcconfig"

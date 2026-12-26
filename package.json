@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "android": "node scripts/run-android.js",
-    "android:sodakku": "node scripts/brand-exec.js sodakku scripts/run-android.js",
+    "android:sodakku": "node scripts/sodakku-android.js",
     "ios": "react-native run-ios --port 8081",
     "ios:sodakku": "node scripts/brand-exec.js sodakku node_modules/react-native/cli.js run-ios --port 8081 --scheme Sodakku --mode Debug-Sodakku",
     "lint": "eslint .",
@@ -12,7 +12,7 @@
     "env:prod": "node -e \"require('fs').copyFileSync('.env.production','.env')\"",
     "typecheck": "tsc --noEmit",
     "start": "react-native start --port 8081",
-    "start:sodakku": "node scripts/brand-exec.js sodakku node_modules/react-native/cli.js start --port 8081",
+    "start:sodakku": "node scripts/sodakku-metro.js",
     "test": "jest",
     "test:sodakku": "node scripts/brand-exec.js sodakku node_modules/jest/bin/jest.js src/brand",
     "postinstall": "node scripts/apply-rn-16kb-patches.js",

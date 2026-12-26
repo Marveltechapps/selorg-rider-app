@@ -5,8 +5,8 @@ built**, never at runtime.
 
 | | Selorg (unchanged) | Sodakku |
 |---|---|---|
-| Android application ID | `com.selorg.rider` | `com.sodakku.rider` |
-| iOS bundle ID | `com.selorg.rider` | `com.sodakku.rider` |
+| Android application ID | `com.selorg.rider` | `com.sodakku.riderapp` |
+| iOS bundle ID | `com.selorg.rider` | `com.sodakku.riderapp` |
 | App name | SelorgRiderApp (Android) / Rider (iOS) | Sodakku Rider |
 | Deep-link scheme | `riderapp://` | `sodakkurider://` |
 | RN component | `SelorgRiderApp` | `SodakkuRider` |
@@ -14,7 +14,7 @@ built**, never at runtime.
 | Android signing | `android/keystore.properties` | `android/keystore-sodakku.properties` |
 | Android Maps key | `GOOGLE_MAPS_API_KEY` (env or `.env`) | `SODAKKU_GOOGLE_MAPS_API_KEY` (env) or `GOOGLE_MAPS_API_KEY` in `.env.sodakku` |
 | Firebase (Android) | `android/app/google-services.json` | `android/app/src/sodakku/google-services.json` |
-| Theme | green `#237227` | yellow `#F5C405` actions, blue `#205998` / navy `#13345E` |
+| Theme | green `#237227` | yellow `#F5C405` actions, red `#A12702` |
 
 ## How the brand is chosen
 

@@ -12,7 +12,7 @@ const {resolveBuildBrand} = require('../brand.config');
 
 const VARIANTS = {
   selorg: {mode: 'selorgDebug', appId: 'com.selorg.rider'},
-  sodakku: {mode: 'sodakkuDebug', appId: 'com.sodakku.rider'},
+  sodakku: {mode: 'sodakkuDebug', appId: 'com.sodakku.riderapp'},
 };
 
 const brand = resolveBuildBrand();

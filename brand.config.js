@@ -72,12 +72,17 @@ function parseEnv(content) {
  * Checks a brand's env file content. Returns a list of problems (empty = ok).
  * Selorg is not checked: its .env stays exactly as it is today.
  */
-function envFileIssues(brand, content, { release = false } = {}) {
+function envFileIssues(brand, content, { release = false, selorgMapsKey = '' } = {}) {
   if (brand === DEFAULT_BRAND) {return [];}
   const issues = [];
   const vars = parseEnv(content);
   if ((vars.APP_BRAND || '').trim().toLowerCase() !== brand) {
     issues.push(`${envFileFor(brand)} must contain APP_BRAND=${brand}`);
+  }
+  const mapsKey = (vars.GOOGLE_MAPS_API_KEY || '').trim();
+  const foreignMapsKey = String(selorgMapsKey || '').trim();
+  if (mapsKey && foreignMapsKey && mapsKey === foreignMapsKey) {
+    issues.push('GOOGLE_MAPS_API_KEY is the Selorg Maps key. Sodakku needs its own key');
   }
   for (const [key, value] of Object.entries(vars)) {
     if (SELORG_HOST_PATTERN.test(value)) {
@@ -111,7 +116,9 @@ function assertBrandEnvFile(brand, { root = __dirname, release = false } = {}) {
         'Refusing to fall back to the Selorg .env.',
     );
   }
-  const issues = envFileIssues(brand, fs.readFileSync(file, 'utf8'), { release });
+  const selorgEnv = path.join(root, '.env');
+  const selorgMapsKey = fs.existsSync(selorgEnv) ? parseEnv(fs.readFileSync(selorgEnv, 'utf8')).GOOGLE_MAPS_API_KEY : '';
+  const issues = envFileIssues(brand, fs.readFileSync(file, 'utf8'), { release, selorgMapsKey });
   if (issues.length) {
     throw new Error(`${envFileFor(brand)} is not safe to build ${brand}:\n - ${issues.join('\n - ')}`);
   }
